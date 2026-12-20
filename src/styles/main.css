@@ -269,3 +269,29 @@ a.case,a.logo,a.eventbanner{color:inherit}
 .trade > span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .case .chg{z-index:1}
 @media(max-width:640px){.series{grid-template-columns:36px minmax(0,1fr) 70px}.series svg{display:none}}
+
+/* ===== мобильная версия: фиксы ===== */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html.modal-open{overflow:hidden}
+nav button,.seg button,.tabs button{flex:0 0 auto;white-space:nowrap}
+nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+.seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}
+/* окно: если не влезает по высоте — прокручивается, крестик всегда виден */
+.modal{overflow-y:auto;align-items:flex-start;overscroll-behavior:contain;padding:max(16px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))}
+.mbox{margin:auto}
+.mclose{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;z-index:55;width:40px;height:40px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);font-size:18px;color:var(--ink);display:flex;align-items:center;justify-content:center}
+.mclose:hover{border-color:var(--acc)}
+@media(max-width:640px){
+  input,select{font-size:16px} /* iOS не приближает поле ввода при фокусе */
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .case img{height:90px}
+  .items{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mbox{padding:18px 14px}
+  .mbox .drop img{height:140px}
+  h2{font-size:26px}
+  .toolbar > input{flex:1 1 100%}
+  .invstats{gap:10px;font-size:14px}
+  .trade{grid-template-columns:minmax(0,1fr) auto;font-size:13px}
+  .trade > :last-child{grid-column:1/-1;justify-self:start}
+  .eventbanner h2{font-size:32px}
+}
