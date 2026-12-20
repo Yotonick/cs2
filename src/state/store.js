@@ -1,11 +1,12 @@
 // Хранилище состояния игрока + сохранение в localStorage.
 // На этапе 6 источником правды станет сервер, а это хранилище — кэшем на клиенте.
 
-import { ECONOMY, SAVE_KEY } from '../config.js';
+import { ECONOMY, SAVE_KEY, SEASON, XP } from '../config.js';
 import { getItem } from '../core/catalog.js';
 import { rollPattern } from '../core/drop.js';
+import { rankOf } from '../core/progress.js';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 const fresh = () => ({
   v: SAVE_VERSION,
@@ -18,6 +19,17 @@ const fresh = () => ({
     best: null,     // { id, fl, st, price, t }
     crafts: 0, upgrades: 0, upgradesWon: 0,
     games: { bets: 0, wagered: 0, won: 0 },
+    drops: { classified: 0, covert: 0, knives: 0 }, // выбито из кейсов: «Засекреченное»+, «Тайное»+, ★ (без наклеек)
+    stickers: 0, marketBuys: 0,
+  },
+  // Прогрессия (этап 5): опыт, ранг (уже выданный), ачивки, задания дня, недельный дроп, сезон, промокоды
+  progress: {
+    xp: 0, rank: 0,
+    ach: {},                                         // { id: время }
+    daily: { day: '', base: {}, claimed: [], bonus: false },
+    weekly: { week: '', xp0: 0, offers: null, picked: false },
+    season: { id: SEASON.id, stars: 0, claimed: [] },
+    promo: {},                                       // { хэш кода: время }
   },
   bonus: { hourlyAt: 0, dailyAt: 0, streak: 0, gifts: {} },
   dex: {},          // какие скины хоть раз были у игрока { itemId: время } — для коллекций
@@ -42,6 +54,7 @@ function migrate(s) {
     settings: { ...base.settings, ...s.settings },
     loadout: { ...base.loadout, ...s.loadout },
     market: { ...base.market, ...s.market },
+    progress: { ...base.progress, ...s.progress },
   };
   // v1 → v2: паттерны, коллекции, лоадаут
   if (v < 2) {
@@ -62,6 +75,15 @@ function migrate(s) {
   // v2 → v3: рынок (лоты, ордера, сделки) — хватает значений по умолчанию
   // v3 → v4: наклейки и бирки у предметов (необязательные поля), статистика крафта и игр — хватает значений по умолчанию
   s.stats.games = { ...base.stats.games, ...s.stats.games };
+  // v4 → v5: прогрессия. Опыт за уже потраченное на кейсы, ранг засчитываем без денежных наград.
+  // Счётчики редких дропов — по byRarity (там были и наклейки из капсул, так что примерно).
+  if (v < 5) {
+    const br = s.stats.byRarity;
+    s.stats.drops = { classified: br[2] + br[3] + br[4], covert: br[3] + br[4], knives: br[4] };
+    s.progress.xp = Math.round(s.stats.spent * XP.perDollar.case);
+    s.progress.rank = rankOf(s.progress.xp).rank;
+  }
+  s.stats.drops = { ...base.stats.drops, ...s.stats.drops };
   s.v = SAVE_VERSION;
   return s;
 }

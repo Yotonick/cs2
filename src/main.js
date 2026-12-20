@@ -1,4 +1,4 @@
-// Точка входа: шапка, роутинг по хэшу (#cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>), ивенты, рынок.
+// Точка входа: шапка, роутинг по хэшу (#cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>), ивенты, рынок.
 
 import './styles/main.css';
 import { renderHeader, setActiveNav } from './ui/header.js';
@@ -12,6 +12,8 @@ import { renderLoadout } from './ui/views/loadout.js';
 import { renderMarket } from './ui/views/market.js';
 import { renderCraft } from './ui/views/craft.js';
 import { renderGames } from './ui/views/games.js';
+import { renderProfile } from './ui/views/profile.js';
+import { startProgressToasts } from './ui/components/progressToasts.js';
 import { processMarket } from './state/api.js';
 import { fullName } from './ui/components/itemCard.js';
 import { sfx } from './audio/sfx.js';
@@ -27,6 +29,7 @@ const ROUTES = {
   market: renderMarket,
   craft: renderCraft,
   games: renderGames,
+  profile: renderProfile,
 };
 
 let cleanup = null;
@@ -45,6 +48,7 @@ function route() {
 renderHeader();
 startFeed(document.getElementById('feed'));
 initModal();
+startProgressToasts();
 addEventListener('hashchange', route);
 route();
 

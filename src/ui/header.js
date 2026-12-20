@@ -1,11 +1,13 @@
 // Шапка: баланс, навигация, кнопка бонусов (+ модалка бонусов), звук.
 
 import { GAME_NAME } from '../config.js';
-import { bonusStatus, claimDaily, claimHourly, setSetting } from '../state/api.js';
+import { bonusStatus, claimDaily, claimHourly, progressStatus, setSetting } from '../state/api.js';
+import { rankBadge } from './views/profile.js';
 import { getState, subscribe } from '../state/store.js';
 import { activeEvent, eventCase } from '../core/events.js';
 import { sfx } from '../audio/sfx.js';
 import { $, duration, esc, money, openModal, toast } from './dom.js';
+import { holdProgress, releaseProgress } from './components/progressToasts.js';
 
 // Иконки нижнего меню на телефоне (простые контурные SVG)
 const ICON = {
@@ -16,6 +18,7 @@ const ICON = {
   loadout: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
   craft: '<path d="M14 4l6 6-9 9H5v-6zM12 6l6 6"/>',
   games: '<rect x="3" y="7" width="18" height="11" rx="3"/><path d="M8 11v3M6.5 12.5h3M15 12h.01M17 14h.01"/>',
+  profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
 };
 const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
@@ -29,6 +32,7 @@ export const NAV = [
   { hash: 'games', label: 'Игры', more: true },
   { hash: 'collections', label: 'Коллекции', more: true },
   { hash: 'loadout', label: 'Лоадаут', more: true },
+  { hash: 'profile', label: 'Профиль', more: true },
 ];
 
 export function renderHeader() {
@@ -37,6 +41,7 @@ export function renderHeader() {
     <nav>${NAV.map((n) => `<button data-nav="${n.hash}" class="${n.more ? 'deskonly' : ''}">${svg(n.hash)}<span>${n.label}</span></button>`).join('')}<button class="navmore" id="navMore">${svg('more')}<span>Ещё</span></button></nav>
     <div class="wallet">
       <button class="iconbtn" id="soundBtn" title="Звук"></button>
+      <button class="rankbtn" id="rankBtn" title="Ранг и задания"></button>
       <button class="btn ghost bonusbtn" id="bonusBtn">Бонусы<i class="dot"></i></button>
       <div class="bal"><small>Баланс</small><span class="money" id="balance"></span></div>
     </div>
@@ -48,6 +53,7 @@ export function renderHeader() {
     if (e.target.closest('#navMore')) openMore();
   });
   $('#bonusBtn').addEventListener('click', openBonuses);
+  $('#rankBtn').addEventListener('click', () => { location.hash = 'profile'; });
   $('#soundBtn').addEventListener('click', () => setSetting('sound', !getState().settings.sound));
 
   const update = () => {
@@ -56,6 +62,8 @@ export function renderHeader() {
     $('#soundBtn').textContent = s.settings.sound ? 'Звук: вкл' : 'Звук: выкл';
     const b = bonusStatus();
     $('#bonusBtn').classList.toggle('ready', b.hourlyIn === 0 || b.dailyIn === 0 || b.giftReady);
+    const p = progressStatus();
+    $('#rankBtn').innerHTML = `${rankBadge(p.rank.rank)}<span class="xpbar"><i style="width:${p.rank.progress * 100}%"></i></span>${p.claimable ? '<i class="dot"></i>' : ''}`;
   };
   subscribe(update);
   update();
@@ -65,8 +73,8 @@ export function renderHeader() {
 
 // Мини-игры: пока крутится анимация, в шапке показываем баланс до результата, чтобы не спойлерить исход
 let heldBalance = null, refresh = () => {};
-export function holdBalance(value) { heldBalance = value; $('#balance').textContent = money(value); }
-export function releaseBalance() { heldBalance = null; refresh(); }
+export function holdBalance(value) { heldBalance = value; $('#balance').textContent = money(value); holdProgress(); }
+export function releaseBalance() { heldBalance = null; refresh(); releaseProgress(); }
 
 export function setActiveNav(hash) {
   document.querySelectorAll('[data-nav]').forEach((b) => b.classList.toggle('on', b.dataset.nav === hash));

@@ -1,6 +1,7 @@
 // Крафт: контракты 10→1, контракт 5 «Тайных» → нож/перчатки, апгрейд с колесом шанса, наклейки (капсулы, крафт 5→1).
 // Вся логика — в state/api.js; здесь только выбор предметов и анимации.
 
+import { holdProgress, releaseProgress } from '../components/progressToasts.js';
 import { RARITIES, WEARS, getItem, imgUrl, rarityName, splitName, wearIndex, wearRange } from '../../core/catalog.js';
 import { outcomeFloat } from '../../core/craft.js';
 import { STICKERS, TRADEUP, UPGRADE } from '../../config.js';
@@ -358,7 +359,8 @@ function upgradeView(el) {
     let res;
     const target = { ...upTarget };
     spinning = true; // до вызова api: иначе подписчик стора перерисует пустую арену посреди прокрутки
-    try { res = await upgrade(picked.upgrade, target.id, target.w); } catch (err) { spinning = false; sfx.error(); return toast(err.message, 'bad'); }
+    holdProgress();
+    try { res = await upgrade(picked.upgrade, target.id, target.w); } catch (err) { spinning = false; releaseProgress(); sfx.error(); return toast(err.message, 'bad'); }
     picked.upgrade = [];
     $('#go', el).disabled = true;
     $('#ring', el).className = 'ring spin';
@@ -386,11 +388,12 @@ function upgradeView(el) {
         upTarget = target.auto ? null : target;
       }
       draw();
+      setTimeout(releaseProgress, 1200);
     };
     raf = requestAnimationFrame(step);
   });
 
-  return () => { unsub(); cancelAnimationFrame(raf); spinning = false; };
+  return () => { unsub(); cancelAnimationFrame(raf); spinning = false; releaseProgress(); };
 }
 
 // ---------- Наклейки ----------
