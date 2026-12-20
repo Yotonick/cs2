@@ -954,15 +954,26 @@ nav .navmore{display:none}
 .swatches button.on{outline:2px solid #fff;outline-offset:2px}
 
 /* окно «Что нового» */
-.wnew{text-align:left}
-.wnew .nhead{display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 0 12px;background:radial-gradient(ellipse at 50% 50%,rgba(255,140,40,.16),transparent 70%)}
-.wnew .nhead .nm{font:600 22px var(--cond)}
-.wnew h3{text-align:center;margin:4px 0 12px}
-.wnew .nlist{display:flex;flex-direction:column;gap:6px}
-.wnew .nit{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;background:rgba(0,0,0,.22)}
-.wnew .nit i{font-style:normal;font-size:18px;width:24px;flex:0 0 auto;text-align:center;color:var(--gold);line-height:1.3}
-.wnew .nit b{display:block;font:600 15px var(--cond);text-transform:uppercase}
-.wnew .nit span{display:block;font-size:13px;line-height:1.35;color:#c9ccd2}
-.wnew .nbonus{margin-top:12px;text-align:center;color:#c9ccd2}
-.wnew .nbonus b{color:var(--gold)}
-.wnew .nbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.mbox.newsbox{padding:0;overflow:hidden}
+.wnew{text-align:center}
+.wnew .nhero{position:relative;padding:44px 16px 18px;background:linear-gradient(180deg,rgba(20,22,26,.15),rgba(48,52,59,.96) 92%),url(/bg/case.jpg) center 35%/cover;overflow:hidden}
+.wnew .nhero::before{content:"";position:absolute;left:50%;top:38%;width:300px;height:220px;transform:translate(-50%,-50%);background:radial-gradient(ellipse,rgba(255,130,30,.45),transparent 65%);pointer-events:none}
+.wnew .lim{top:12px}
+.wnew .nshow{position:relative;display:flex;align-items:center;justify-content:center;gap:18px}
+.wnew .avf.big .av{width:84px;height:84px;font-size:36px}
+.wnew .avf.side{opacity:.85;transform:rotate(-6deg)}
+.wnew .avf.side:last-child{transform:rotate(6deg)}
+.wnew .avf.side .av{width:50px;height:50px;font-size:22px}
+.wnew .nm{position:relative;margin-top:12px;font:600 22px var(--cond);display:flex;justify-content:center;align-items:center}
+.wnew h3{position:relative;margin:10px 0 2px;font:300 30px/1.1 var(--body);text-transform:uppercase;letter-spacing:.02em}
+.wnew .nhero p{position:relative;margin:0;color:#d5d8dd;font-size:14px}
+.wnew .ngrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:14px 14px 0}
+.wnew .nit{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px 14px;background:linear-gradient(180deg,#5c5e62,#46474b);text-align:center}
+.wnew .nit::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--nc)}
+.wnew .nit i{font-style:normal;font-size:26px;line-height:1.1;color:var(--nc);text-shadow:0 0 14px color-mix(in srgb,var(--nc) 60%,transparent)}
+.wnew .nit b{font:600 16px var(--cond);text-transform:uppercase}
+.wnew .nit span{font-size:12px;line-height:1.3;color:#d0d3d8}
+.wnew .ngift{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 14px 0;padding:10px 14px;background:linear-gradient(90deg,#e8862a,#f3b13a);color:#2a1a05;font:600 16px var(--cond);text-transform:uppercase}
+.wnew .ngift b{font:700 26px var(--cond);color:#1b1206}
+.wnew .nbtns{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;padding:12px 14px 16px}
+.wnew .nbtns .btn{white-space:nowrap;padding-left:6px;padding-right:6px}
