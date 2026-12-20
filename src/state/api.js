@@ -19,6 +19,9 @@ import { getState, mutate, resetState } from './store.js';
 import { ACHIEVEMENT_STARS, PROMO, SEASON, WEEKLY, XP } from '../config.js';
 import { RANK_COUNT, achievementList, dailyStatus, dayKey, metrics, newAchievements, rankOf, rankReward, seasonActive, seasonStatus, weekKey, weeklyStatus } from '../core/progress.js';
 import { makeInstance } from '../core/drop.js';
+import { BATTLE, LEADERBOARD } from '../config.js';
+import { battleSetup } from '../core/battle.js';
+import { online, req } from './net.js';
 
 const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD по местному времени
 
@@ -132,6 +135,11 @@ export async function openCase(caseId, count = 1, { free = false } = {}) {
     }
     s.history.length = Math.min(s.history.length, 100);
   });
+  // В общую ленту — от «Засекреченного» и выше (наклейки не считаем)
+  if (online) for (const { inst, price } of drops) {
+    const it = getItem(inst.id);
+    if (it.r >= 2 && it.k !== 3) req('/api/drop', { method: 'POST', body: { inst, price, caseId: c.id } }).catch(() => {});
+  }
   return { drops, cost, caseId: c.id };
 }
 
@@ -239,7 +247,17 @@ export function dropFeed(now = Date.now()) {
     .filter((h) => getItem(h.id) && getItem(h.id).r >= FEED.minOwnRarity && now - h.t > ROULETTE.durationMs + 800)
     .slice(0, 8)
     .map((h) => ({ key: 'm' + h.uid, t: h.t, nick: 'Ты', id: h.id, r: getItem(h.id).r, caseId: h.caseId, me: true }));
-  return [...botFeed(now), ...own].sort((a, b) => b.t - a.t).slice(0, FEED.size);
+  // Настоящие дропы других игроков с сервера (свои уже есть выше как «Ты»)
+  const real = liveDrops
+    .filter((d) => d.user_id !== myId() && getItem(d.item.id) && now - d.t > 0)
+    .map((d) => ({ key: 's' + d.id, t: d.t, nick: d.name, id: d.item.id, r: getItem(d.item.id).r, caseId: d.case_id, real: true }));
+  return [...botFeed(now), ...own, ...real].sort((a, b) => b.t - a.t).slice(0, FEED.size);
+}
+
+let liveDrops = [];
+export async function refreshLiveDrops() {
+  if (!online) return;
+  try { liveDrops = (await req('/api/feed')).rows; } catch { /* лента подождёт */ }
 }
 
 // --- Рынок ---
@@ -914,4 +932,147 @@ export function account() {
     username: tgUser.username || '',
     photo: tgUser.photo_url || '',
   };
+}
+
+// ---------- онлайн (этап 7): сервер cs2-sim ----------
+// Баланс и инвентарь по-прежнему у игрока (облако Telegram). Сервер ведёт профили, лидерборды и батлы.
+
+export const isOnline = () => online;
+const myId = () => (tgUser ? tgUser.id : 0);
+
+// Публичная статистика для лидербордов и карточки игрока; отправляется не чаще раза в минуту и только если изменилась
+let lastProfile = '', lastProfileAt = 0;
+export async function syncProfile(force = false) {
+  if (!online) return;
+  const s = getState();
+  const priced = s.inv.filter((x) => getItem(x.id)).map((x) => ({ x, p: priceOf(x) })).sort((a, b) => b.p - a.p);
+  const body = {
+    rank: s.progress.rank,
+    invValue: round2(priced.reduce((a, b) => a + b.p, 0)),
+    best: s.stats.best, bestPrice: s.stats.best?.price || 0,
+    knives: s.stats.drops.knives,
+    opened: s.stats.opened,
+    showcase: priced.slice(0, 5).map((v) => v.x),
+  };
+  const json = JSON.stringify(body);
+  if (!force && (json === lastProfile || Date.now() - lastProfileAt < LEADERBOARD.pushEveryMs)) return;
+  lastProfile = json; lastProfileAt = Date.now();
+  await req('/api/profile', { method: 'POST', body }).catch(() => { lastProfile = ''; });
+}
+
+// Лидерборд: by = inv | best | knives | battles → { rows, me: { v, place } }
+export async function topList(by) {
+  await syncProfile(true);
+  return req('/api/top?by=' + encodeURIComponent(by));
+}
+export const playerCard = (id) => req('/api/user/' + Number(id));
+
+// --- Батлы ---
+
+export const battleCost = (cases) => battleSetup({ cases, size: BATTLE.sizes[0], mode: BATTLE.modes[0] }, market()).cost;
+export const battleList = async () => (await req('/api/battles')).rows;
+export const battleGet = (id) => req('/api/battles/' + encodeURIComponent(id));
+export const myBattleId = () => myId();
+export const battlePaid = (id) => !!getState().battles[id];
+
+function pay(b) {
+  act((s) => {
+    s.balance = round2(s.balance - b.cost);
+    s.stats.spent = round2(s.stats.spent + b.cost);
+    s.battles[b.id] = { cost: b.cost, t: Date.now() };
+  });
+}
+
+export async function battleCreate({ cases, size, mode }) {
+  const { cost } = battleSetup({ cases, size, mode }, market());
+  if (getState().balance + 1e-9 < cost) throw new Error('Недостаточно средств');
+  const b = await req('/api/battles', { method: 'POST', body: { cases, size, mode } });
+  pay(b);
+  return b;
+}
+
+export async function battleJoin(id) {
+  const cur = await battleGet(id);
+  if (cur.players.some((p) => p.id === myId())) return cur;
+  if (getState().balance + 1e-9 < cur.cost) throw new Error('Недостаточно средств');
+  const b = await req(`/api/battles/${encodeURIComponent(id)}/join`, { method: 'POST' });
+  pay(b);
+  return b;
+}
+
+export const battleBots = (id) => req(`/api/battles/${encodeURIComponent(id)}/bots`, { method: 'POST' });
+
+export async function battleLeave(id) {
+  const b = await req(`/api/battles/${encodeURIComponent(id)}/leave`, { method: 'POST' });
+  settleBattle(b);
+  return b;
+}
+
+// Рассчитать свой батл по ответу сервера: вернуть деньги, если он не состоялся, или забрать выигрыш.
+// Возвращает { refund } или { won, items, pot } или null, если считать нечего.
+export function settleBattle(b) {
+  const mine = getState().battles[b.id];
+  if (!mine) return null;
+  const idx = b.players.findIndex((p) => p.id === myId());
+  const dead = b.status === 'closed' || idx < 0 || (b.status === 'open' && Date.now() - b.created > BATTLE.expireMs);
+  if (dead) {
+    act((s) => {
+      s.balance = round2(s.balance + mine.cost);
+      s.stats.spent = round2(Math.max(0, s.stats.spent - mine.cost));
+      delete s.battles[b.id];
+    });
+    return { refund: mine.cost };
+  }
+  if (b.status !== 'done' || !b.result) return null;
+  const { rounds, winner, pot } = b.result;
+  const won = winner === idx;
+  const items = won ? rounds.flat().map((d) => ({ ...d.inst, uid: newUid(), t: Date.now(), src: { type: 'battle', id: b.id } })) : [];
+  act((s) => {
+    delete s.battles[b.id];
+    s.stats.opened += b.cases.length;
+    addXp(s, 'case', mine.cost);
+    s.stats.battles.played++;
+    for (const r of rounds) {
+      const it = getItem(r[idx].inst.id);
+      if (!it) continue;
+      s.stats.byRarity[it.r]++;
+      if (it.k !== 3 && it.r >= 2) s.stats.drops.classified++;
+      if (it.k !== 3 && it.r >= 3) s.stats.drops.covert++;
+      if (it.k !== 3 && it.r >= 4) s.stats.drops.knives++;
+    }
+    if (won) {
+      s.stats.battles.won++;
+      s.stats.battles.wonSum = round2(s.stats.battles.wonSum + pot);
+      for (const inst of items) {
+        if (!getItem(inst.id)) continue;
+        s.inv.push(inst);
+        s.dex[inst.id] ??= inst.t;
+        const price = priceOf(inst);
+        if (!s.stats.best || price > s.stats.best.price) s.stats.best = { ...inst, price };
+      }
+    }
+  });
+  return { won, items, pot };
+}
+
+// Досчитать батлы, которые остались незакрытыми (игру свернули посреди батла, комната устарела и т.п.)
+export async function reconcileBattles() {
+  if (!online) return [];
+  const out = [];
+  for (const id of Object.keys(getState().battles)) {
+    try {
+      const b = await battleGet(id);
+      // Идущую анимацию не трогаем — рассчитаем, когда она закончится или при следующем заходе
+      if (b.status === 'done' && b.startAt + BATTLE.startDelayMs + b.cases.length * BATTLE.roundMs > Date.now()) continue;
+      const r = settleBattle(b);
+      if (r) out.push({ b, ...r });
+    } catch (e) {
+      if (/не найден/.test(e.message)) {
+        const mine = getState().battles[id];
+        act((s) => { s.balance = round2(s.balance + mine.cost); delete s.battles[id]; });
+        out.push({ refund: mine.cost });
+      }
+    }
+  }
+  return out;
 }

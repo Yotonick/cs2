@@ -5,6 +5,9 @@ export const TELEGRAM_BOT = 'cs2casesimbot'; // бот, через которо�
 
 export const SAVE_KEY = 'cs2sim.save.v1';
 
+// Сервер игры (Cloudflare Worker cs2-sim, код в server/). Работает только для игроков из Telegram: вход по подписи initData.
+export const SERVER_URL = 'https://cs2-sim.yotonick.workers.dev';
+
 export const ECONOMY = {
   startBalance: 20,
   keyPrice: 2.49,          // цена ключа, как в CS2
@@ -165,6 +168,22 @@ export const FEED = {
   nicks: ['s1mple_fan', 'kenny', 'flick', 'ez4ence', 'awper', 'rush_b', 'nade_king', 'clutch', 'lurker', 'eco_round',
     'deagle_only', 'mid_or_feed', 'sprayer', 'baiter', 'igl', 'tapper', 'boost', 'retake', 'ninja_def', 'peek'],
 };
+
+// --- Этап 7: батлы и лидерборды (батл разыгрывает сервер кодом из core/battle.js) ---
+
+export const BATTLE = {
+  sizes: [2, 3, 4],          // игроков в комнате
+  maxRounds: 6,              // сколько кейсов можно положить в батл (кейс = раунд)
+  modes: ['classic', 'reverse'], // classic — больше всех выбил, забирает всё; reverse — наоборот, выигрывает меньший
+  expireMs: 30 * 60 * 1000,  // незаполненная комната закрывается через 30 минут
+  startDelayMs: 3000,        // пауза перед первым раундом, чтобы все успели увидеть старт
+  roundMs: 4200,             // длина раунда в анимации (лента + показ дропа)
+  pollMs: 1500,              // как часто клиент спрашивает сервер о комнате
+  listSize: 30,
+  bots: ['bot_kenny', 'bot_flick', 'bot_ez4', 'bot_awper', 'bot_rush', 'bot_clutch', 'bot_lurker', 'bot_eco'],
+};
+
+export const LEADERBOARD = { size: 50, feedSize: 30, pushEveryMs: 60 * 1000 };
 
 // --- Этап 4: крафт и риск ---
 

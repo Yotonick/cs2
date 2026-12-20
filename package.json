@@ -9,9 +9,12 @@
     "preview": "vite preview",
     "data": "node scripts/gen-data.mjs",
     "sim": "node scripts/sim-economy.mjs",
-    "promo": "node scripts/promo.mjs"
+    "promo": "node scripts/promo.mjs",
+    "server:build": "node server/build.mjs"
   },
   "devDependencies": {
-    "vite": "^6.0.0"
+    "esbuild": "^0.28.2",
+    "vite": "^6.0.0",
+    "wrangler": "^4.176.0"
   }
 }
