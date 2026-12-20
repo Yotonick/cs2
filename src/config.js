@@ -183,6 +183,14 @@ export const BATTLE = {
   bots: ['bot_kenny', 'bot_flick', 'bot_ez4', 'bot_awper', 'bot_rush', 'bot_clutch', 'bot_lurker', 'bot_eco'],
 };
 
+// Подарки и обмен между игроками (всё проходит через сервер)
+export const TRADE = {
+  maxItems: 20,                  // предметов в одном подарке или в одной стороне обмена
+  maxOpen: 10,                   // сколько своих предложений обмена может висеть одновременно
+  expireMs: 3 * 24 * 60 * 60 * 1000, // предложение обмена сгорает через 3 дня, вещи возвращаются
+  maxMoney: 100000,
+};
+
 export const LEADERBOARD = { size: 50, feedSize: 30, pushEveryMs: 60 * 1000 };
 
 // --- Этап 4: крафт и риск ---
@@ -219,7 +227,7 @@ export const UPGRADE = {
 // Мини-игры на виртуальную валюту
 export const GAMES = {
   minBet: 0.1,
-  crash: { edge: 0.04, growth: 0.07, maxMult: 1000, tickMs: 60 }, // множитель = e^(growth·секунды)
+  crash: { edge: 0.04, growth: 0.07, maxMult: 1000, tickMs: 60, pollMs: 400 }, // множитель = e^(growth·секунды); pollMs — как часто онлайн-клиент спрашивает сервер об исходе
   coinflip: { payout: 1.95 },                                    // угадал сторону — ставка × 1.95
   roulette: {
     slots: ['ct', 't', 'ct', 't', 'ct', 't', 'ct', 'gold', 't', 'ct', 't', 'ct', 't', 'ct', 't'], // 15 ячеек

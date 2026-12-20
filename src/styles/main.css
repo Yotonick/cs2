@@ -822,3 +822,37 @@ nav .navmore{display:none}
 .pstats b{font:500 18px var(--body)}
 .mbox h4{margin:16px 0 0;font:300 18px var(--body);text-transform:uppercase}
 @media(max-width:720px){.trow{gap:8px;padding:8px 10px}.tbest{display:none}.tv{font-size:14px}}
+
+/* ---------- обмен и подарки ---------- */
+.xcard{margin-bottom:10px;border-left:4px solid var(--act)}
+.xcard:not(.open){border-left-color:var(--line2)}
+.xhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.xhead b{font:500 16px var(--body)}
+.xsides{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:start}
+.xside{display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--panel2)}
+.xside .items.small{margin:0;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+.xmoney{font:500 20px var(--body);color:var(--act)}
+.xsum{font-size:13px}
+.xarrow{align-self:center;font-size:26px;color:var(--teal)}
+.xbtns{gap:10px;margin-top:12px}
+.xwho{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.xwho>div{flex:1}
+.xwho .av{width:44px;height:44px;font-size:20px}
+.xcompose{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.xcompose .panel{display:flex;flex-direction:column;gap:10px}
+.xm{gap:10px;align-items:center}
+.xm input{width:120px}
+.xpick{margin:0!important}
+.xempty{padding:20px 0;text-align:center}
+.xgo{position:sticky;bottom:calc(var(--navh) + var(--sab) + 6px);margin-top:12px;display:flex;align-items:center;gap:14px;z-index:5;background:rgba(34,38,47,.94)}
+.xgo p{flex:1;margin:0;font-size:13px}
+.trow small{font-size:12px}
+.tnm{flex-wrap:wrap}
+@media(min-width:901px){.xgo{bottom:10px}}
+@media(max-width:720px){
+  .xsides{grid-template-columns:1fr}
+  .xarrow{justify-self:center;transform:rotate(90deg)}
+  .xcompose{grid-template-columns:1fr}
+  .xgo{flex-direction:column;align-items:stretch;gap:8px}
+  .xbtns .btn{flex:1}
+}

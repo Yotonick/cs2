@@ -47,10 +47,11 @@ src/
     battle.js      батлы: проверка комнаты, розыгрыш раундов (крутится на сервере)
   state/
     store.js       состояние игрока + localStorage + миграции сохранений
-    api.js         ЕДИНСТВЕННЫЙ вход для действий игрока (open, sell, бонусы, батлы, топ...). Все функции async.
+    actions.js     все игровые действия над состоянием (open, sell, бонусы, крафт, игры...). Этот же код выполняет сервер.
+    api.js         ЕДИНСТВЕННЫЙ вход для UI: в Telegram шлёт действия на сервер, в браузере зовёт actions.js локально; батлы, топ, обмен
     net.js         запросы к серверу cs2-sim с подписью Telegram
   ui/              интерфейс; зовёт только state/api.js и читает store
-    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #battles, #battles/new, #battle/<id>, #top/<вкладка>)
+    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #battles, #battles/new, #battle/<id>, #top/<вкладка>, #trade/<вкладка>[/<игрок>])
     components/    itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), roulette, progressToasts (уведомления о ранге и ачивках)
     dom.js         esc(), money(), toast, модалки
   platform/        telegram.js — Telegram Mini App: вход, кнопка «Назад», вибрация, облачное сохранение (см. docs/TELEGRAM.md)
@@ -61,7 +62,8 @@ server/            сервер на Cloudflare Workers + D1: профили, т
 
 Правила:
 - `core/` не трогает DOM, `window`, `localStorage`. Только чистые функции.
-- UI не меняет состояние напрямую — только через `state/api.js`. Так на этапе 6 мы заменим внутренности api на запросы к серверу без переписывания интерфейса.
+- UI не меняет состояние напрямую — только через `state/api.js`. Новое действие: функция в `actions.js` + обёртка `wrap()` в `api.js` + имя в `ACTS` в `server/worker.js`.
+- После изменений в `actions.js`, `core/` или `config.js` сервер нужно пересобрать и выкатить (`docs/SERVER.md`), иначе онлайн-игроки будут играть по старым правилам.
 - Новые настройки баланса — в `config.js`, не хардкодить в коде.
 - Меняешь формат сохранения — подними версию и добавь шаг в `migrate()` в `store.js`, чтобы старые сохранения не ломались.
 - Всё, что пришло из данных, выводить через `esc()`.
@@ -71,7 +73,7 @@ server/            сервер на Cloudflare Workers + D1: профили, т
 
 ## Стек
 
-Vite 6 + чистый JS (ES-модули), без фреймворков. Игра живёт в Telegram как Mini App (бот @cs2casesimbot), сохранение — Telegram CloudStorage. Сервер — Cloudflare Worker `cs2-sim` + D1 (`server/`, `docs/SERVER.md`): лидерборды, живая лента, батлы. Баланс и инвентарь пока у игрока.
+Vite 6 + чистый JS (ES-модули), без фреймворков. Игра живёт в Telegram как Mini App (бот @cs2casesimbot), сохранение — Telegram CloudStorage. Сервер — Cloudflare Worker `cs2-sim` + D1 (`server/`, `docs/SERVER.md`): баланс и инвентарь игроков, все действия, лидерборды, живая лента, батлы, подарки и обмен.
 
 ## Данные
 
