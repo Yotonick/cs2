@@ -3,6 +3,7 @@
 import { ECONOMY } from '../../config.js';
 import { RARITIES, WEARS, getItem, imgUrl, splitName, wearIndex } from '../../core/catalog.js';
 import { casePrice, itemPrice, openCost } from '../../core/pricing.js';
+import { patternInfo } from '../../core/patterns.js';
 import { bonusStatus, findCase, openCase, sell, setSetting } from '../../state/api.js';
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
@@ -125,10 +126,12 @@ export function renderCase(root, [caseId]) {
       const it = getItem(inst.id);
       const { weapon, skin } = splitName(it);
       const w = wearIndex(inst.fl);
+      const pi = patternInfo(inst);
       html = `<div class="drop ${it.r === 4 ? 'rare' : ''}" style="--rc:${RARITIES[it.r].color}">
           <img src="${esc(imgUrl(it.img, 360))}" alt="">
           <div class="dn">${inst.st ? '<span class="stt">StatTrak™</span> ' : ''}${esc(weapon)}<br>${esc(skin || '★ Ванильный')}</div>
-          <div class="dw">${esc(RARITIES[it.r].name)}${w >= 0 ? ` · ${esc(WEARS[w].name)} · ${inst.fl.toFixed(6)}` : ''}</div>
+          <div class="dw">${esc(RARITIES[it.r].name)}${w >= 0 ? ` · ${esc(WEARS[w].name)} · ${inst.fl.toFixed(6)}` : ''}${pi ? ` · паттерн #${pi.seed}` : ''}</div>
+          ${pi?.cls ? `<div class="pt big ${pi.cls}">${esc(pi.label)}</div>` : ''}
           <div class="dp">${money(price)}</div>
         </div>`;
     } else {
@@ -155,7 +158,9 @@ export function renderCase(root, [caseId]) {
         if (a === 'again') { close(); doOpen(false); }
       });
     }, { wide: drops.length > 1 });
-    if (maxR === 4) toast('★ Редкий особый предмет!', 'gold');
+    const gem = drops.map((d) => patternInfo(d.inst)).find((p) => p?.cls === 'gem');
+    if (gem) toast(`Редкий паттерн: ${gem.label}!`, 'gold');
+    else if (maxR === 4) toast('★ Редкий особый предмет!', 'gold');
   }
 
   return () => skips.forEach((f) => f());

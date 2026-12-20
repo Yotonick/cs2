@@ -218,3 +218,35 @@ a.case,a.logo,a.eventbanner{color:inherit}
   .iconbtn{display:none}
   .logo{font-size:22px}
 }
+
+/* ===== этап 2: глубина предметов ===== */
+.pt{font-weight:700}
+.pt.good{color:#7fc8ff}
+.pt.gem{color:#5aa8ff;text-shadow:0 0 10px rgba(90,168,255,.6)}
+.pt.big{font:700 20px "Barlow Condensed","Arial Narrow",sans-serif;margin-top:4px}
+.mono{font-family:ui-monospace,monospace}
+.it .badges{position:absolute;top:22px;right:6px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;z-index:1}
+.it .badges i{font-style:normal;font-size:11px;line-height:1;padding:2px 4px;border-radius:4px;background:rgba(0,0,0,.45)}
+.b-fav{color:#ff6b8a}
+.b-side{font-weight:700;font-family:"Barlow Condensed",sans-serif}
+.b-side.ct{color:#7fb2ff}.b-side.t{color:#f2c462}
+.inspect{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;text-align:left;font-size:14px;margin:12px 0 4px}
+.inspect dt{color:var(--mute)}
+.inspect dd{margin:0}
+.rareseeds{text-align:left;font-size:13px;color:var(--mute);margin-top:6px}
+.rareseeds summary{cursor:pointer}
+.rareseeds div{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;max-height:110px;overflow:auto}
+.rareseeds span{font-family:ui-monospace,monospace;background:var(--panel2);border-radius:4px;padding:1px 5px}
+.rareseeds span.me{background:var(--acc);color:#1a1205}
+.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+.btn.ghost.on{border-color:var(--acc);color:var(--acc2)}
+.prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:6px 0}
+.prog i{display:block;height:100%;background:var(--acc)}
+.case.col.done{border-color:var(--good)}
+.case.col .prog i{background:var(--good)}
+.pr.sm{font-size:15px}
+.it.missing img{filter:grayscale(1) brightness(.5)}
+.it.missing{opacity:.6}
+.empty-slot{border:1px dashed var(--line);border-bottom:3px dashed var(--line);background:transparent}
+.empty-slot .plus{height:96px;display:flex;align-items:center;justify-content:center;font:600 40px "Barlow Condensed",sans-serif;color:var(--line)}
+.empty-slot:hover .plus{color:var(--acc)}

@@ -1,14 +1,16 @@
-// Инвентарь: статистика, поиск, сортировка, фильтр по редкости, выделение и массовая продажа, карточка предмета.
+// Инвентарь: статистика, поиск, сортировка, фильтр по редкости и избранному, выделение и массовая продажа.
+// Заблокированные предметы не продаются; осмотр предмета — components/inspect.js.
 
-import { RARITIES, WEARS, getItem, imgUrl, itemCase, splitName, wearIndex } from '../../core/catalog.js';
-import { priceOf, findCase, sell } from '../../state/api.js';
+import { RARITIES, getItem } from '../../core/catalog.js';
+import { priceOf, sell } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
-import { $, confirmModal, esc, money, openModal, toast } from '../dom.js';
+import { showItem } from '../components/inspect.js';
+import { $, confirmModal, esc, money, toast } from '../dom.js';
 
 const PAGE = 120;
-let sortMode = 'new', query = '', rarity = -1;
+let sortMode = 'new', query = '', rarity = -1, favOnly = false;
 
 export function renderInventory(root) {
   let selectMode = false, shown = PAGE;
@@ -27,6 +29,7 @@ export function renderInventory(root) {
       <option value="rar">По редкости</option>
     </select>
     <select id="rar"><option value="-1">Все редкости</option>${RARITIES.map((r, i) => `<option value="${i}">${esc(r.name)}</option>`).join('')}</select>
+    <label class="check"><input type="checkbox" id="fav" ${favOnly ? 'checked' : ''}> Избранное</label>
     <span style="flex:1"></span>
     <button class="btn ghost" id="selBtn">Выбрать</button>
     <button class="btn" id="sellSel" hidden>Продать выбранное</button>
@@ -42,7 +45,7 @@ export function renderInventory(root) {
     const s = getState();
     let l = s.inv.filter((x) => {
       const it = getItem(x.id);
-      return (rarity < 0 || it.r === rarity) && it.n.toLowerCase().includes(query.toLowerCase());
+      return (rarity < 0 || it.r === rarity) && (!favOnly || x.fav) && it.n.toLowerCase().includes(query.toLowerCase());
     });
     const pr = new Map(l.map((x) => [x.uid, priceOf(x)]));
     if (sortMode === 'new') l.sort((a, b) => b.t - a.t);
@@ -62,12 +65,14 @@ export function renderInventory(root) {
       ? l.slice(0, shown).map((x) => itemCard(x, { price: pr.get(x.uid), cls: 'pick' + (selected.has(x.uid) ? ' sel' : ''), attrs: `data-uid="${esc(x.uid)}"` })).join('')
       : `<div class="empty">${s.inv.length ? 'Ничего не найдено' : 'Пусто. <a href="#cases">Открой первый кейс</a>'}</div>`;
     $('#more', root).hidden = l.length <= shown;
+    const locked = new Set(s.inv.filter((x) => x.lock).map((x) => x.uid));
+    for (const u of locked) selected.delete(u);
     const selSum = [...selected].reduce((a, u) => a + (pr.get(u) || 0), 0);
     $('#selBtn', root).textContent = selectMode ? 'Отмена' : 'Выбрать';
     $('#sellSel', root).hidden = !selectMode;
     $('#sellSel', root).textContent = `Продать выбранное (${selected.size}) · ${money(selSum)}`;
     $('#sellSel', root).disabled = !selected.size;
-    $('#sellAll', root).disabled = !s.inv.length;
+    $('#sellAll', root).disabled = !l.some((x) => !x.lock);
   };
   draw();
   const unsub = subscribe(draw);
@@ -75,6 +80,7 @@ export function renderInventory(root) {
   $('#q', root).addEventListener('input', (e) => { query = e.target.value; shown = PAGE; draw(); });
   $('#sort', root).addEventListener('change', (e) => { sortMode = e.target.value; draw(); });
   $('#rar', root).addEventListener('change', (e) => { rarity = +e.target.value; shown = PAGE; draw(); });
+  $('#fav', root).addEventListener('change', (e) => { favOnly = e.target.checked; shown = PAGE; draw(); });
   $('#more', root).addEventListener('click', () => { shown += PAGE; draw(); });
   $('#selBtn', root).addEventListener('click', () => { selectMode = !selectMode; selected.clear(); draw(); });
 
@@ -87,8 +93,11 @@ export function renderInventory(root) {
   });
 
   $('#sellAll', root).addEventListener('click', async () => {
-    const { l } = list();
-    const label = query || rarity >= 0 ? `Продать все показанные предметы (${l.length})?` : `Продать весь инвентарь (${l.length})?`;
+    const all = list().l;
+    const l = all.filter((x) => !x.lock);
+    const skipped = all.length - l.length;
+    const label = (query || rarity >= 0 || favOnly ? `Продать все показанные предметы (${l.length})?` : `Продать весь инвентарь (${l.length})?`)
+      + (skipped ? ` Заблокированные (${skipped}) останутся.` : '');
     if (!(await confirmModal(label, 'Продать'))) return;
     const got = await sell(l.map((x) => x.uid));
     sfx.coin();
@@ -100,6 +109,7 @@ export function renderInventory(root) {
     if (!card) return;
     const u = card.dataset.uid;
     if (selectMode) {
+      if (getState().inv.find((x) => x.uid === u)?.lock) return toast('Предмет заблокирован от продажи', 'bad');
       selected.has(u) ? selected.delete(u) : selected.add(u);
       draw();
     } else {
@@ -109,38 +119,4 @@ export function renderInventory(root) {
   });
 
   return unsub;
-}
-
-// Карточка предмета с флоатом на шкале износа
-export function showItem(inst) {
-  const it = getItem(inst.id);
-  const { weapon, skin } = splitName(it);
-  const w = wearIndex(inst.fl);
-  const price = priceOf(inst);
-  const src = findCase(inst.src?.id || itemCase[inst.id]);
-  const bar = inst.fl >= 0
-    ? `<div class="wearbar"><div class="seg5">${WEARS.map((x, i) => `<i style="flex:${(x.max - (i ? WEARS[i - 1].max : 0)) * 100}">${x.short}</i>`).join('')}</div>
-        <b class="mark" style="left:${inst.fl * 100}%"></b></div>`
-    : '';
-  openModal(`<div class="drop" style="--rc:${RARITIES[it.r].color}">
-      <img src="${esc(imgUrl(it.img, 360))}" alt="">
-      <div class="dn">${inst.st ? '<span class="stt">StatTrak™</span> ' : ''}${esc(weapon)}<br>${esc(skin || '★ Ванильный')}</div>
-      <div class="dw">${esc(RARITIES[it.r].name)}${w >= 0 ? ` · ${esc(WEARS[w].name)}` : ''}</div>
-    </div>
-    ${inst.fl >= 0 ? `<div class="flval">Флоат <b>${inst.fl.toFixed(9)}</b></div>${bar}` : ''}
-    <div class="meta">${src ? `Из: ${esc(src.n)}<br>` : ''}Получен: ${new Date(inst.t).toLocaleString('ru')}</div>
-    <div class="dp">${money(price)}</div>
-    <div class="row"><button class="btn ghost" data-a="close">Закрыть</button><button class="btn" data-a="sell">Продать за ${money(price)}</button></div>`,
-  (box, close) => {
-    box.addEventListener('click', async (e) => {
-      const a = e.target.closest('[data-a]')?.dataset.a;
-      if (a === 'close') close();
-      if (a === 'sell') {
-        const got = await sell([inst.uid]);
-        sfx.coin();
-        toast(`Продано за ${money(got)}`);
-        close();
-      }
-    });
-  });
 }
