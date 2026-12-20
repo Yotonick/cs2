@@ -32,6 +32,35 @@ function spread(list, count, seed) {
   return out;
 }
 
+// Шансы «как на кейс-сайтах»: с вероятностью win выпадает предмет не дешевле кейса, остальное — дешевле.
+// Внутри дешёвых шансы ровные, внутри дорогих вес = цена^(−α): α подбираем, чтобы при нужной окупаемости
+// доля «окупа» была как можно ближе к win. Если так не сходится — запасной вариант solveOdds.
+export function solveOddsWin(values, price, target, win) {
+  const lowI = [], highI = [];
+  values.forEach((v, i) => (v < price ? lowI : highI).push(i));
+  if (!lowI.length || !highI.length) return null;
+  const EL = lowI.reduce((a, i) => a + values[i], 0) / lowI.length;
+  if (EL >= target) return null;
+  const high = (a) => {
+    const w = highI.map((i) => Math.pow(values[i], -a)); const s = w.reduce((x, y) => x + y, 0);
+    return { w: w.map((x) => x / s), EH: w.reduce((acc, x, k) => acc + (x / s) * values[highI[k]], 0) };
+  };
+  const W = (EH) => (target - EL) / (EH - EL);
+  let a = 0;
+  const aMax = CUSTOM.alphaMax ?? 2.5; // круче не делаем: у ножей и джекпотов остаётся заметный шанс
+  if (W(high(0).EH) < win) {
+    let lo = 0, hi = aMax;
+    for (let k = 0; k < 50; k++) { const m = (lo + hi) / 2; if (W(high(m).EH) < win) lo = m; else hi = m; }
+    a = hi;
+  }
+  const h = high(a), w = W(h.EH);
+  if (!(w > 0.02 && w < 0.98)) return null;
+  const p = new Array(values.length).fill(0);
+  lowI.forEach((i) => (p[i] = (1 - w) / lowI.length));
+  highI.forEach((i, k) => (p[i] = w * h.w[k]));
+  return p;
+}
+
 // Шансы под целевой средний выигрыш: бисекция по α
 export function solveOdds(values, target) {
   const ev = (a) => {
@@ -51,13 +80,16 @@ export function solveOdds(values, target) {
 function build(spec) {
   const rtp = spec.rtp ?? CUSTOM.rtp;
   const target = spec.price * rtp;
-  const hi = spec.price * (spec.maxX ?? 40);
+  const hi = spec.price * Math.min(spec.maxX ?? 40, CUSTOM.maxX ?? Infinity);
   const size = spec.size ?? 14;
-  const byValue = (f) => Object.keys(ITEMS)
+  const lo = spec.price * (spec.floor ?? CUSTOM.floor ?? 0);
+  const all = (f) => Object.keys(ITEMS)
     .filter((id) => matches(ITEMS[id], f))
     .map((id) => ({ id, v: itemEV(id) }))
     .filter((x) => x.v <= hi)
     .sort((a, b) => a.v - b.v);
+  // Основной набор — не дешевле price × floor: «пыли» мало, чаще падает что-то около цены кейса
+  const byValue = (f) => { const l = all(f); const top = l.filter((x) => x.v >= lo); return top.length >= 4 ? top : l.slice(-Math.max(4, top.length)); };
 
   let base = byValue(spec);
   if (spec.kw && base.length < size) {
@@ -76,13 +108,14 @@ function build(spec) {
   // Нет дешёвых предметов (ножевые кейсы) — добавляем скины подешевле цены кейса, как на кейс-сайтах:
   // иначе окупаемость не опустить ниже 100%
   if (picked.length && picked.reduce((m, x) => Math.min(m, x.v), Infinity) > target * 0.5) {
-    const lo = target * 0.08, hi2 = target * 0.5;
-    let pool = byValue({ ...spec, k: [0], r: undefined }).filter((x) => x.v >= lo && x.v <= hi2);
-    if (pool.length < 4) pool = byValue({ k: [0] }).filter((x) => x.v >= lo && x.v <= hi2);
-    picked = picked.concat(spread(pool, 5, spec.id + ':cheap'));
+    const lo2 = target * (CUSTOM.cheapFrom ?? 0.15), hi2 = target * 0.5;
+    let pool = all({ ...spec, k: [0], r: undefined }).filter((x) => x.v >= lo2 && x.v <= hi2);
+    if (pool.length < 4) pool = all({ k: [0] }).filter((x) => x.v >= lo2 && x.v <= hi2);
+    picked = picked.concat(spread(pool, CUSTOM.cheapCount ?? 4, spec.id + ':cheap'));
   }
   picked.sort((a, b) => a.v - b.v);
-  const p = solveOdds(picked.map((x) => x.v), target);
+  const vals = picked.map((x) => x.v);
+  const p = solveOddsWin(vals, spec.price, target, spec.win ?? CUSTOM.win ?? 0.3) || solveOdds(vals, target);
   const items = picked.map((x, i) => ({ id: x.id, p: p[i] }));
   const pool = [[], [], [], [], []];
   for (const x of items) pool[ITEMS[x.id].r].push(x.id);
