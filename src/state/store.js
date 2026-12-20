@@ -5,17 +5,19 @@ import { ECONOMY, SAVE_KEY } from '../config.js';
 import { getItem } from '../core/catalog.js';
 import { rollPattern } from '../core/drop.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 const fresh = () => ({
   v: SAVE_VERSION,
   balance: ECONOMY.startBalance,
-  inv: [],          // экземпляры предметов { uid, id, fl, st, pat, t, src, fav?, lock? }
+  inv: [],          // экземпляры предметов { uid, id, fl, st, pat, t, src, fav?, lock?, stickers?: [{ id, slot }], name? }
   history: [],      // последние дропы { uid, id, fl, st, pat, price, t, caseId }
   stats: {
     opened: 0, spent: 0, earned: 0, clicks: 0, clickEarned: 0, bonusEarned: 0,
     byRarity: [0, 0, 0, 0, 0],
     best: null,     // { id, fl, st, price, t }
+    crafts: 0, upgrades: 0, upgradesWon: 0,
+    games: { bets: 0, wagered: 0, won: 0 },
   },
   bonus: { hourlyAt: 0, dailyAt: 0, streak: 0, gifts: {} },
   dex: {},          // какие скины хоть раз были у игрока { itemId: время } — для коллекций
@@ -58,6 +60,8 @@ function migrate(s) {
     for (const x of [...s.inv, ...s.history]) if (known(x)) s.dex[x.id] ??= x.t || Date.now();
   }
   // v2 → v3: рынок (лоты, ордера, сделки) — хватает значений по умолчанию
+  // v3 → v4: наклейки и бирки у предметов (необязательные поля), статистика крафта и игр — хватает значений по умолчанию
+  s.stats.games = { ...base.stats.games, ...s.stats.games };
   s.v = SAVE_VERSION;
   return s;
 }

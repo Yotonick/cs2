@@ -14,21 +14,27 @@ const ICON = {
   market: '<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',
   collections: '<path d="M6 3h12v18l-6-4-6 4z"/>',
   loadout: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  craft: '<path d="M14 4l6 6-9 9H5v-6zM12 6l6 6"/>',
+  games: '<rect x="3" y="7" width="18" height="11" rx="3"/><path d="M8 11v3M6.5 12.5h3M15 12h.01M17 14h.01"/>',
+  more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
 };
 const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
 
+// more: true — на телефоне пункт уезжает в меню «Ещё», чтобы нижняя панель не была тесной
 export const NAV = [
   { hash: 'cases', label: 'Кейсы' },
   { hash: 'inventory', label: 'Инвентарь' },
+  { hash: 'craft', label: 'Крафт' },
   { hash: 'market', label: 'Рынок' },
-  { hash: 'collections', label: 'Коллекции' },
-  { hash: 'loadout', label: 'Лоадаут' },
+  { hash: 'games', label: 'Игры', more: true },
+  { hash: 'collections', label: 'Коллекции', more: true },
+  { hash: 'loadout', label: 'Лоадаут', more: true },
 ];
 
 export function renderHeader() {
   $('#header').innerHTML = `<div class="bar">
     <a class="logo" href="#cases"><i></i>${esc(GAME_NAME.split(' ')[0])} <b>${esc(GAME_NAME.split(' ').slice(1).join(' '))}</b></a>
-    <nav>${NAV.map((n) => `<button data-nav="${n.hash}">${svg(n.hash)}<span>${n.label}</span></button>`).join('')}</nav>
+    <nav>${NAV.map((n) => `<button data-nav="${n.hash}" class="${n.more ? 'deskonly' : ''}">${svg(n.hash)}<span>${n.label}</span></button>`).join('')}<button class="navmore" id="navMore">${svg('more')}<span>Ещё</span></button></nav>
     <div class="wallet">
       <button class="iconbtn" id="soundBtn" title="Звук"></button>
       <button class="btn ghost bonusbtn" id="bonusBtn">Бонусы<i class="dot"></i></button>
@@ -39,13 +45,14 @@ export function renderHeader() {
   $('#header nav').addEventListener('click', (e) => {
     const n = e.target.closest('[data-nav]');
     if (n) location.hash = n.dataset.nav;
+    if (e.target.closest('#navMore')) openMore();
   });
   $('#bonusBtn').addEventListener('click', openBonuses);
   $('#soundBtn').addEventListener('click', () => setSetting('sound', !getState().settings.sound));
 
   const update = () => {
     const s = getState();
-    $('#balance').textContent = money(s.balance);
+    if (heldBalance === null) $('#balance').textContent = money(s.balance);
     $('#soundBtn').textContent = s.settings.sound ? 'Звук: вкл' : 'Звук: выкл';
     const b = bonusStatus();
     $('#bonusBtn').classList.toggle('ready', b.hourlyIn === 0 || b.dailyIn === 0 || b.giftReady);
@@ -53,10 +60,26 @@ export function renderHeader() {
   subscribe(update);
   update();
   setInterval(update, 5000);
+  refresh = update;
 }
+
+// Мини-игры: пока крутится анимация, в шапке показываем баланс до результата, чтобы не спойлерить исход
+let heldBalance = null, refresh = () => {};
+export function holdBalance(value) { heldBalance = value; $('#balance').textContent = money(value); }
+export function releaseBalance() { heldBalance = null; refresh(); }
 
 export function setActiveNav(hash) {
   document.querySelectorAll('[data-nav]').forEach((b) => b.classList.toggle('on', b.dataset.nav === hash));
+  $('#navMore')?.classList.toggle('on', NAV.some((n) => n.more && n.hash === hash));
+}
+
+// Меню «Ещё» на телефоне
+function openMore() {
+  openModal(`<h3>Ещё</h3><div class="morenav">${NAV.filter((n) => n.more).map((n) => `<button data-go="${n.hash}">${svg(n.hash)}${n.label}</button>`).join('')}</div>`,
+    (box, close) => box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-go]');
+      if (b) { close(); location.hash = b.dataset.go; }
+    }));
 }
 
 function bonusHtml() {

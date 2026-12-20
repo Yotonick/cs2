@@ -3,8 +3,10 @@
 // на этапе 6 внутри будут запросы к серверу (Supabase Edge Functions) — интерфейс менять не придётся.
 // Поэтому все функции async и бросают Error с понятным текстом.
 
-import { BONUS, COLLECTIONS, ECONOMY, MARKET } from '../config.js';
-import { CASES, ITEMS, collectionItems, getCase, getItem, slotOf, slotSides, wearRange } from '../core/catalog.js';
+import { BONUS, COLLECTIONS, ECONOMY, GAMES, MARKET, NAME_TAG, STICKERS, TRADEUP, UPGRADE } from '../config.js';
+import { stickerCraftCheck, stickerCraftRoll, tradeupCheck, tradeupRoll, upgradeChance, upgradeRoll } from '../core/craft.js';
+import { coinflip as flip, crashMult, crashPoint, rouletteSpin } from '../core/games.js';
+import { CAPSULES, CASES, ITEMS, collectionItems, getCase, getItem, itemCase, slotOf, slotSides, wearRange } from '../core/catalog.js';
 import { instanceFromSeed, instanceInWear, rollCase } from '../core/drop.js';
 import { caseMultHistory, caseStatus, itemMultHistory, listingSeeds, lotChance, marketAt, orderChance, recentEvents, tickOf } from '../core/market.js';
 import { rand, uid as newUid } from '../core/rng.js';
@@ -374,6 +376,226 @@ export async function processMarket(now = Date.now()) {
     }
   });
   return res;
+}
+
+// --- Крафт ---
+
+const pickInsts = (uids) => {
+  const s = getState();
+  const set = new Set(uids);
+  const l = s.inv.filter((x) => set.has(x.uid));
+  if (l.length !== set.size) throw new Error('Часть предметов уже не в инвентаре');
+  if (l.some((x) => x.lock)) throw new Error('Заблокированные предметы нельзя использовать');
+  return l;
+};
+
+// Убрать предметы из инвентаря и положить новый (общая часть крафта)
+function swapItems(s, uids, inst, kind) {
+  const set = new Set(uids);
+  s.inv = s.inv.filter((x) => !set.has(x.uid));
+  unequipMissing(s);
+  s.inv.push(inst);
+  s.dex[inst.id] ??= inst.t;
+  s.stats.crafts++;
+  s.history.unshift({ ...inst, price: priceOf(inst), caseId: null, via: kind });
+  s.history.length = Math.min(s.history.length, 100);
+}
+
+export const tradeupPreview = (uids, covert = false) => {
+  const s = getState();
+  const set = new Set(uids);
+  return tradeupCheck(s.inv.filter((x) => set.has(x.uid)), { covert });
+};
+
+export async function signTradeup(uids, covert = false) {
+  const insts = pickInsts(uids);
+  const check = tradeupCheck(insts, { covert });
+  if (!check.ok) throw new Error(check.error);
+  const inst = tradeupRoll(check);
+  mutate((s) => swapItems(s, uids, inst, covert ? 'covert' : 'tradeup'));
+  return { inst, price: priceOf(inst) };
+}
+
+// Подходит ли предмет для контракта (для фильтра в интерфейсе)
+export function tradeupEligible(inst, covert = false) {
+  const it = getItem(inst.id);
+  if (inst.lock || it.k !== 0 || !itemCase[inst.id]) return false;
+  if (covert) return it.r === 3 && getCase(itemCase[inst.id]).pool[4].length > 0;
+  return it.r <= 2 && getCase(itemCase[inst.id]).pool[it.r + 1].length > 0;
+}
+
+// Апгрейд
+export const upgradeOdds = (stake, target) => upgradeChance(stake, target);
+
+// Цель по множителю: скин, цена которого ближе всего к ставке × mult
+export function upgradeTarget(stake, mult, exclude = []) {
+  const want = stake * mult;
+  const mk = market();
+  let best = null;
+  for (const [id, it] of Object.entries(ITEMS)) {
+    if (it.k === 3 || exclude.includes(id)) continue;
+    for (let w = 0; w < 5; w++) {
+      const r = wearRange(it, w);
+      if (!r && !(it.fmin < 0 && w === 0)) continue;
+      const price = itemPrice({ id, fl: r ? (r[0] + r[1]) / 2 : -1, st: false }, mk);
+      const d = Math.abs(Math.log(price / want));
+      if (!best || d < best.d) best = { id, w: r ? w : -1, price, d };
+      if (it.fmin < 0) break;
+    }
+  }
+  return best;
+}
+
+export function targetPrice(id, w) {
+  const it = getItem(id);
+  if (it.fmin < 0) return itemPrice({ id, fl: -1, st: false }, market());
+  return wearPrice(id, w);
+}
+
+export async function upgrade(uids, targetId, w) {
+  const insts = pickInsts(uids);
+  if (!insts.length) throw new Error('Выбери предметы для апгрейда');
+  if (insts.length > UPGRADE.maxItems) throw new Error(`Не больше ${UPGRADE.maxItems} предметов`);
+  const stake = insts.reduce((a, x) => a + priceOf(x), 0);
+  const tp = targetPrice(targetId, w);
+  if (!(tp > stake)) throw new Error('Цель должна быть дороже ставки');
+  const chance = upgradeChance(stake, tp);
+  if (chance < UPGRADE.minChance) throw new Error(`Цель слишком дорогая: шанс меньше ${UPGRADE.minChance * 100}%`);
+  const roll = upgradeRoll(chance);
+  const inst = roll.win ? (getItem(targetId).fmin < 0 ? makeInstanceSafe(targetId) : instanceInWear(targetId, w, { type: 'upgrade' })) : null;
+  mutate((s) => {
+    const set = new Set(uids);
+    s.inv = s.inv.filter((x) => !set.has(x.uid));
+    unequipMissing(s);
+    s.stats.upgrades++;
+    if (inst) { s.inv.push(inst); s.dex[inst.id] ??= inst.t; s.stats.upgradesWon++; }
+  });
+  return { ...roll, chance, inst, price: inst ? priceOf(inst) : 0 };
+}
+const makeInstanceSafe = (id) => instanceInWear(id, 0, { type: 'upgrade' });
+
+// --- Наклейки и бирки ---
+
+export const capsules = () => CAPSULES;
+
+export async function applySticker(weaponUid, stickerUid) {
+  const w = findInst(weaponUid), st = findInst(stickerUid);
+  if (getItem(w.id).k !== 0) throw new Error('Наклейки клеятся только на оружие');
+  if (getItem(st.id).k !== 3) throw new Error('Это не наклейка');
+  if ((w.stickers?.length || 0) >= STICKERS.slots) throw new Error(`Не больше ${STICKERS.slots} наклеек`);
+  if (st.lock) throw new Error('Наклейка заблокирована');
+  mutate((s) => {
+    const x = s.inv.find((i) => i.uid === weaponUid);
+    x.stickers = [...(x.stickers || []), { id: st.id }];
+    s.inv = s.inv.filter((i) => i.uid !== stickerUid);
+  });
+}
+
+// Соскоблить наклейку — она пропадает, как в CS2
+export async function scrapeSticker(weaponUid, index) {
+  findInst(weaponUid);
+  mutate((s) => {
+    const x = s.inv.find((i) => i.uid === weaponUid);
+    x.stickers = (x.stickers || []).filter((_, i) => i !== index);
+  });
+}
+
+export const stickerCraftPreview = (uids) => {
+  const set = new Set(uids);
+  return stickerCraftCheck(getState().inv.filter((x) => set.has(x.uid)));
+};
+
+export async function craftStickers(uids) {
+  const insts = pickInsts(uids);
+  const check = stickerCraftCheck(insts);
+  if (!check.ok) throw new Error(check.error);
+  const inst = stickerCraftRoll(check);
+  mutate((s) => swapItems(s, uids, inst, 'craft'));
+  return { inst, price: priceOf(inst) };
+}
+
+export async function setNameTag(uid, name) {
+  const inst = findInst(uid);
+  name = String(name || '').trim().slice(0, NAME_TAG.maxLength);
+  if (!name) throw new Error('Напиши название');
+  if (getItem(inst.id).k === 3) throw new Error('Бирку можно повесить только на оружие, нож или перчатки');
+  if (getState().balance + 1e-9 < NAME_TAG.price) throw new Error('Недостаточно средств');
+  mutate((s) => {
+    const x = s.inv.find((i) => i.uid === uid);
+    x.name = name;
+    s.balance = round2(s.balance - NAME_TAG.price);
+    s.stats.spent = round2(s.stats.spent + NAME_TAG.price);
+  });
+}
+
+export async function removeNameTag(uid) {
+  findInst(uid);
+  mutate((s) => { delete s.inv.find((i) => i.uid === uid).name; });
+}
+
+// --- Мини-игры ---
+
+function takeBet(bet) {
+  bet = round2(+bet);
+  if (!(bet >= GAMES.minBet)) throw new Error(`Минимальная ставка ${GAMES.minBet}`);
+  if (getState().balance + 1e-9 < bet) throw new Error('Недостаточно средств');
+  return bet;
+}
+
+function settle(s, bet, payout) {
+  s.balance = round2(s.balance - bet + payout);
+  s.stats.games.bets++;
+  s.stats.games.wagered = round2(s.stats.games.wagered + bet);
+  s.stats.games.won = round2(s.stats.games.won + payout);
+}
+
+export async function playCoinflip(bet, side) {
+  bet = takeBet(bet);
+  const r = flip(side);
+  const payout = r.win ? round2(bet * GAMES.coinflip.payout) : 0;
+  mutate((s) => settle(s, bet, payout));
+  return { ...r, payout };
+}
+
+export async function playRoulette(bet, color) {
+  bet = takeBet(bet);
+  const r = rouletteSpin();
+  const payout = r.color === color ? round2(bet * GAMES.roulette.payout[color]) : 0;
+  mutate((s) => settle(s, bet, payout));
+  return { ...r, win: payout > 0, payout };
+}
+
+// Краш: точка краша известна только здесь (на этапе 6 — только на сервере). Ставка списывается сразу.
+let crash = null;
+export async function crashStart(bet, auto = 0) {
+  if (crash && !crash.done) throw new Error('Раунд уже идёт');
+  bet = takeBet(bet);
+  crash = { bet, auto: +auto > 1 ? +auto : 0, point: crashPoint(), start: performance.now(), done: false, cashed: 0 };
+  mutate((s) => { s.balance = round2(s.balance - bet); s.stats.games.bets++; s.stats.games.wagered = round2(s.stats.games.wagered + bet); });
+  return { start: crash.start };
+}
+
+// Состояние раунда: текущий множитель, взорвался ли, автозабор
+export function crashState() {
+  if (!crash) return null;
+  if (crash.done) return { mult: crash.final, crashed: !crash.cashed, cashed: crash.cashed, point: crash.point, done: true, bet: crash.bet };
+  const mult = crashMult(performance.now() - crash.start);
+  if (crash.auto && mult >= crash.auto && crash.auto < crash.point) { cashOut(crash.auto); return crashState(); }
+  if (mult >= crash.point) { crash.done = true; crash.final = crash.point; return crashState(); }
+  return { mult, crashed: false, cashed: 0, done: false, bet: crash.bet };
+}
+
+function cashOut(mult) {
+  const payout = round2(crash.bet * mult);
+  crash.done = true; crash.cashed = mult; crash.final = mult;
+  mutate((s) => { s.balance = round2(s.balance + payout); s.stats.games.won = round2(s.stats.games.won + payout); });
+  return payout;
+}
+
+export async function crashCashout() {
+  const st = crashState();
+  if (!st || st.done) throw new Error(st?.crashed ? 'Не успел — взорвалось' : 'Раунд не идёт');
+  return { mult: st.mult, payout: cashOut(st.mult) };
 }
 
 // --- Бонусы ---

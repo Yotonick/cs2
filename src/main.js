@@ -1,4 +1,4 @@
-// Точка входа: шапка, роутинг по хэшу (#cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>), ивенты, рынок.
+// Точка входа: шапка, роутинг по хэшу (#cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>), ивенты, рынок.
 
 import './styles/main.css';
 import { activeEvent } from './core/events.js';
@@ -12,6 +12,8 @@ import { renderInventory } from './ui/views/inventory.js';
 import { renderCollection, renderCollections } from './ui/views/collections.js';
 import { renderLoadout } from './ui/views/loadout.js';
 import { renderMarket } from './ui/views/market.js';
+import { renderCraft } from './ui/views/craft.js';
+import { renderGames } from './ui/views/games.js';
 import { processMarket } from './state/api.js';
 import { fullName } from './ui/components/itemCard.js';
 import { sfx } from './audio/sfx.js';
@@ -25,6 +27,8 @@ const ROUTES = {
   collection: renderCollection,
   loadout: renderLoadout,
   market: renderMarket,
+  craft: renderCraft,
+  games: renderGames,
 };
 
 let cleanup = null;
