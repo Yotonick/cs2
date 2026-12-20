@@ -866,3 +866,9 @@ nav .navmore{display:none}
 .cimg.custom .crate{width:70%;max-width:400px}
 .cimg.custom .crate img{width:68%}
 .cc .art.own{background:linear-gradient(180deg,color-mix(in srgb,var(--cc) 30%,#55575a) 0%,#45464a 70%,#3d3e41 100%)}
+.crate.pic{aspect-ratio:auto;display:flex;align-items:center;justify-content:center}
+.crate.pic img{position:static;display:block;width:100%!important;max-height:none!important;margin:0;object-fit:contain;filter:drop-shadow(0 10px 12px rgba(0,0,0,.45))}
+.cc .art .crate.pic{width:84%;height:88%;margin-top:14px}
+.cc .art .crate.pic img{height:100%}
+.cimg.custom .crate.pic{width:80%;max-width:440px}
+.lim.tier{color:#fff;text-transform:uppercase}

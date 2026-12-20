@@ -4,7 +4,11 @@
 import { imgUrl } from '../../core/catalog.js';
 import { esc } from '../dom.js';
 
+// Готовая картинка кейса из public/cases (если есть)
+export const casePic = (c) => (c.pic ? import.meta.env.BASE_URL + c.pic : '');
+
 export function crateArt(c, { size = 256 } = {}) {
+  if (c.pic) return `<div class="crate pic"><img src="${esc(casePic(c))}" alt="" loading="lazy"></div>`;
   const id = 'g' + c.id.replace(/[^\w]/g, '');
   const col = esc(c.color || '#55606e');
   return `<div class="crate" style="--cc:${col}">
