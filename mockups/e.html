@@ -1,0 +1,255 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Макет E: в духе caser</title>
+<link rel="preconnect" href="https://fonts.gstatic.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;min-width:0} img{display:block;max-width:100%} button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}
+body{background:#0c0d0f;color:#f1efe9;font:500 15px/1.4 "Manrope",system-ui,sans-serif;padding-bottom:90px}
+:root{--panel:#131417;--p2:#17181b;--p3:#1d1e21;--p4:#232428;--line:#1f2124;--mute:#8e8c86;--gold:#f0b94a;--act:#5fa148;--r0:#4b69ff;--r1:#8847ff;--r2:#d32ce6;--r3:#eb4b4b;--r4:#e4ae39}
+.mute{color:var(--mute)}
+
+/* полоска макета (не часть дизайна) */
+.mk{display:flex;gap:6px;align-items:center;padding:8px 12px;background:#000;font-size:12px;color:#8e8c86;overflow-x:auto}
+.mk b{color:#f1efe9;white-space:nowrap}.mk button{padding:5px 10px;border-radius:8px;background:#1a1b1e;white-space:nowrap;font-weight:700}.mk button.on{background:#f1efe9;color:#000}
+
+/* шапка */
+header{position:sticky;top:0;z-index:20;background:#0f1012;border-bottom:1px solid var(--line)}
+.bar{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:0 14px;height:56px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;margin-right:auto}
+.logo i{width:11px;height:11px;background:var(--gold);transform:rotate(45deg);border-radius:2px}
+.rk{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:24px;border-radius:7px;background:#25262a;box-shadow:inset 0 0 0 1px #6c6f75;font:800 11px "Manrope";color:#b9bcc2}
+.bal{background:#1a1b1e;border-radius:10px;padding:5px 10px;text-align:right;line-height:1.1}
+.bal small{display:block;color:var(--mute);font-size:10px;font-weight:600}.bal b{color:var(--gold);font-size:16px}
+.dnav{display:none;gap:18px;font-weight:700;color:var(--mute);margin-left:18px}.dnav span.on{color:var(--gold)}
+
+/* лента: квадраты с полоской цвета редкости снизу, как у caser */
+.feed{display:flex;gap:4px;overflow:hidden;background:#0f1012;border-bottom:1px solid var(--line);padding:6px 0 6px 6px}
+.live{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;width:58px;font:800 12px "Manrope";color:var(--mute)}
+.live i{width:8px;height:8px;border-radius:50%;background:#7cc35f;margin-bottom:4px;animation:pl 2s infinite}@keyframes pl{50%{opacity:.3}}
+.fd{flex:0 0 86px;height:60px;position:relative;background:linear-gradient(180deg,#2a2c30,#1b1c1f);border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.fd img{height:44px;object-fit:contain}
+.fd::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--rc)}
+
+main{max-width:1180px;margin:0 auto;padding:14px 14px 30px}
+.sec{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:26px 0 12px}
+.sec h2{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.sec .sub{font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap}
+.sec a{color:var(--gold);font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}
+
+/* баннер ивента */
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 46%;align-items:center;gap:8px;border-radius:18px;overflow:hidden;padding:18px 0 18px 18px;
+  background:radial-gradient(90% 120% at 80% 50%,#3b3e44 0%,#24262a 55%,#17181b 100%)}
+.hero h1{font-size:28px;line-height:1.05;font-weight:800;margin:10px 0 6px}
+.hero p{color:#b4b1a9;font-size:14px}
+.hero .im img{width:100%;filter:drop-shadow(0 16px 18px rgba(0,0,0,.55));transform:rotate(-4deg)}
+.hero .go{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--act);color:#0b1408;font:800 15px "Manrope";border-radius:12px;padding:11px 18px}
+.btn.ghost{background:#2b2c31;color:#f1efe9}
+.btn.big{width:100%;font-size:17px;padding:15px}
+
+/* бейджи */
+.tags{position:absolute;left:8px;right:8px;top:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;z-index:2}
+.badge{font:800 11px "Manrope";letter-spacing:.02em;padding:4px 7px;border-radius:6px;white-space:nowrap}
+.badge.lim{background:var(--r3);color:#fff}
+.badge.sale{background:var(--gold);color:#1b1608}
+.badge.new{background:var(--act);color:#0b1408}
+.badge.free{background:#f1efe9;color:#111}
+.timer{display:inline-flex;align-items:center;gap:4px;font:700 12px "Manrope";color:#e7e4dc;background:rgba(0,0,0,.38);padding:3px 7px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.timer svg{width:12px;height:12px}
+.hero .tags{position:static;justify-content:flex-start}
+
+/* карточка кейса: большая картинка на сером, снизу название и цена */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cc{position:relative;display:block;border-radius:14px;overflow:hidden;background:var(--p2);cursor:pointer;transition:transform .15s}
+.cc:active{transform:scale(.98)}
+.cc .art{position:relative;aspect-ratio:5/4;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(110% 85% at 50% 40%,#3d4045 0%,#2a2c30 55%,#1f2023 100%)}
+.cc .art img{width:84%;filter:drop-shadow(0 10px 12px rgba(0,0,0,.5));transition:transform .25s}
+.cc:hover .art img{transform:scale(1.05) rotate(-2deg)}
+.cc .info{padding:9px 11px 11px}
+.cc .nm{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc .pr{display:flex;align-items:baseline;gap:6px;margin-top:2px}
+.cc .pr b{font-size:17px;font-weight:800;color:var(--gold)}
+.cc .pr s{font-size:12px;color:var(--mute)}
+.cc.cap .art{aspect-ratio:1/1}
+.chips{display:flex;gap:6px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none;margin:-2px 0 12px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:0 0 auto;padding:8px 13px;border-radius:11px;background:var(--p2);font-weight:800;font-size:13px;color:var(--mute)}
+.chips button.on{background:var(--p4);color:#f1efe9}
+.more{display:block;width:100%;margin-top:10px;padding:13px;border-radius:12px;background:var(--p2);font-weight:800;color:#d9d6ce}
+
+/* нижнее меню */
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,1fr);background:#0f1012;border-top:1px solid var(--line);padding:7px 0 calc(10px + env(safe-area-inset-bottom))}
+.bnav div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700;color:var(--mute)}
+.bnav div.on{color:var(--gold)}
+.bnav svg{width:22px;height:22px}
+
+/* страница кейса */
+.back{display:inline-block;color:var(--mute);font-weight:700;margin-bottom:10px;text-decoration:none}
+.chero{border-radius:18px;overflow:hidden;background:var(--panel)}
+.chero .art{position:relative;height:230px;display:flex;align-items:center;justify-content:center;background:radial-gradient(80% 90% at 50% 45%,#40434a 0%,#2a2c30 55%,#17181b 100%)}
+.chero .art img{height:190px;filter:drop-shadow(0 16px 18px rgba(0,0,0,.55))}
+.chero .body{padding:16px}
+.chero h1{font-size:26px;font-weight:800;line-height:1.1}
+.seg{display:flex;gap:6px;margin:14px 0 12px}
+.seg button{flex:1;padding:10px 0;border-radius:11px;background:var(--p2);font-weight:800;color:var(--mute)}
+.seg button.on{background:var(--p4);color:#f1efe9;box-shadow:inset 0 0 0 1px #3a3c40}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:14px}
+.tg{width:40px;height:24px;border-radius:12px;background:var(--p4);position:relative}.tg::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#8e8c86}
+
+.strip{position:relative;margin:18px 0 6px;border-radius:14px;overflow:hidden;background:var(--panel);padding:10px 0}
+.strip .tr{display:flex;gap:6px;transform:translateX(-40px)}
+.strip .ptr{position:absolute;top:0;bottom:0;left:50%;width:3px;margin-left:-1.5px;background:var(--gold);z-index:2;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.sc{flex:0 0 104px;height:96px;position:relative;border-radius:10px;overflow:hidden;background:linear-gradient(180deg,#2a2c30,#1b1c1f);display:flex;align-items:center;justify-content:center}
+.sc img{height:62px;object-fit:contain}
+.sc::after,.ic .art::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--rc)}
+
+.rgrp{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-weight:800}
+.rgrp i{width:10px;height:10px;border-radius:3px;background:var(--rc)}
+.rgrp span{color:var(--mute);font-size:13px;font-weight:700;margin-left:auto}
+.items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ic{border-radius:12px;overflow:hidden;background:var(--p2)}
+.ic .art{position:relative;height:96px;display:flex;align-items:center;justify-content:center;background:radial-gradient(90% 90% at 50% 45%,#34363b 0%,#222326 100%)}
+.ic .art::before{content:"";position:absolute;left:18%;right:18%;bottom:-10px;height:30px;border-radius:50%;background:var(--rc);opacity:.35;filter:blur(14px)}
+.ic .art img{position:relative;height:74px;object-fit:contain}
+.ic .info{padding:7px 9px 9px}
+.ic .w{font-size:12px;color:var(--mute);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic .s{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic .p{font-size:13px;font-weight:800;color:var(--gold);margin-top:2px}
+.gold .art{font:800 46px "Manrope";color:var(--r4)}
+
+@media(min-width:760px){
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .grid.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .items{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .hero{grid-template-columns:minmax(0,1fr) 40%;padding:30px 0 30px 34px}
+  .hero h1{font-size:40px}
+  .bnav{display:none}
+  .dnav{display:flex}
+  body{padding-bottom:20px}
+  .cpage{display:grid;grid-template-columns:380px minmax(0,1fr);gap:20px;align-items:start}
+  .chero{position:sticky;top:70px}
+}
+@media(min-width:1100px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}.grid.five{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.scr[hidden]{display:none}
+</style></head><body>
+<div class="mk"><b>Макет E · в духе caser</b><button class="on" data-s="home">Главная</button><button data-s="case">Страница кейса</button></div>
+<header><div class="bar">
+  <div class="logo"><i></i>CS2</div>
+  <nav class="dnav"><span class="on">Кейсы</span><span>Инвентарь</span><span>Крафт</span><span>Рынок</span><span>Игры</span><span>Профиль</span></nav>
+  <span class="rk">S3</span>
+  <div class="bal"><small>Баланс</small><b>$110.58</b></div>
+</div></header>
+<div class="feed" id="feed"><div class="live"><i></i>LIVE</div></div>
+
+<main>
+<section class="scr" id="home">
+  <div class="hero" id="hero"></div>
+
+  <div class="sec"><h2>Дроп недели</h2><span class="sub" id="wk"></span></div>
+  <div class="grid" id="hot"></div>
+
+  <div class="sec"><h2>Все кейсы</h2><a href="#">Поиск</a></div>
+  <div class="chips"><button class="on">Новые</button><button>Дешёвые</button><button>Дорогие</button><button>С перчатками</button></div>
+  <div class="grid five" id="all"></div>
+  <button class="more">Показать ещё</button>
+
+  <div class="sec"><h2>Капсулы с наклейками</h2><a href="#">Все</a></div>
+  <div class="grid five" id="caps"></div>
+</section>
+
+<section class="scr" id="case" hidden>
+  <a class="back" href="#">← Все кейсы</a>
+  <div class="cpage">
+    <div class="chero" id="chero"></div>
+    <div>
+      <div class="strip"><div class="ptr"></div><div class="tr" id="strip"></div></div>
+      <div id="contents"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="bnav">
+  <div class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M10 12h4"/></svg>Кейсы</div>
+  <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Инвентарь</div>
+  <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M14 4l6 6-9 9H5v-6zM12 6l6 6"/></svg>Крафт</div>
+  <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Рынок</div>
+  <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Ещё</div>
+</div>
+<script>
+const D={"p": "https://community.akamai.steamstatic.com/economy/image/", "ev": {"id": "event-newyear-2027", "n": "Зимний кейс", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjx-UnoUwniocSwrHFkvqbgafw-JKHKWTGSw7wmtOMxTX2yw0ki5DyGm4ugcirGPQ4nC5B3EbNetw74zIMdBc4CJw", "date": "2026-12-15", "cost": 3.81, "s": "out"}, "evTo": "2027-01-14", "cases": [{"id": "crate-7007", "n": "Fever Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frncVtqv7MPE8JaHHCj_Dl-wk4-NtFirikURy4jiGwo2udHqVaAEjDZp3EflK7EeSMnMs4w", "date": "2025-02-04", "cost": 6.44, "s": "out"}, {"id": "crate-7003", "n": "Gallery Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frnYVuPD5baE6IfTFCmSRme0j5eU5SXrjkRwmt2rWnoqhdnjEPQQiDpRxTflK7EePRV2-Kg", "date": "2024-07-01", "cost": 2.77, "s": "out"}, {"id": "crate-4904", "n": "Kilowatt Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frnEVvqf_a6VoIfGSXz7Hlbwg57QwSS_mxhl15jiGyN37c3_GZw91W8BwRflK7EfKsa2sfw", "date": "2024-01-16", "cost": 3.37, "s": "new"}, {"id": "crate-4880", "n": "Revolution Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frnAVvfb6aqduc_TFVjTCxbx05OU4S3jilE9w4DzRnImtIy2Sa1JzDJEhRPlK7EcO4U8gfA", "date": "2023-01-31", "cost": 2.95, "s": "drop"}, {"id": "crate-4846", "n": "Recoil Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frnMVu6b-avA-JqSSCjSWwuhz47U9TCzlxh9yt2WGnNqgIi-fbgUkWMNxFPlK7EdIJF6a2Q", "date": "2022-05-30", "cost": 2.81, "s": "out"}, {"id": "crate-4818", "n": "Dreams & Nightmares Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frnIV7Kb5OaU-JqfHDzXFle0u4LY8Gy_kkRgisGzcm4v4J3vDOAQmDMdyRvlK7EcmeCU3yw", "date": "2021-11-17", "cost": 7.97, "s": "out"}, {"id": "crate-4790", "n": "Operation Riptide Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3sVtvD2O_Q9dqfEXTWSlepz4bA5THnikx915z6BytmuIHiXaAdyDpEhTflK7EdW-TaRMg", "date": "2021-09-08", "cost": 6.31, "s": "drop"}, {"id": "crate-4747", "n": "Snakebite Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3oVvvT4bfI4dvTLCGTCmLl16ec7TX_mk08k42iHwtqscy-WPVUmCZJ4R_lK7Ed8Q6OYtw", "date": "2021-03-26", "cost": 3.47, "s": "out"}, {"id": "crate-4717", "n": "Operation Broken Fang Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3UVu6P-MPQ0dKbCVzLGx7wgtbM6S3jhw0V25m-EnNj7JS7GaQ4nD8QiRflK7EfH0YGFHg", "date": "2020-10-14", "cost": 2.52, "s": "out"}, {"id": "crate-4698", "n": "Fracture Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3QV7aD7OP01IfbGDzPCmbsm4LU5GnvkzUsi4WvUmIqtci_CPQNyApsjE_lK7EfrhW545A", "date": "2020-07-13", "cost": 3.42, "s": "drop"}, {"id": "crate-4695", "n": "Prisma 2 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3cV6vT9avBvefWWDDGTxbZ14rhsTX7qkE90sDiHwt2pdC-TblJ2DsB1QPlK7Ee9riHKAA", "date": "2020-03-24", "cost": 6.16, "s": "out"}, {"id": "crate-4669", "n": "CS20 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3YVvfD9aqVveKaQDDKSl7134bg_HH3hlBty6z7Vn9v6eXmeZgBxWJd0EflK7Efs4hZiKQ", "date": "2019-10-14", "cost": 2.79, "s": "out"}, {"id": "crate-4620", "n": "Shattered Web Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3EVvKD6MKU_cKPKXWHFxLkls7FsSnDqwUl_sWTczoqheHifbwMmD5F1RvlK7Ec_KL6Q_A", "date": "2019-06-12", "cost": 3.92, "s": "out"}, {"id": "crate-4598", "n": "Prisma Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3AV6aD8O6BpdKKQVmPEwr1zs-c8Tnngl09w52zTmY2sc3jBag8jXpohE_lK7Ede7E2Kfw", "date": "2019-03-05", "cost": 6.44, "s": "out"}, {"id": "crate-4548", "n": "Danger Zone Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3MVv_H4a6FucPPBWjDIkbdz4rg4Syyyxxsi5mzRntuvJCqVbwAgDZBwRPlK7EcZJ5GkQA", "date": "2018-11-29", "cost": 2.68, "s": "out"}, {"id": "crate-4482", "n": "Horizon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3IV6vSrbfw8eaiWCjWVkewgseM9TXyxl0wi6mSHn9-tIHqUbg5yDpEmEPlK7EcXFmSLsw", "date": "2018-06-07", "cost": 3.28, "s": "out"}, {"id": "crate-4471", "n": "Clutch Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHsVtqr8a_dsdKTAWDWVxLgjsrAwHSvgwEQk4m-ByYuqIC2eO1VyD5QiR_lK7EcxQQPYQA", "date": "2017-12-20", "cost": 2.53, "s": "out"}, {"id": "crate-4403", "n": "Spectrum 2 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHoVu6D7PaA0JaDACjKUwOom47VrTSzrw0Vx4W_Sydz9JC7FZgckCZYjRPlK7EcPuDAQzw", "date": "2017-09-06", "cost": 7.86, "s": "out"}, {"id": "crate-4352", "n": "Operation Hydra Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHUVt_b6PfY1JfOSXDXJxbgjtLFqHnDqx0Qmtm_Vzdf4ICmUZlJ2C5F2TPlK7EdjN0FcPg", "date": "2017-04-21", "cost": 4.32, "s": "out"}, {"id": "crate-4351", "n": "Spectrum Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHQV7qCra_JscqPGCzLCl78ktuAxHSzmzUh_sjvWzdqoI33CaQF2DscjR_lK7EeF3oM7TA", "date": "2017-03-01", "cost": 7.85, "s": "out"}, {"id": "crate-4288", "n": "Glove Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHcVuPaoafU1JqiVWWSVkux15OQ8Giiylk0k5mvTnIqpd3PCaQIhWMYkE_lK7EcNeCKW-w", "date": "2016-11-02", "cost": 3.7, "s": "out"}, {"id": "crate-4281", "n": "Gamma 2 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjz61TqQCKj0JfipHMN7aX2bfM9eaPDXT7Glbx1s7Y8HHHnw0sltWXSmYmqcH-UaAU-Sswn_16VNj0", "date": "2016-08-08", "cost": 6.27, "s": "drop"}, {"id": "crate-4236", "n": "Gamma Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHEVtvP5bPZrd6XECmOSxe0v4bRoTnnjwBkitWrRm4yoeX3GagMnCZZ2FPlK7EcEv22BnQ", "date": "2016-06-10", "cost": 7.61, "s": "out"}, {"id": "crate-4233", "n": "Chroma 3 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHAVuKf7PaJucPLHW2TExb9z4OdvHirixEomtW7cyduvci2VZ1AiCsR2Q_lK7EdW_VBhrw", "date": "2016-04-19", "cost": 6.52, "s": "drop"}, {"id": "crate-4187", "n": "Operation Wildfire Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHMVu6r9MaA6ePPAWjbGwrwm47dtTnu2kUl14mzUnomudnqQaQ4iApF5TPlK7Ee3MsZV-w", "date": "2016-01-19", "cost": 4.67, "s": "out"}, {"id": "crate-4138", "n": "Shadow Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fpGxet6H-O_Q6dfXCDzfJl7ci6bZoG3zjx0xz4ziEztj8IiiRa1QkWZdwW6dU5RegDbP-", "date": "2015/9/15", "cost": 4.51, "s": "out"}, {"id": "crate-4089", "n": "Chroma 2 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fqmwOuKD2PqI6caDBWDeUkO8uteM9SnDglklw6miEn9j6IHKfblNxA5pxW6dU5UH4LtBe", "date": "2015/4/15", "cost": 6.93, "s": "out"}, {"id": "crate-4091", "n": "Falchion Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fpWwI7Pb-P6Y5dvPEDGSSlrsh57U8HHHiwx5yt2-Dwo7_JSnCOw8oCJF0W6dU5dgrLNA1", "date": "2015/4/15", "cost": 4.01, "s": "drop"}, {"id": "crate-4061", "n": "Chroma Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fq2wP7qr6bqI5cvHDCzfBlbcv57JqF3zrxRkj4W6Dwo34dy6QPQAoC5ZyW6dU5cxvklfG", "date": "2015/1/8", "cost": 6.55, "s": "out"}, {"id": "crate-4186", "n": "Revolver Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHIV7qWvOqE9IqSVWGKVlu8v6eM7Girmxkwl4TnWmIv8J36WagEiCpImQvlK7EclOzxxiQ", "date": "2015-11-30", "cost": 4.17, "s": "out"}, {"id": "crate-4011", "n": "Operation Phoenix Weapon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr2wPtqP5PKVvJPSQDWSSl7sn6eMxHC3hwhl3sDuDztivJHrEagJzWZd3W6dU5fXcT7oM", "date": "2014/2/19", "cost": 3.5, "s": "out"}, {"id": "crate-4029", "n": "Operation Vanguard Weapon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fqGwPtvP9MKA_JKOSCGGWmL8useQ6TXywwB8k4T-EyImgeCmXbA4oAsRzW6dU5QwRm5UL", "date": "2014/11/5", "cost": 4.8, "s": "out"}, {"id": "crate-4002", "n": "eSports 2013 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjx-UnoUwniocSwrHEV7KaobPdud6HEWjXGmbYl6LIwHn2ywhgh5GzXzdmsc3yRalAkD5R3FvlK7Ed7JoXDRQ", "date": "2014/07/09", "cost": 4.98, "s": "out"}, {"id": "crate-4005", "n": "eSports 2013 Winter Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjx-UnoUwniocSwrHFkvqbgafw-JKHKWTGSw7wmtOMxTX2yw0ki5DyGm4ugcirGPQ4nC5B3EbNetw74zIMdBc4CJw", "date": "2014/07/09", "cost": 4.33, "s": "out"}, {"id": "crate-4019", "n": "eSports 2014 Summer Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjx-UnoUwniocSwrHZk_OejZaF_bvXGWT6Vkughs-A5H321kUQl5myEm9__dHKQaw8gWZtzQ7VYu0a-lYf5d7S1qrUfUsY", "date": "2014/07/09", "cost": 3.98, "s": "out"}, {"id": "crate-4018", "n": "Operation Breakout Weapon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fqWxdv_b8O_w5eKXBWWXHw-smtrBvTHDmwEsl4jvWn4z_I3qWZwV1X5ZwW6dU5RcRF1o0", "date": "2014/06/23", "cost": 4.48, "s": "out"}, {"id": "crate-4017", "n": "Huntsman Weapon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frmxY6qr9OqU0cvbKCGTDk7dys7k-S36yzU114GrRmNaoeSmXaVV0WJp0W6dU5Q_KKWwm", "date": "2014/06/11", "cost": 3.52, "s": "out"}, {"id": "crate-4009", "n": "Winter Offensive Weapon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frGxZvqX4avxuIabDXDPJxb534uQ-TH-3wk8isGqByIuoIHKRbQRyXpJ2W6dU5a9fuS_R", "date": "2013/12/18", "cost": 4.3, "s": "drop"}, {"id": "crate-4001", "n": "CS:GO Weapon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bji61XxRCKg0MSz_nUDvPb-OPFvdKTFDzbAkbp16bY5Gn6wkx9ysj7Xntf9IC6WZgA-Sswnnj45WXo", "date": "2013/09/20", "cost": 9.55, "s": "out"}, {"id": "crate-4003", "n": "Operation Bravo Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj7-lz1QAn4kZjf9CsVuvf7OfQ5IabBVzbHlb915bcwHCjikEp_sTnTn4z6eH6RblQlC8RwFPlK7EdXSP0Ibg", "date": "2013/09/20", "cost": 4.92, "s": "out"}, {"id": "crate-4004", "n": "CS:GO Weapon Case 2", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bji61XxRCKj0M-xr3IIvqP5PqI_c6LDCjWUkrdw5LUwTivgkE9wsGnUnNr8InzBP1c-SswnzDatg2g", "date": "2013/09/20", "cost": 3.73, "s": "drop"}, {"id": "crate-4010", "n": "CS:GO Weapon Case 3", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bji61XxRCKi0JS0pCZYvaCvOPI0eaHKWjGVmbovs7ZrHH_nl0oj5mXSzNqqdS7BaAc-SswnOWLoN2Y", "date": "2013/09/20", "cost": 5.77, "s": "out"}], "caps": [{"id": "crate-7041", "n": "Jackass Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk5fOtY6V-M8-QD3eD1OJz_uJoF3jkwxwh4mvTwoqhIHyfbwMpApBwF-ZfsRK-mtflNb-3tVaIit1bjXKpPFbCV_A", "date": "2026-07-03", "cost": 1.79, "s": null}, {"id": "crate-4905", "n": "Ambush Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk7P2jZbFjKeSKMTXAk7pJs-B5XDy_kFN14mXVz4r4JHuXOAAoXJR2E7UIt0HqwdTuYuKw5gLYjYNAxCn7hi1O8G81tG_FJxt9", "date": "2024-01-25", "cost": 1.28, "s": null}, {"id": "crate-4879", "n": "Espionage Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk7P2jZbFjKeSKXDfCk9F1sfF6WiW22x5z5W-DmIr9IC6QagAkXJR2Q-9Zs0W6xNLnMeq3tQKKjY9EzCv82ihXrnE8ooX0clM", "date": "2023/01/05", "cost": 0.8, "s": null}, {"id": "crate-4847", "n": "10 Year Birthday Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk7OGpZ_U9H_OSHnSFzes447E8THznxk50tj7dyY6sIC_GPQ8iW8d1FLQLtRnsk9znNOPg5gbdg5UFk3v_toYpgw", "date": "2022/06/15", "cost": 0.94, "s": null}, {"id": "crate-4784", "n": "The Boardroom Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk_OK8YapqcqDBXFiTwP5lpe1sAXHqkEwh52XXntytcnOVPwUmXsR3FO8KtRm6kNG1Mry27lCI2YxNnizgznQeLmU2Ky4", "date": "2022/02/20", "cost": 0.69, "s": null}, {"id": "crate-4782", "n": "2021 Community Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk7P2jZbFjKeSKXDfCkNF1sfF6WiW22xsjtm7XmImsJHzFPw8gXpMhRbVfs0Lrx9blNO-07wzbi4IXyHqqjCpXrnE8kTJtUHk", "date": "2021/09/02", "cost": 1.02, "s": null}, {"id": "crate-4616", "n": "Warhammer 40,000 Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk-PO8YKVgLfWBMWSR0f1jvOQnHirgl0504WvWnt-gInOebwZyW8EkE-cCsRDqltezZuPj51PdjYsQmDK-0H0BzIakdQ", "date": "2020/05/28", "cost": 1.25, "s": null}, {"id": "crate-4694", "n": "Half-Life: Alyx Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk5_6vZL11H_OSHnSFzes44rk-FyrrkRtw6jvdy9apdHmUOFR0CJdzTOENshi9kNHhZO3mtVbc3ZUFk3spQgh-tw", "date": "2020/03/23", "cost": 0.89, "s": null}, {"id": "crate-4597", "n": "Halo Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk5_OiZ5tuIeCAG2uVj-wjtrBtHn7rwER1sD7RyYv7dnufOlUgA5VzQLMMsUPsltK0N7_n4lbAy9USMaDJrr4", "date": "2019/11/25", "cost": 0.76, "s": null}, {"id": "crate-4670", "n": "CS20 Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk7OH8OJtuIeCAG2uVj-9w6eM-GCrglEol4TjWzdz6cCrBPFRzA5RwTLJYtBW_koa1Yunj5QbAy9USZj0d9Kg", "date": "2019/10/16", "cost": 1.39, "s": null}, {"id": "crate-4477", "n": "Chicken Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk7Pqna69oLs-QD3eD1OJz_rc5Sy3qzRskt2_QntuvdHOTaAAnXJdzR7IK5EKxxNzvYbjn4lTfio1bjXKptyRlJg0", "date": "2019/06/10", "cost": 0.92, "s": null}, {"id": "crate-4599", "n": "Feral Predators Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk6fe8aahSMOKWCmaEzvxlj-JoXzqmmRhpsDjXn9eqd3jCO1UoDpYmFLYM4xi-ltDjZL_nswaIidgTxSqrjn8auzErvbjuFFEefw", "date": "2019/04/15", "cost": 0.65, "s": null}], "k": {"id": "crate-4904", "n": "Kilowatt Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frnEVvqf_a6VoIfGSXz7Hlbwg57QwSS_mxhl15jiGyN37c3_GZw91W8BwRflK7EfKsa2sfw", "date": "2024-01-16", "cost": 3.37, "s": "new", "items": [[{"n": "Dual Berettas | Hideout", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL0kp_0-B1f-vOiV6ZoMvWHGmaD_uJzpOloQxa0hxQpjDGMnYftb3-WbQ92WcZ4EeFZs0TtxIfvZr_m7wXW2I0TySv93ywd5yxu5-0FAPE7uvqA-FxXgtE", "price": 0.19}, {"n": "MAC-10 | Light Box", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL8n5WxrR1W7vH_OJtkLPyGHW6fz9F6ueZhW2e2lBsk4WvXw974diiSblV1DMBxRrEJu0PrwNy1Mruw4gKK3d0TynmskGoXuUBgCcQQ", "price": 0.19}, {"n": "Nova | Dark Sigil", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL_kYDhwixU-fORbLZsK_uSHFicyOl-pK8xG3q1lk0l4m2HmI6odXiRbwF1CJchQbEI4RK8kNPiMb-24A3W3YoX02yg2YjfpjSA", "price": 0.52}, {"n": "SSG 08 | Dezastre", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLijZGwpR1I_PX-MJtpJeqSHXOCxNF6ueZhW2exwEp2tmmEw9epdCjCalQhX5ImQOZbtRixxNTgN-u24AHb2okTmX2vkGoXuacR7BX3", "price": 0.16}, {"n": "Tec-9 | Slag", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLlm5W5wjZe7KuRYrFjK-mSHGOvxOBxue9sSju6mxoYvzSCkpu3eHPFZwMkWZBzR-cDsEbpm9DvY-yx51fajd8WyXn4hntBvX465OkBVL1lpPMDDuBGag", "price": 0.15}, {"n": "UMP-45 | Motorized", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLkk4a0qB1O4uL6PZtsM-OWA2WcxOpJte9uRie2qhEutDWR1N2gcy7DalAhCMd3QucO5EPukN2yN-iw5QyN2IkRzSr6iXtO6StrsL0cEf1y62CUsqE", "price": 0.17}, {"n": "XM1014 | Irezumi", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk9___OPU5H_mBC32FzOdJvOhuRz39k0h14juBztapc3-fPVIjWZomFucMtxe9m9zmNOjltQ2N2dgTnCr_3zQJsHjkNdtnHQ", "price": 0.18}], [{"n": "Glock-18 | Block-18", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL2kpnj9h1c4_2tY5tvMvmQBVidzuByouhoQRa_nBovp3PXzov9cyjDbwckXMMkF7IIthOwwNDmY-rq4AzfjItMyH_9iC0YuC04_a9cBk5_kH3q", "price": 1.16}, {"n": "M4A4 | Etch Lord", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL8ypexwi8P7qaRe6psK_WRB3OV_uJ_t-l9AXjnw0Qh5GqGn9b_dH3Cbg4nCcAhRLIM4BW7mtXmM7jjtAXai40WmHngznQeK6EUrpc", "price": 0.82}, {"n": "Five-SeveN | Hybrid", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL3l4Dl7idN6vyRbq17JeOWGGKe_uZvsvNgSxa_nBovp3OBmd6oJXyeaQ9yCsZxEOICsUO7kdK0Y-qxtFCN2YsQnCv7i39N7ixp_a9cBsh2vVQD", "price": 2.8}, {"n": "MP7 | Just Smile", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL8jsHf8DIM0Pi7e7BSM_2aAmKvzedxuPUnHXrkzU4i4z-Dno6sci3BaQApDpN4R-cCthnqx4W2MunhtgCI3d0QmzK-0H0MYFOvtA", "price": 3.52}, {"n": "Sawed-Off | Analog Input", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLin4Hl-S1d6c29abNoJP-VCFiXwONzot5lRi67gVN3tWTdyNipdCiQPwdxCJV2RuBY4xa_wILgMLu37leK3otMzHmo3H5J8G81tFoL-ETi", "price": 1.17}], [{"n": "M4A1-S | Black Lotus", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL8ypexwjFS4_ega6F_H_3HDzaD_ux6seJicCW8gQg0jDGMnYftb3-eOgEpDcFyQuMMtRG8kIbhMuK051ba2IMQyH6r3yof5ilv4bwLWfU7uvqA7qRNHGA", "price": 6.13}, {"n": "Zeus x27 | Olympus", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLln4Xl7x1B6ue9V7BlNf6XC3WvxuFyj-1gSCGn2xl2sm7XnI6hdC-XPAcmXsF2RLIP4xbslty2NLvqswePjYlEySn33S9XrnE8cYTqlUY", "price": 8.5}, {"n": "USP-S | Jawbreaker", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLkjYbf7itX6vytbbZSNeODHViUzulxqd5lRi67gVMl62nUyd2scnOVPAcgA5J2TOFY5xLrlN22YbzgsQaI2IlHyiWojnwa8G81tErOD-_J", "price": 18.7}], [{"n": "AWP | Chrome Cannon", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLwiYbf_DVL0OarZbRoMvWXMWuZxuZi_uM6SXngxR5-smTXw4ugIi6RbVcpXsN1ELUDtxPrktOyNL7h4g2P2tpbjXKpKIbjbD4", "price": 52.32}, {"n": "AK-47 | Inheritance", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLwlcK3wiNQ0OKheqdoLPGaAFicyOl-pK8xGH_nwUt1sGrSz9ivcHKQOAcjXMYkRu5Yuxe4lYCyZOq25VSM2oMT02yg2UxBSEgA", "price": 61.36}], [{"n": "★ Kukri Knife", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XuWbwcuyMESA4Fdl-4nnpU7iQA3-kKnr8ytd6s2lfa9_Kb6VXmPGwuogsbNvSyi3zR4jsTnQztyqdS6QP1IoXpoiEeAC5Be5l9CxKaq8sIvgdE5J", "price": 85.84}]]}};
+const RC = ['#4b69ff', '#8847ff', '#d32ce6', '#eb4b4b', '#e4ae39'];
+const RN = ['Армейское', 'Запрещённое', 'Засекреченное', 'Тайное', 'Редкий особый'];
+const ODDS = ['79.92%', '15.98%', '3.2%', '0.64%', '0.26%'];
+const img = (p, s = 360) => `${D.p}${p}/${s}fx${s}f`;
+const $ = (s) => document.querySelector(s);
+const money = (x) => '$' + x.toFixed(2);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+
+function left(ms) {
+  const m = Math.max(0, Math.floor(ms / 60000));
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  return d ? `${d}д ${h}ч ${mm}м` : `${h}ч ${mm}м`;
+}
+const evEnd = new Date(D.evTo + 'T23:59:59');
+const nextMonday = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d; })();
+const timer = (end) => `<span class="timer" data-end="${+end}">${CLOCK}${left(end - Date.now())}</span>`;
+
+function card(c, { badge = '', end = null, old = null, cap = false } = {}) {
+  return `<div class="cc ${cap ? 'cap' : ''}">
+    <div class="art">${badge || end ? `<div class="tags">${badge || '<span></span>'}${end ? timer(end) : ''}</div>` : ''}<img src="${img(c.img)}" alt="" loading="lazy"></div>
+    <div class="info"><div class="nm">${esc(c.n.replace(/ Case$/, ''))}</div><div class="pr"><b>${money(c.cost)}</b>${old ? `<s>${money(old)}</s>` : ''}</div></div>
+  </div>`;
+}
+
+// лента
+const flat = D.k.items.flatMap((g, r) => g.map((it) => ({ ...it, r })));
+const feedItems = Array.from({ length: 16 }, (_, i) => flat[(i * 7 + 3) % flat.length]);
+$('#feed').insertAdjacentHTML('beforeend', feedItems.map((it) => `<div class="fd" style="--rc:${RC[it.r]}"><img src="${img(it.img, 128)}" alt=""></div>`).join(''));
+
+// главная
+$('#hero').innerHTML = `<div>
+    <div class="tags"><span class="badge lim">LIMITED</span>${timer(evEnd)}</div>
+    <h1>${esc(D.ev.n)}</h1>
+    <p>Новогодний ивент. Зимние скины из всех кейсов, бесплатное открытие раз в день.</p>
+    <div class="go"><button class="btn">Открыть бесплатно</button><button class="btn ghost">${money(D.ev.cost)}</button></div>
+  </div><div class="im"><img src="${img(D.ev.img, 512)}" alt=""></div>`;
+
+const drop = D.cases.filter((c) => c.s === 'drop' || c.s === 'new').sort((a, b) => (a.s === 'new' ? -1 : 1));
+$('#wk').innerHTML = `обновится через <span data-end="${+nextMonday}">${left(nextMonday - Date.now())}</span>`;
+$('#hot').innerHTML = drop.slice(0, 8).map((c) => c.s === 'new'
+  ? card(c, { badge: '<span class="badge new">НОВИНКА</span>' })
+  : card(c, { badge: '<span class="badge sale">−15%</span>', end: nextMonday, old: c.cost / 0.85 })).join('');
+$('#all').innerHTML = D.cases.slice(0, 15).map((c) => card(c)).join('');
+$('#caps').innerHTML = D.caps.slice(0, 5).map((c) => card(c, { cap: true })).join('');
+
+// страница кейса
+const k = D.k;
+const total = k.items.slice(0, 4).reduce((a, g) => a + g.length, 0);
+$('#chero').innerHTML = `<div class="art"><div class="tags"><span class="badge new">НОВИНКА</span></div><img src="${img(k.img, 512)}" alt=""></div>
+  <div class="body"><h1>${esc(k.n)}</h1><div class="mute" style="font-size:14px;margin-top:4px">${total} скинов и ★ нож или перчатки · ключ включён в цену</div>
+  <div class="seg"><button class="on">x1</button><button>x2</button><button>x3</button><button>x4</button><button>x5</button></div>
+  <button class="btn big">Открыть за ${money(k.cost)}</button>
+  <div class="row"><span class="mute">Быстрое открытие</span><span class="tg"></span></div></div>`;
+const stripItems = Array.from({ length: 9 }, (_, i) => flat[(i * 5 + 1) % (flat.length - 1)]);
+$('#strip').innerHTML = stripItems.map((it) => `<div class="sc" style="--rc:${RC[it.r]}"><img src="${img(it.img, 128)}" alt=""></div>`).join('');
+$('#contents').innerHTML = k.items.map((g, r) => `<div class="rgrp" style="--rc:${RC[r]}"><i></i>${RN[r]}<span>${ODDS[r]}</span></div>
+  <div class="items">${r === 4
+    ? `<div class="ic gold" style="--rc:${RC[4]}"><div class="art">★</div><div class="info"><div class="w">Редкий особый предмет</div><div class="s">Нож или перчатки</div></div></div>`
+    : g.map((it) => { const [w, s] = it.n.split(' | '); return `<div class="ic" style="--rc:${RC[r]}"><div class="art"><img src="${img(it.img, 256)}" alt="" loading="lazy"></div><div class="info"><div class="w">${esc(w)}</div><div class="s">${esc(s || '')}</div><div class="p">${money(it.price)}</div></div></div>`; }).join('')}</div>`).join('');
+
+// переключение экранов макета
+document.querySelector('.mk').addEventListener('click', (e) => {
+  const s = e.target.closest('[data-s]')?.dataset.s;
+  if (!s) return;
+  document.querySelectorAll('.mk [data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === s));
+  document.querySelectorAll('.scr').forEach((x) => { x.hidden = x.id !== s; });
+  scrollTo(0, 0);
+});
+setInterval(() => document.querySelectorAll('[data-end]').forEach((el) => {
+  const t = left(+el.dataset.end - Date.now());
+  if (el.classList.contains('timer')) el.innerHTML = CLOCK + t; else el.textContent = t;
+}), 30000);
+</script></body></html>
