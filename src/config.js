@@ -19,6 +19,59 @@ export const ECONOMY = {
   maxOpenAtOnce: 5,
 };
 
+// Свои кейсы (как на кейс-сайтах): тематические наборы из любых скинов игры, у каждого предмета свой шанс.
+// Шансы подбираются так, чтобы окупаемость была rtp (дорогое выпадает реже). Ключ не нужен. Движок — core/custom.js.
+// Поля: price — цена; color — цвет кейса; sec — раздел на главной; size — сколько предметов;
+//   w — оружие, r — редкости, k — виды (0 оружие, 1 нож, 2 перчатки), kw — слова в названии скина,
+//   maxX — самый дорогой предмет не дороже price × maxX; plus — добавить N предметов другого вида (ножи в «Ножевой»).
+const PISTOLS = ['Glock-18', 'USP-S', 'P2000', 'P250', 'Five-SeveN', 'Tec-9', 'CZ75-Auto', 'Dual Berettas', 'Desert Eagle', 'R8 Revolver'];
+const SMGS = ['MP9', 'MAC-10', 'MP7', 'MP5-SD', 'UMP-45', 'P90', 'PP-Bizon'];
+const SHOTGUNS = ['Nova', 'XM1014', 'Sawed-Off', 'MAG-7', 'M249', 'Negev'];
+const RIFLES = ['AK-47', 'M4A4', 'M4A1-S', 'FAMAS', 'Galil AR', 'AUG', 'SG 553'];
+export const CUSTOM = {
+  rtp: 0.82,
+  sections: [
+    { id: 'hot', name: 'Популярные' },
+    { id: 'guns', name: 'Оружие' },
+    { id: 'colors', name: 'Цвета' },
+    { id: 'knives', name: 'Ножи и перчатки' },
+    { id: 'premium', name: 'Премиум' },
+  ],
+  cases: [
+    { id: 'budget', n: 'Бюджетный', sec: 'hot', price: 0.29, color: '#5f7183', r: [0, 1, 2], rtp: 0.85 },
+    { id: 'pistols', n: 'Пистолетный', sec: 'hot', price: 0.69, color: '#7a8796', w: PISTOLS, rtp: 0.85 },
+    { id: 'smg', n: 'Скорострел', sec: 'hot', price: 0.49, color: '#8a6d3b', w: SMGS, rtp: 0.85 },
+    { id: 'shotgun', n: 'Дробь', sec: 'hot', price: 0.39, color: '#6d5a4b', w: SHOTGUNS, rtp: 0.85 },
+    { id: 'rifles', n: 'Штурмовой', sec: 'hot', price: 1.49, color: '#55703c', w: RIFLES },
+    { id: 'lucky', n: 'Удачный', sec: 'hot', price: 0.99, color: '#2f8a5b', r: [0, 1, 2, 3], maxX: 120, rtp: 0.84 },
+
+    { id: 'magnum', n: 'Магнум', sec: 'guns', price: 1.99, color: '#a8322b', w: ['Desert Eagle', 'R8 Revolver'] },
+    { id: 'awp', n: 'Снайпер', sec: 'guns', price: 4.99, color: '#2e7a54', w: ['AWP'] },
+    { id: 'ak', n: 'Калаш', sec: 'guns', price: 3.49, color: '#b8741c', w: ['AK-47'] },
+    { id: 'm4', n: 'Эмка', sec: 'guns', price: 2.99, color: '#36689c', w: ['M4A4', 'M4A1-S'] },
+    { id: 'glock', n: 'Глок и USP', sec: 'guns', price: 1.29, color: '#4c5a6b', w: ['Glock-18', 'USP-S'] },
+    { id: 'scout', n: 'Скаут', sec: 'guns', price: 0.89, color: '#3f7f86', w: ['SSG 08', 'SCAR-20', 'G3SG1'] },
+
+    { id: 'blue', n: 'Синий', sec: 'colors', price: 0.39, color: '#2f55c4', r: [0] },
+    { id: 'purple', n: 'Фиолетовый', sec: 'colors', price: 1.49, color: '#6a3fc0', r: [1] },
+    { id: 'pink', n: 'Розовый', sec: 'colors', price: 9.99, color: '#b02fb7', r: [2] },
+    { id: 'red', n: 'Красный', sec: 'colors', price: 64.99, color: '#b8322f', r: [3] },
+    { id: 'bw', n: 'Чёрно-белый', sec: 'colors', price: 1.19, color: '#3a3d42', kw: 'Black|White|Monochrome|Ink|Graphite|Night|Dark|Shadow|Ghost|Ash|Smoke|Asiimov' },
+    { id: 'gold', n: 'Золотой', sec: 'colors', price: 2.99, color: '#b8902a', kw: 'Gold|Golden|Yellow|Amber|Sun|Brass|Bronze|Desert|Sand|Dune|Honey' },
+
+    { id: 'knife', n: 'Ножевой', sec: 'knives', price: 4.99, color: '#3b3f46', r: [0, 1, 2], plus: { k: [1], n: 4 }, maxX: 400 },
+    { id: 'gloves', n: 'Перчаточный', sec: 'knives', price: 6.99, color: '#4f4434', r: [1, 2, 3], plus: { k: [2], n: 4 }, maxX: 300 },
+    { id: 'knife5050', n: 'Нож или ничего', sec: 'knives', price: 49.99, color: '#5a1f22', r: [2, 3], plus: { k: [1], n: 8 }, size: 8, maxX: 30 },
+    { id: 'karambit', n: 'Керамбит', sec: 'knives', price: 89.99, color: '#7d5a1c', r: [3], plus: { k: [1], n: 6, w: ['★ Karambit'] }, size: 8, maxX: 25 },
+
+    { id: 'prem1', n: 'Премиум 1', sec: 'premium', price: 9.99, color: '#c2457a', r: [2, 3], maxX: 40, rtp: 0.8 },
+    { id: 'prem2', n: 'Премиум 2', sec: 'premium', price: 24.99, color: '#5b3a9e', r: [2, 3, 4], k: [0, 1, 2], maxX: 30, rtp: 0.8 },
+    { id: 'prem3', n: 'Премиум 3', sec: 'premium', price: 49.99, color: '#1f7a5a', r: [2, 3, 4], k: [0, 1, 2], maxX: 25, rtp: 0.8 },
+    { id: 'prem4', n: 'Премиум 4', sec: 'premium', price: 99.99, color: '#9e2a2a', r: [4], k: [1, 2], maxX: 20, rtp: 0.8 },
+    { id: 'prem5', n: 'Премиум 5', sec: 'premium', price: 199.99, color: '#c0661c', r: [4], k: [1, 2], maxX: 12, rtp: 0.8 },
+  ],
+};
+
 export const BONUS = {
   hourly: { amount: 2, cooldownMs: 60 * 60 * 1000 },
   daily: { base: 5, perStreak: 1, maxStreak: 7, cooldownMs: 20 * 60 * 60 * 1000, streakBreakMs: 48 * 60 * 60 * 1000 },
@@ -161,12 +214,28 @@ export const MARKET_EVENTS = [
 // у всех игроков одна и та же лента. Свои дропы игрока (от «Запрещённого» и выше) тоже попадают в ленту.
 // На этапе 6 сюда пойдут настоящие дропы игроков.
 export const FEED = {
-  intervalMs: 5000,                       // новый дроп бота раз в 5 секунд
+  intervalMs: 8000,                       // новый дроп бота раз в 8 секунд (онлайн небольшой)
   size: 24,                               // сколько карточек держать в ленте
   odds: [0, 0.6, 0.27, 0.09, 0.04],       // какие редкости показывают боты (как на кейс-сайтах — только интересное)
   minOwnRarity: 1,                        // свои дропы от этой редкости
-  nicks: ['s1mple_fan', 'kenny', 'flick', 'ez4ence', 'awper', 'rush_b', 'nade_king', 'clutch', 'lurker', 'eco_round',
-    'deagle_only', 'mid_or_feed', 'sprayer', 'baiter', 'igl', 'tapper', 'boost', 'retake', 'ninja_def', 'peek'],
+  customShare: 0.75,                      // какую долю дропов боты выбивают из своих кейсов (остальное — кейсы CS2)
+};
+
+// Ники «обычных людей из телеги» — их носят боты в ленте, онлайне и топе. Без пометок, в основном мужские.
+// Первые BOTS.top из списка ещё и стоят в топе (у каждого свой растущий профиль).
+export const NICKS = [
+  'Дима', 'Артём', 'Никита К', 'Саня', 'Vlad', 'Егор', 'Максим', 'Danya', 'Кирилл', 'Илья',
+  'Миша', 'Ваня', 'Тёма', 'Лёха', 'Denis', 'Roman', 'Андрей', 'Сергей', 'Паша', 'Женя',
+  'kirill_09', 'max_off', 'egorka', 'vanyok', 'dimon777', 'sanya_ak', 'artem_k', 'nik1ta', 'lexa', 'temich',
+  'Даня Смирнов', 'Ilya M', 'Глеб', 'Тимур', 'Arseniy', 'Рома', 'Matvey', 'Влад Петров', 'Stas', 'Костя',
+  'zhenya_s', 'misha.k', 'den4ik', 'Богдан', 'Олег', 'Вова', 'Alex', 'Nikolay', 'Марк', 'Ярик',
+  'ak47enjoyer', 'kotlet', 'shadow', 'toxic', 'Лиза', 'Настя', 'Катя', 'Аня', 'polina', 'mashka',
+];
+
+export const BOTS = {
+  top: 28,                                 // сколько ботов стоит в топе
+  start: Date.UTC(2026, 11, 1),            // с этого дня их профили «растут»
+  online: [3, 14],                         // сколько ботов «в сети» (ночью меньше, вечером больше, по Москве)
 };
 
 // --- Этап 7: батлы и лидерборды (батл разыгрывает сервер кодом из core/battle.js) ---

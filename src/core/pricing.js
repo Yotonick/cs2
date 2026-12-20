@@ -111,7 +111,15 @@ function avgWearMult(it) {
   return m;
 }
 
+// Ожидаемая цена одного выпавшего экземпляра скина (износ, StatTrak, паттерн — в среднем)
+export function itemEV(id) {
+  const it = ITEMS[id];
+  const st = it.st ? 1 + ECONOMY.stattrakChance * (stattrakMult(it) - 1) : 1;
+  return basePrice(id) * avgWearMult(it) * st * avgPatternMult(id);
+}
+
 export function caseEV(c) {
+  if (c.custom) return c.items.reduce((a, x) => a + x.p * itemEV(x.id), 0);
   const odds = ECONOMY.rarityOdds;
   let ev = 0;
   c.pool.forEach((tier, r) => {
@@ -141,12 +149,13 @@ export function casePriceRaw(c) {
 }
 
 export function casePrice(c, market = null) {
+  if (c.custom) return c.price; // свои кейсы — фиксированная цена, рынок их не двигает
   let p = casePriceRaw(c);
   if (market) p *= market.caseMult(c.id);
   return round2(p);
 }
 
-export const openCost = (c, market) => round2(casePrice(c, market) + (c.capsule ? 0 : ECONOMY.keyPrice));
+export const openCost = (c, market) => round2(casePrice(c, market) + (c.capsule || c.custom ? 0 : ECONOMY.keyPrice));
 
 export const allCasePrices = () => CASES.map((c) => [c.n, casePrice(c), caseEV(c)]);
 

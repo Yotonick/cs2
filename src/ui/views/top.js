@@ -58,7 +58,7 @@ export function renderTop(root, [tab = 'inv']) {
         </div>
         ${p.best_item && getItem(p.best_item.id) ? `<h4>Лучший дроп</h4><div class="items small">${itemCard(p.best_item, { price: p.best_price })}</div>` : ''}
         ${p.showcase.length ? `<h4>Витрина</h4><div class="items small">${p.showcase.filter((x) => getItem(x.id)).map((x) => itemCard(x)).join('')}</div>` : ''}
-        ${p.id !== myBattleId() ? `<div class="row" style="margin-top:14px"><a class="btn" href="#trade/new/${p.id}" data-close>Обмен или подарок</a></div>` : ''}`,
+        ${p.id !== myBattleId() && p.id > 0 ? `<div class="row" style="margin-top:14px"><a class="btn" href="#trade/new/${p.id}" data-close>Обмен или подарок</a></div>` : ''}`,
       (box, close) => box.addEventListener('click', (ev) => { if (ev.target.closest('[data-close]')) close(); }), { wide: true });
     } catch (err) { toast(err.message, 'bad'); }
   });

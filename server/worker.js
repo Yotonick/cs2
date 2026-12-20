@@ -13,6 +13,7 @@ import { getItem } from '../src/core/catalog.js';
 import { battleSetup, rollBattle } from '../src/core/battle.js';
 import { marketAt } from '../src/core/market.js';
 import { uid } from '../src/core/rng.js';
+import { botById, botProfiles, botsOnline, isBotId } from '../src/core/bots.js';
 import * as A from '../src/state/actions.js';
 import { getState, migrate, useState } from '../src/state/store.js';
 import { checkInitData } from './auth.js';
@@ -41,7 +42,7 @@ async function auth(req, env) {
   if (!u) throw new HttpError(401, 'Открой игру через Telegram');
   const now = Date.now();
   await env.DB.prepare(`INSERT INTO users (id, name, username, photo, created, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?5)
-    ON CONFLICT(id) DO UPDATE SET name = ?2, username = ?3, photo = ?4`).bind(u.id, u.name, u.username, u.photo, now).run();
+    ON CONFLICT(id) DO UPDATE SET name = ?2, username = ?3, photo = ?4, updated = ?5`).bind(u.id, u.name, u.username, u.photo, now).run();
   return u;
 }
 
@@ -306,7 +307,13 @@ async function handle(req, env) {
     const { results } = await env.DB.prepare(`SELECT id, name, photo, rank, inv_value, best_price, best_item, knives, battles_won FROM users
       WHERE ${col} > 0 ORDER BY ${col} DESC LIMIT ?`).bind(LEADERBOARD.size).all();
     const mine = await env.DB.prepare(`SELECT ${col} AS v, (SELECT COUNT(*) FROM users WHERE ${col} > (SELECT ${col} FROM users WHERE id = ?1)) + 1 AS place FROM users WHERE id = ?1`).bind(u.id).first();
-    return json(req, { rows: results.map((r) => ({ ...r, best_item: r.best_item ? JSON.parse(r.best_item) : null })), me: mine });
+    // Боты стоят в топе вместе с игроками (core/bots.js)
+    const bots = botProfiles().filter((b) => b[col] > 0);
+    if (mine) mine.place += bots.filter((b) => b[col] > mine.v).length;
+    const rows = results.map((r) => ({ ...r, best_item: r.best_item ? JSON.parse(r.best_item) : null }))
+      .concat(bots.map(({ showcase, opened, username, ...b }) => b))
+      .sort((a, b) => b[col] - a[col]).slice(0, LEADERBOARD.size);
+    return json(req, { rows, me: mine });
   }
 
   if (path === '/api/users' && m === 'GET') {
@@ -318,7 +325,12 @@ async function handle(req, env) {
     return json(req, { rows: results });
   }
 
-  const um = path.match(/^\/api\/user\/(\d+)(\/inv)?$/);
+  const um = path.match(/^\/api\/user\/(-?\d+)(\/inv)?$/);
+  if (um && m === 'GET' && isBotId(um[1])) {
+    const b = botById(um[1]);
+    if (!b) throw new HttpError(404, 'Игрок не найден');
+    return json(req, um[2] ? { items: [] } : b);
+  }
   if (um && m === 'GET') {
     if (um[2]) return json(req, { items: await inventoryOf(env, Number(um[1])) });
     const r = await env.DB.prepare('SELECT id, name, username, photo, rank, inv_value, best_price, best_item, knives, opened, showcase, battles_won FROM users WHERE id = ?')
@@ -329,7 +341,9 @@ async function handle(req, env) {
 
   if (path === '/api/feed' && m === 'GET') {
     const { results } = await env.DB.prepare('SELECT id, user_id, name, item, price, case_id, t FROM drops ORDER BY id DESC LIMIT ?').bind(LEADERBOARD.feedSize).all();
-    return json(req, { rows: results.map((r) => ({ ...r, item: JSON.parse(r.item) })) });
+    // Онлайн: кто заходил за последние 5 минут + боты «в сети»
+    const on = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE updated > ?').bind(Date.now() - 5 * 60 * 1000).first();
+    return json(req, { rows: results.map((r) => ({ ...r, item: JSON.parse(r.item) })), online: (on?.n || 0) + botsOnline() });
   }
 
   // --- батлы ---

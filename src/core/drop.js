@@ -60,14 +60,22 @@ export function instanceInWear(id, w, source) {
   return makeInstance(id, { fl: r ? r[0] + rand() * (r[1] - r[0]) : -1, st: false, source });
 }
 
+// Свой кейс (core/custom.js): у каждого предмета свой шанс c.items[i].p
+function rollCustom(c) {
+  const u = rand();
+  let acc = 0;
+  for (const x of c.items) { acc += x.p; if (u < acc) return x.id; }
+  return c.items[c.items.length - 1].id;
+}
+
 export function rollCase(c) {
-  const r = rollRarity(c);
-  const id = pick(c.pool[r]);
+  const id = c.custom ? rollCustom(c) : pick(c.pool[rollRarity(c)]);
   return makeInstance(id, { source: { type: 'case', id: c.id } });
 }
 
 // Случайный предмет для «массовки» в ленте рулетки (по тем же шансам, без флоата)
 export function fillerItem(c) {
+  if (c.custom) { const id = rollCustom(c); return { id, r: getItem(id).r }; }
   const r = rollRarity(c);
   return { id: pick(c.pool[r]), r };
 }

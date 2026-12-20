@@ -856,3 +856,13 @@ nav .navmore{display:none}
   .xgo{flex-direction:column;align-items:stretch;gap:8px}
   .xbtns .btn{flex:1}
 }
+
+/* свои кейсы: нарисованный ящик + главный скин набора спереди */
+.crate{position:relative;width:100%;aspect-ratio:4/3;display:flex;align-items:flex-end;justify-content:center}
+.crate svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 10px 12px rgba(0,0,0,.35))}
+.crate img{position:relative;z-index:1;width:68%!important;max-height:56%!important;margin-bottom:12%;object-fit:contain;filter:drop-shadow(0 6px 6px rgba(0,0,0,.55))}
+.cc .art .crate{width:88%}
+.cc:hover .art .crate img{transform:scale(1.06)}
+.cimg.custom .crate{width:70%;max-width:400px}
+.cimg.custom .crate img{width:68%}
+.cc .art.own{background:linear-gradient(180deg,color-mix(in srgb,var(--cc) 30%,#55575a) 0%,#45464a 70%,#3d3e41 100%)}

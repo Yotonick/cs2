@@ -5,12 +5,13 @@
 import { BATTLE } from '../config.js';
 import { getCase } from './catalog.js';
 import { activeEvent, eventCase } from './events.js';
+import { customCase } from './custom.js';
 import { rollCase } from './drop.js';
 import { itemPrice, openCost, round2 } from './pricing.js';
 import { pick } from './rng.js';
 
 export function battleCase(id, now = new Date()) {
-  const c = getCase(id);
+  const c = getCase(id) || customCase(id);
   if (c) return c;
   const ec = eventCase(activeEvent(now));
   return ec && ec.id === id ? ec : null;

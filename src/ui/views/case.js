@@ -13,11 +13,12 @@ import { sfx } from '../../audio/sfx.js';
 import { holdProgress, releaseProgress } from '../components/progressToasts.js';
 import { spinRoulette } from '../components/roulette.js';
 import { itemCard } from '../components/itemCard.js';
+import { crateArt } from '../components/crate.js';
 import { $, esc, money, openModal, toast } from '../dom.js';
 
 // Полоса статуса под картинкой кейса: ивент (LIMITED), новинка, в дропе, вне дропа
 function statusBar(c) {
-  if (c.capsule) return '';
+  if (c.capsule || c.custom) return '';
   const now = Date.now();
   if (c.event) {
     const ev = activeEvent();
@@ -53,10 +54,10 @@ export function renderCase(root, [caseId]) {
     <a class="back" href="#cases">${BACK}К кейсам</a>
     <button class="snd ${st.sound ? '' : 'off'}" id="snd" aria-label="Звук">${SND}</button>
   </div>
-  <div class="cimg"><img src="${esc(imgUrl(c.img, 512))}" alt="" onerror="this.style.visibility='hidden'"></div>
+  <div class="cimg ${c.custom ? 'custom' : ''}">${c.custom ? crateArt(c, { size: 512 }) : `<img src="${esc(imgUrl(c.img, 512))}" alt="" onerror="this.style.visibility='hidden'">`}</div>
   ${statusBar(c)}
   <div class="cname">${esc(c.n)}</div>
-  <div class="cmeta">${c.capsule ? `Капсула ${money(boxPrice(c))}, ключ не нужен` : `Кейс ${money(boxPrice(c))} + ключ ${money(ECONOMY.keyPrice)}`}${c.event || c.capsule ? '' : ` · ${changeHtml(caseHistory(c))} за 12 ч · <a href="#market/cases">график</a>`}</div>
+  <div class="cmeta">${c.custom ? `Ключ не нужен · ${c.items.length} предметов, шанс у каждого свой` : c.capsule ? `Капсула ${money(boxPrice(c))}, ключ не нужен` : `Кейс ${money(boxPrice(c))} + ключ ${money(ECONOMY.keyPrice)}`}${c.event || c.capsule || c.custom ? '' : ` · ${changeHtml(caseHistory(c))} за 12 ч · <a href="#market/cases">график</a>`}</div>
   <div class="mult" id="count">${Array.from({ length: ECONOMY.maxOpenAtOnce }, (_, i) => `<button data-n="${i + 1}">x${i + 1}</button>`).join('')}</div>
   <div class="openrow">
     <button class="btn big" id="openBtn"></button>
@@ -68,9 +69,9 @@ export function renderCase(root, [caseId]) {
   </div>
   <div id="rolls"></div>
   <div class="csec row spread"><h2>${c.capsule ? 'Содержимое капсулы' : 'Содержимое кейса'}</h2></div>
-  <div class="odds">${RARITIES.map((r, i) => c.pool[i].length ? `<span style="border-color:${r.color}">${esc(names[i])} · ${pct(ECONOMY.rarityOdds[i])}</span>` : '').join('')}</div>
+  <div class="odds">${c.custom ? '' : RARITIES.map((r, i) => c.pool[i].length ? `<span style="border-color:${r.color}">${esc(names[i])} · ${pct(ECONOMY.rarityOdds[i])}</span>` : '').join('')}</div>
   <div class="cgrid" id="contents"></div>
-  ${c.pool[4].length ? `<div class="csec"><h2>Редкие предметы <span class="mute">(${c.pool[4].length})</span></h2></div>
+  ${c.pool[4].length && !c.custom ? `<div class="csec"><h2>Редкие предметы <span class="mute">(${c.pool[4].length})</span></h2></div>
   <div class="cgrid" id="rares"></div>` : ''}`;
 
   // Содержимое: от дорогих редкостей к дешёвым; шанс предмета = шанс редкости / число предметов в ней; диапазон цен (BS – FN)
@@ -89,10 +90,13 @@ export function renderCase(root, [caseId]) {
     </div>`;
   };
   const contents = [];
-  if (c.pool[4].length) contents.push(`<div class="ci gold" style="--rc:${RARITIES[4].color}"><div class="t">★<span class="ch">${pct(ECONOMY.rarityOdds[4])}</span></div><div class="w">Редкий особый предмет</div><div class="s">Нож или перчатки</div></div>`);
-  for (let r = 3; r >= 0; r--) for (const id of c.pool[r]) contents.push(ci(id, ECONOMY.rarityOdds[r] / c.pool[r].length));
+  if (c.custom) {
+    // Свой кейс: все предметы с их шансами, дорогие сверху
+    for (const x of c.items.slice().reverse()) contents.push(ci(x.id, x.p));
+  } else if (c.pool[4].length) contents.push(`<div class="ci gold" style="--rc:${RARITIES[4].color}"><div class="t">★<span class="ch">${pct(ECONOMY.rarityOdds[4])}</span></div><div class="w">Редкий особый предмет</div><div class="s">Нож или перчатки</div></div>`);
+  if (!c.custom) for (let r = 3; r >= 0; r--) for (const id of c.pool[r]) contents.push(ci(id, ECONOMY.rarityOdds[r] / c.pool[r].length));
   $('#contents', root).innerHTML = contents.join('');
-  if (c.pool[4].length) $('#rares', root).innerHTML = c.pool[4].map((id) => ci(id, ECONOMY.rarityOdds[4] / c.pool[4].length)).join('');
+  if (c.pool[4].length && !c.custom) $('#rares', root).innerHTML = c.pool[4].map((id) => ci(id, ECONOMY.rarityOdds[4] / c.pool[4].length)).join('');
 
   $('#snd', root).addEventListener('click', async () => {
     const on = !getState().settings.sound;
