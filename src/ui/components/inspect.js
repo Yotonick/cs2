@@ -76,16 +76,17 @@ export function showItem(inst) {
       const a = el.dataset.a;
       try {
         if (a === 'close') return close();
-        if (a === 'fav') await toggleFav(uid);
-        if (a === 'lock') await toggleLock(uid);
+        if (a === 'fav') { await toggleFav(uid); sfx.toggle(); }
+        if (a === 'lock') { await toggleLock(uid); sfx.toggle(); }
         if (a === 'side') {
           const side = el.dataset.side;
           if (equippedSides(uid).includes(side)) await unequip(side, slotOf(current().id));
           else { await equip(uid, side); toast(`Надето за ${side.toUpperCase()}`); }
+          sfx.toggle();
         }
         if (a === 'sell') {
           const got = await sell([uid]);
-          sfx.coin();
+          sfx.coin(got);
           toast(`Продано за ${money(got)}`);
           return close();
         }

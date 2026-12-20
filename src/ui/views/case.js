@@ -111,6 +111,7 @@ export function renderCase(root, [caseId]) {
     refresh();
     const maxR = Math.max(...res.drops.map((d) => getItem(d.inst.id).r));
     sfx.reveal(maxR);
+    if (res.drops.some((d) => patternInfo(d.inst)?.cls === 'gem')) setTimeout(() => sfx.gem(), 350);
     showResult(res.drops, maxR);
   }
 
@@ -150,7 +151,7 @@ export function renderCase(root, [caseId]) {
         if (!a) return;
         if (a === 'sell') {
           const got = await sell(uids);
-          sfx.coin();
+          sfx.coin(got);
           toast(`Продано за ${money(got)}`);
           close();
         }

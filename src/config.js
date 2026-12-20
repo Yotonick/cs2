@@ -74,3 +74,29 @@ export const PATTERNS = [
 export const COLLECTIONS = {
   rewardShare: 0.5,
 };
+
+// Звуки: сэмплы из public/sounds (Kenney, CC0 — см. docs/SOUNDS.md).
+// Событие → слои [файл, громкость, задержка мс]. Громкость 0..1, всё дополнительно идёт через master.
+export const SOUND = {
+  master: 0.7,
+  tickMinGapMs: 28,          // на быстрой ленте не превращаем тики в треск
+  tickRateJitter: 0.06,      // лёгкий разброс высоты тика, чтобы лента звучала живее
+  events: {
+    tick: [['tick', 0.55]],
+    open: [['open', 0.8]],
+    reveal: [
+      [['reveal0', 0.5]],                                   // Mil-Spec
+      [['reveal1', 0.6]],                                   // Restricted
+      [['reveal2', 0.6], ['shine2', 0.35, 120]],            // Classified
+      [['bell3', 0.7], ['reveal3', 0.5, 80]],               // Covert
+      [['bell4', 0.8], ['shimmer', 0.55, 60], ['reveal3', 0.45, 260]], // ★ нож / перчатки
+    ],
+    gem: [['shimmer', 0.6], ['reveal3', 0.4, 150]],         // редкий паттерн
+    coin: [['coin', 0.7]],
+    coins: [['coins', 0.75]],                               // крупная сумма: коллекция, дорогая продажа
+    click: [['click', 0.45]],
+    toggle: [['toggle', 0.5]],
+    error: [['error', 0.55]],
+    news: [['news', 0.5]],
+  },
+};

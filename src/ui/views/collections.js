@@ -16,7 +16,7 @@ const bar = (have, total) => `<div class="prog"><i style="width:${(have / total)
 async function claim(id) {
   try {
     const got = await claimCollection(id);
-    sfx.coin();
+    sfx.coins();
     toast(`Коллекция собрана! +${money(got)}`, 'gold');
   } catch (err) { sfx.error(); toast(err.message, 'bad'); }
 }

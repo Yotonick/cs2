@@ -77,7 +77,7 @@ function pickFor(slot) {
       if (!card) return;
       try {
         await equip(card.dataset.uid, side);
-        sfx.click();
+        sfx.toggle();
         close();
       } catch (err) { sfx.error(); toast(err.message, 'bad'); }
     });

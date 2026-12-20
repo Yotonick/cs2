@@ -88,7 +88,7 @@ export function renderInventory(root) {
     const got = await sell([...selected]);
     selected.clear();
     selectMode = false;
-    sfx.coin();
+    sfx.coin(got);
     toast(`Продано за ${money(got)}`);
   });
 
@@ -100,7 +100,7 @@ export function renderInventory(root) {
       + (skipped ? ` Заблокированные (${skipped}) останутся.` : '');
     if (!(await confirmModal(label, 'Продать'))) return;
     const got = await sell(l.map((x) => x.uid));
-    sfx.coin();
+    sfx.coin(got);
     toast(`Продано за ${money(got)}`);
   });
 
