@@ -1053,6 +1053,9 @@ export function applyInbox(entries) {
       } else if (kind === 'trade') {
         giveItems(s, p.items, p.money, { type: 'trade', id: p.trade });
         notices.push({ text: p.back ? `Обмен отменён, вещи вернулись: ${giftText(p)}` : `Обмен с ${p.with} состоялся: ${giftText(p)}`, kind: p.back ? '' : 'gold' });
+      } else if (kind === 'admin') {
+        // Владелец что-то выдал или написал (сами изменения уже в состоянии) — показываем карточкой
+        notices.push({ text: p.title, kind: 'gold', card: { icon: p.icon, title: p.title, text: p.text || '', comment: p.comment || '' } });
       } else if (kind === 'battle') {
         // p = { id, cases, cost, mine: [inst…], won, items, pot }
         s.stats.opened += p.cases;

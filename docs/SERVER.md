@@ -40,7 +40,7 @@
 | GET/POST | `/api/promos`, DELETE `/api/promos/<hash>` | свои промокоды владельца; только для Telegram id из переменной `OWNER_ID` (plain_text в настройках воркера) |
 | GET | `/api/admin/stats` | админка владельца: игроки, онлайн, деньги, батлы и обмены за сутки |
 | GET | `/api/admin/users?q=`, `/api/admin/user/<id>` | поиск игроков (ник, имя, @username, id) и карточка с балансом и косметикой |
-| POST | `/api/admin/user/<id>` | `{ act: money\|grant\|revoke\|tag\|untag\|nick\|ban\|unban }` — выдать деньги, рамку/цвет/значок, тег, сменить ник, бан. Только владелец |
+| POST | `/api/admin/user/<id>` | `{ act: money\|grant\|revoke\|tag\|untag\|nick\|ban\|unban\|msg, comment }` — выдать деньги, рамку/цвет/значок, тег, сменить ник, бан, написать. Игроку уходит сообщение от бота (`sendMessage` с BOT_TOKEN) и карточка в игре через inbox (kind `admin`). Только владелец |
 | GET | `/api/feed` | последние 30 настоящих дропов и `online` (заходили за 5 минут + боты) |
 | GET/POST | `/api/battles` | список комнат / создать комнату |
 | GET | `/api/battles/<id>` | комната |

@@ -7,9 +7,25 @@ import { sfx } from '../../audio/sfx.js';
 import { avatar, nameHtml } from './player.js';
 import { esc, money, openModal, toast } from '../dom.js';
 
+// Карточка «тебе выдали…» от владельца (приходит через почту сервера, см. applyInbox → kind 'admin')
+export function showAdminCard(c) {
+  openModal(`<div class="wnew acard">
+    <div class="nhero"><span class="lim">От разработчика</span><div class="aico">${esc(c.icon || '🎁')}</div><h3>${esc(c.title)}</h3></div>
+    ${c.text ? `<p class="atext">${esc(c.text)}</p>` : ''}
+    ${c.comment ? `<div class="acom"><i>💬</i><span>${esc(c.comment)}</span></div>` : ''}
+    <div class="nbtns one"><button class="btn" data-close>Круто</button></div>
+  </div>`, (box, close) => {
+    box.classList.add('newsbox');
+    document.getElementById('modal').classList.add('glass');
+    box.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); });
+  }, { onClose: () => document.getElementById('modal').classList.remove('glass') });
+}
+
 export function showNews() {
   const n = pendingNews();
   if (!n) return;
+  // Уже открыто другое окно (например, подарок от владельца) — покажем чуть позже
+  if (document.getElementById('modal').classList.contains('on')) { setTimeout(showNews, 3000); return; }
   let done = false;
   const claim = async () => {
     if (done) return;

@@ -34,8 +34,8 @@ body{min-height:100vh;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
 button:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-input,select{font:inherit;color:var(--ink);background:rgba(20,22,28,.6);border:2px solid var(--line2);border-radius:0;padding:8px 12px}
-input:focus,select:focus{outline:none;border-color:var(--teal-line)}
+input,select,textarea{font:inherit;color:var(--ink);background:rgba(20,22,28,.6);border:2px solid var(--line2);border-radius:0;padding:8px 12px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal-line)}
 select option{background:#2c2f34}
 h1,h2,h3,.cond{font-family:var(--body)}
 /* заголовки секций — тонкие заглавные, как у caser */
@@ -392,7 +392,7 @@ main{max-width:1280px;margin:0 auto;padding:22px 15px 60px}
   main{padding:14px 15px calc(var(--navh) + 40px)}
   .foot{padding-bottom:calc(var(--navh) + 30px)}
   .toast{bottom:calc(var(--navh) + 14px + var(--sab))}
-  input,select{font-size:16px}
+  input,select,textarea{font-size:16px}
   h2{font-size:26px}
   .feedin{height:80px}
   .feedlbl{flex-basis:62px;font-size:14px}
@@ -978,3 +978,12 @@ nav .navmore{display:none}
 .wnew .ngift b{font:700 26px var(--cond);color:#1b1206}
 .wnew .nbtns{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;padding:12px 14px 16px}
 .wnew .nbtns .btn{white-space:nowrap;padding-left:6px;padding-right:6px}
+
+/* карточка «тебе выдали» от владельца */
+.acard .aico{position:relative;font-size:56px;line-height:1.1;margin:6px 0 4px;filter:drop-shadow(0 6px 14px rgba(255,140,40,.45))}
+.acard h3{font-size:24px}
+.acard .atext{margin:0 16px 4px;white-space:pre-line;color:#e3e5e8;text-align:left;font-size:15px}
+.acard .acom{display:flex;gap:10px;margin:8px 14px 0;padding:10px 12px;background:rgba(255,255,255,.08);border-left:3px solid var(--gold);text-align:left;font-size:15px}
+.acard .acom i{font-style:normal}
+.wnew .nbtns.one{grid-template-columns:1fr}
+.amsg textarea{width:100%;min-height:90px;resize:vertical;font:16px var(--body)}

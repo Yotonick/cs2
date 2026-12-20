@@ -68,9 +68,16 @@ function mainView(el) {
 // ---------- карточка игрока ----------
 
 function userView(el, id) {
-  let u = null, color = TAG_COLORS[0];
+  let u = null, color = TAG_COLORS[0], comment = '';
+  // Каждая выдача уходит игроку: сообщением от бота и карточкой в игре (с комментарием, если написан)
   const act = async (body, ok) => {
-    try { u = await adminAct(id, body); sfx.coin(); if (ok) toast(ok, 'gold'); draw(); } catch (e) { sfx.error(); toast(e.message, 'bad'); }
+    if (body.act !== 'ban' && body.act !== 'unban') body.comment = comment;
+    try {
+      const r = await adminAct(id, body);
+      u = r.user; sfx.coin();
+      if (ok) toast(`${ok}${r.bot === true ? ' · бот написал игроку' : r.bot === false ? ' · бот не смог написать, игрок увидит в игре' : ''}`, 'gold');
+      comment = ''; draw();
+    } catch (e) { sfx.error(); toast(e.message, 'bad'); }
   };
 
   el.addEventListener('click', async (e) => {
@@ -89,12 +96,14 @@ function userView(el, id) {
       return act({ act: ban ? 'ban' : 'unban' }, ban ? 'Игрок заблокирован' : 'Разблокирован');
     }
   });
+  el.addEventListener('input', (e) => { if (e.target.id === 'acom') comment = e.target.value; });
   el.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = e.target;
     if (f.id === 'amoney') return act({ act: 'money', amount: +f.amount.value }, `Баланс изменён на ${money(+f.amount.value)}`);
     if (f.id === 'anick') return act({ act: 'nick', nick: f.nick.value.trim() }, 'Ник изменён');
     if (f.id === 'atag') return act({ act: 'tag', text: f.text.value, color }, 'Тег выдан');
+    if (f.id === 'amsg') return act({ act: 'msg', text: f.text.value }, 'Сообщение отправлено');
   });
 
   const draw = () => {
@@ -116,6 +125,9 @@ function userView(el, id) {
           <div><small class="mute">Ножей</small><b>${fmt(u.knives)}</b></div>
         </div>
       </div>
+      <div class="panel" style="margin-top:12px"><h3>Комментарий к выдаче</h3>
+        <input id="acom" maxlength="300" placeholder="Например: за победу в турнире" value="${esc(comment)}" style="width:100%">
+        <div class="mute" style="font-size:12px;margin-top:6px">Игрок увидит его вместе с выдачей: в сообщении от бота и в игре.</div></div>
       ${c ? `<div class="panel" style="margin-top:12px"><h3>Деньги</h3>
         <form class="row" id="amoney" autocomplete="off"><input name="amount" type="number" inputmode="decimal" step="0.01" placeholder="10 или -10" style="flex:1;min-width:0" required><button class="btn">Выдать</button></form>
         <div class="mute" style="font-size:12px;margin-top:6px">Минус — забрать. Баланс не уйдёт ниже нуля.</div></div>
@@ -131,6 +143,8 @@ function userView(el, id) {
         <div class="mute" style="font-size:12px">Нажми, чтобы выдать или забрать. За ранг и ножи открывается само.</div>
         ${chips('frame')}${chips('color')}${chips('badge')}</div>`
       : '<div class="panel" style="margin-top:12px"><span class="mute">Игрок ещё не заходил после переноса сохранений на сервер, выдавать пока нечего.</span></div>'}
+      <div class="panel amsg" style="margin-top:12px"><h3>Написать игроку</h3>
+        <form id="amsg" autocomplete="off"><textarea name="text" maxlength="1000" placeholder="Текст от имени бота" required></textarea><button class="btn" style="width:100%;margin-top:8px">Отправить</button></form></div>
       ${u.owner ? '' : `<button class="btn ${u.banned ? '' : 'red'}" id="aban" style="margin-top:12px;width:100%">${u.banned ? 'Разблокировать' : 'Заблокировать'}</button>`}`;
   };
 

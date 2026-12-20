@@ -111,7 +111,7 @@ export const adminUser = (id) => req('/api/admin/user/' + Number(id));
 export async function adminAct(id, body) {
   const r = await req('/api/admin/user/' + Number(id), { method: 'POST', body });
   if (String(id) === String(tgUser?.id)) await refreshState(); // поменял себе — подтягиваем своё состояние
-  return r.user || r;
+  return r; // { user, bot: написал ли бот игроку }
 }
 
 // ---------- кликер: онлайн клики копятся и уходят пачкой раз в секунду ----------
