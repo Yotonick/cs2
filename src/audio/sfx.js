@@ -1,11 +1,11 @@
-// Звуки игры: сэмплы из public/sounds (Kenney, CC0), раскладка по событиям — config.js → SOUND.
+// Звуки игры: сэмплы из public/sounds (Kenney и SoundKit, CC0), раскладка по событиям — config.js → SOUND.
 // Файлы грузятся один раз при первом действии игрока (браузеры не дают играть звук до клика).
 
 import { SOUND } from '../config.js';
 import { getState } from '../state/store.js';
 
 const BASE = `${import.meta.env.BASE_URL}sounds/`;
-const FILES = [...new Set(Object.values(SOUND.events).flat(2).filter((x) => typeof x === 'string'))];
+const FILES = [...new Set(Object.values(SOUND.events).flat(3).filter((x) => typeof x === 'string'))];
 
 let ctx = null, master = null, loading = null, gesture = false;
 const buffers = {};

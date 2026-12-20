@@ -49,7 +49,7 @@ src/
     views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>)
     components/    itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), roulette, snow
     dom.js         esc(), money(), toast, модалки
-  audio/sfx.js     звуки: сэмплы из public/sounds (Kenney, CC0), раскладка в config.js → SOUND, см. docs/SOUNDS.md
+  audio/sfx.js     звуки: сэмплы из public/sounds (Kenney и SoundKit, CC0), раскладка в config.js → SOUND, см. docs/SOUNDS.md
   data/            сгенерированные JSON — руками не править
 ```
 
