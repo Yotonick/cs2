@@ -872,3 +872,15 @@ nav .navmore{display:none}
 .cc .art .crate.pic img{height:100%}
 .cimg.custom .crate.pic{width:80%;max-width:440px}
 .lim.tier{color:#fff;text-transform:uppercase}
+/* вкладки, которые помещаются в одну строку на телефоне (крафт, игры) */
+.tabs.seg4{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));overflow:visible}
+.tabs.seg4 button{min-width:0;padding-left:2px;padding-right:2px;font-size:14px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clicker.big{padding:28px 16px;min-height:300px}
+.clicker.big .clickbtn{width:120px;height:120px;font-size:28px}
+.pform{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.pform label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#c9ccd2}
+.pform input{width:100%;min-width:0}
+.pform .btn{grid-column:1/-1}
+.prow{display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}
+.prow b{overflow:hidden;text-overflow:ellipsis}
+.prow .mute{font-size:12px}

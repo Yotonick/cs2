@@ -36,6 +36,8 @@
 | POST | `/api/trades/<id>/accept\|cancel` | принять (получатель) / отменить или отклонить |
 | GET | `/api/top?by=inv\|best\|knives\|battles` | топ-50 и моё место (вместе с ботами из `core/bots.js`; у ботов id < 0) |
 | GET | `/api/user/<id>` | карточка игрока |
+| POST | `/api/promo` | активировать промокод (из таблицы `promos` или `config.js → PROMO`) |
+| GET/POST | `/api/promos`, DELETE `/api/promos/<hash>` | свои промокоды владельца; только для Telegram id из переменной `OWNER_ID` (plain_text в настройках воркера) |
 | GET | `/api/feed` | последние 30 настоящих дропов и `online` (заходили за 5 минут + боты) |
 | GET/POST | `/api/battles` | список комнат / создать комнату |
 | GET | `/api/battles/<id>` | комната |

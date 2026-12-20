@@ -908,8 +908,21 @@ async function sha256(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+export const promoCode = (code) => String(code || '').trim().toUpperCase();
+export const promoHash = (code) => sha256(promoCode(code));
+
+// Промокод из базы сервера (их создаёт владелец в профиле): проверки срока и лимита — на сервере
+export function grantPromo(h, money) {
+  if (getState().progress.promo[h]) throw new Error('Этот промокод уже активирован');
+  act((s) => {
+    s.progress.promo[h] = Date.now();
+    reward(s, money);
+  });
+  return money;
+}
+
 export async function redeemPromo(code) {
-  code = String(code || '').trim().toUpperCase();
+  code = promoCode(code);
   if (!code) throw new Error('Введи промокод');
   const h = await sha256(code);
   const p = PROMO.find((x) => x.hash === h);

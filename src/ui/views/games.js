@@ -2,13 +2,14 @@
 // здесь — только ставка и анимация. Пока крутится анимация, баланс в шапке не спойлерит результат.
 
 import { GAMES } from '../../config.js';
-import { crashCashout, crashStart, crashState, playCoinflip, playRoulette } from '../../state/api.js';
+import { click, crashCashout, crashStart, crashState, playCoinflip, playRoulette } from '../../state/api.js';
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { holdBalance, releaseBalance } from '../header.js';
 import { $, esc, money, toast } from '../dom.js';
 
 const TABS = [
+  { id: 'clicker', name: 'Кликер' },
   { id: 'crash', name: 'Краш' },
   { id: 'coinflip', name: 'Монетка' },
   { id: 'roulette', name: 'Рулетка' },
@@ -25,14 +26,14 @@ export function renderGames(root, [tab = 'crash']) {
     <h2 style="margin:0">Игры</h2>
     <div class="mute" style="font-size:13px">Только виртуальные деньги симулятора</div>
   </div>
-  <div class="tabs">${TABS.map((t) => `<button class="${t.id === tab ? 'on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>
+  <div class="tabs seg4">${TABS.map((t) => `<button class="${t.id === tab ? 'on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>
   <div class="game" id="game"></div>`;
   root.querySelector('.tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
     if (b) location.hash = 'games/' + b.dataset.tab;
   });
   const el = $('#game', root);
-  const stop = tab === 'crash' ? crashView(el) : tab === 'coinflip' ? coinView(el) : rouletteView(el);
+  const stop = tab === 'clicker' ? clickerView(el) : tab === 'crash' ? crashView(el) : tab === 'coinflip' ? coinView(el) : rouletteView(el);
   return () => { stop?.(); releaseBalance(); };
 }
 
@@ -230,4 +231,30 @@ function rouletteView(el) {
     raf = requestAnimationFrame(step);
   });
   return () => cancelAnimationFrame(raf);
+}
+
+// ---------- Кликер: копейки на ключ, когда деньги кончились ----------
+
+function clickerView(el) {
+  el.innerHTML = `<div class="panel clicker big">
+    <b>Нет денег на кейс?</b><span class="mute">Тапай по монете: каждый клик приносит пару центов</span>
+    <button id="clickBtn" class="clickbtn" aria-label="Кликер"><span>+$</span></button>
+    <span class="mute" id="clickStat"></span>
+  </div>`;
+  const stat = $('#clickStat', el);
+  const showStat = () => (stat.textContent = `Накликано: ${money(getState().stats.clickEarned)}`);
+  showStat();
+  const btn = $('#clickBtn', el);
+  btn.addEventListener('click', async (e) => {
+    const a = await click();
+    if (!a) return;
+    sfx.click();
+    showStat();
+    const f = document.createElement('i');
+    f.className = 'float';
+    f.textContent = '+' + money(a);
+    f.style.left = (e.offsetX || 40) + 'px';
+    btn.appendChild(f);
+    setTimeout(() => f.remove(), 700);
+  });
 }

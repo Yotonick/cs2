@@ -430,6 +430,52 @@ async function handle(req, env) {
     return reply(req, { ...out, result: { to: to.name, count: out.result.items.length, money: out.result.money } });
   }
 
+  // --- промокоды ---
+
+  if (path === '/api/promo' && m === 'POST') {
+    const b = await body(req);
+    const code = A.promoCode(b.code);
+    if (!code) throw new HttpError(400, 'Введи промокод');
+    const h = await A.promoHash(code);
+    const p = await env.DB.prepare('SELECT * FROM promos WHERE hash = ?').bind(h).first();
+    if (!p) return reply(req, await withState(env, u.id, () => A.redeemPromo(code)));
+    if (p.until && Date.now() > p.until) throw new HttpError(409, 'Промокод истёк');
+    if (p.max_uses && p.uses >= p.max_uses) throw new HttpError(409, 'Промокод уже закончился');
+    const out = await withState(env, u.id, () => A.grantPromo(h, p.money), {
+      cond: { sql: '(SELECT max_uses = 0 OR uses < max_uses FROM promos WHERE hash = ?) = 1', binds: [h] },
+      condMsg: 'Промокод уже закончился',
+      extra: (G) => [env.DB.prepare(`UPDATE promos SET uses = uses + 1 WHERE hash = ? AND ${G}`).bind(h)],
+    });
+    return reply(req, out);
+  }
+
+  if (path.startsWith('/api/promos')) {
+    if (!env.OWNER_ID || String(u.id) !== String(env.OWNER_ID)) throw new HttpError(403, 'Только для владельца игры');
+    if (path === '/api/promos' && m === 'GET') {
+      const { results } = await env.DB.prepare('SELECT * FROM promos ORDER BY created DESC LIMIT 100').all();
+      return json(req, { rows: results });
+    }
+    if (path === '/api/promos' && m === 'POST') {
+      const b = await body(req);
+      const code = A.promoCode(b.code);
+      if (!/^[A-ZА-ЯЁ0-9_-]{3,24}$/.test(code)) throw new HttpError(400, 'Код: 3–24 символа, буквы, цифры, _ и -');
+      const money = money2(b.money);
+      if (!(money >= 0.01 && money <= 1000)) throw new HttpError(400, 'Сумма от $0.01 до $1000');
+      const days = Math.max(0, Math.min(365, Math.floor(+b.days || 0)));
+      const uses = Math.max(0, Math.min(100000, Math.floor(+b.uses || 0)));
+      const h = await A.promoHash(code);
+      const r = await env.DB.prepare('INSERT INTO promos (hash, code, money, until, max_uses, uses, created) VALUES (?, ?, ?, ?, ?, 0, ?) ON CONFLICT(hash) DO NOTHING')
+        .bind(h, code, money, days ? Date.now() + days * 86400000 : 0, uses, Date.now()).run();
+      if (!r.meta.changes) throw new HttpError(409, 'Такой промокод уже есть');
+      return json(req, { ok: true });
+    }
+    const dm = path.match(/^\/api\/promos\/([0-9a-f]{64})$/);
+    if (dm && m === 'DELETE') {
+      await env.DB.prepare('DELETE FROM promos WHERE hash = ?').bind(dm[1]).run();
+      return json(req, { ok: true });
+    }
+  }
+
   // --- обмен ---
 
   if (path === '/api/trades' && m === 'GET') {
