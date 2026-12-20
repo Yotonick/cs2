@@ -20,6 +20,8 @@
   --navh:62px;
   /* низ экрана: в Telegram отступ даёт сам Telegram, в браузере — env() */
   --sab:max(env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px));
+  /* верх экрана: в полноэкранном Telegram — шторка с часами и кнопки Telegram («Назад», «…»), в браузере — вырез экрана */
+  --sat:max(env(safe-area-inset-top),calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)));
 }
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -59,7 +61,7 @@ body.scene-case .bg::after{background:linear-gradient(180deg,rgba(50,30,28,.25),
 @keyframes fl{to{background-position:60px 240px}}
 
 /* ---------- шапка: тёмно-серая с точечным узором ---------- */
-header{position:sticky;top:0;z-index:20;background-color:#33363b;background-image:radial-gradient(#45494f 1.6px,transparent 1.8px);background-size:9px 9px;border-bottom:2px solid #55595f}
+header{position:sticky;top:0;z-index:20;padding-top:var(--sat);background-color:#33363b;background-image:radial-gradient(#45494f 1.6px,transparent 1.8px);background-size:9px 9px;border-bottom:2px solid #55595f}
 .bar{max-width:1280px;margin:0 auto;display:flex;align-items:center;gap:18px;padding:0 14px;height:66px}
 .logo{display:flex;align-items:center;gap:8px;font:italic 800 24px/1 var(--cond);letter-spacing:.02em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
 .logo i{width:24px;height:24px;background:linear-gradient(135deg,#f3b13a,#d0811b);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
@@ -278,9 +280,9 @@ main{max-width:1280px;margin:0 auto;padding:22px 15px 60px}
 
 /* ---------- модалка ---------- */
 .modal{position:fixed;inset:0;background:rgba(14,16,20,.82);display:none;justify-content:center;z-index:50;
-  overflow-y:auto;align-items:flex-start;overscroll-behavior:contain;padding:max(16px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom))}
+  overflow-y:auto;align-items:flex-start;overscroll-behavior:contain;padding:calc(16px + var(--sat)) 12px max(16px,env(safe-area-inset-bottom))}
 .modal.on{display:flex}
-.mclose{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;z-index:55;width:44px;height:44px;background:var(--panel4);border:2px solid var(--line2);font-size:18px;color:var(--ink);display:flex;align-items:center;justify-content:center}
+.mclose{position:fixed;top:calc(10px + var(--sat));right:10px;z-index:55;width:44px;height:44px;background:var(--panel4);border:2px solid var(--line2);font-size:18px;color:var(--ink);display:flex;align-items:center;justify-content:center}
 .mbox{margin:auto;background:#30343b;border-top:3px solid #55595f;padding:22px;max-width:440px;width:100%;text-align:center;animation:pop .28s cubic-bezier(.2,1.2,.4,1);box-shadow:0 20px 50px rgba(0,0,0,.5)}
 .mbox.wide{max-width:860px}
 @keyframes pop{from{transform:scale(.94);opacity:0}}
@@ -356,8 +358,8 @@ main{max-width:1280px;margin:0 auto;padding:22px 15px 60px}
 .trade{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;background:rgba(0,0,0,.2);padding:9px 11px;font-size:14px}
 .trade > span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(140px);background:#30343b;border:2px solid var(--act);padding:12px 18px;z-index:60;transition:transform .3s;max-width:92vw;font:500 15px var(--body);box-shadow:0 10px 30px rgba(0,0,0,.5)}
-.toast.on{transform:translateX(-50%) translateY(0)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(24px);opacity:0;visibility:hidden;pointer-events:none;background:#30343b;border:2px solid var(--act);padding:12px 18px;z-index:60;transition:transform .3s,opacity .3s,visibility 0s .3s;max-width:92vw;font:500 15px var(--body);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast.on{transform:translateX(-50%) translateY(0);opacity:1;visibility:visible;transition:transform .3s,opacity .3s}
 .toast.bad{border-color:var(--bad)}
 .toast.gold{border-color:var(--r4);color:var(--gold)}
 .snow{display:none}
