@@ -2,18 +2,25 @@
 // На этапе 6 источником правды станет сервер, а это хранилище — кэшем на клиенте.
 
 import { ECONOMY, SAVE_KEY } from '../config.js';
+import { getItem } from '../core/catalog.js';
+import { rollPattern } from '../core/drop.js';
+
+export const SAVE_VERSION = 2;
 
 const fresh = () => ({
-  v: 1,
+  v: SAVE_VERSION,
   balance: ECONOMY.startBalance,
-  inv: [],          // экземпляры предметов { uid, id, fl, st, t, src }
-  history: [],      // последние дропы { uid, id, fl, st, price, t, caseId }
+  inv: [],          // экземпляры предметов { uid, id, fl, st, pat, t, src, fav?, lock? }
+  history: [],      // последние дропы { uid, id, fl, st, pat, price, t, caseId }
   stats: {
     opened: 0, spent: 0, earned: 0, clicks: 0, clickEarned: 0, bonusEarned: 0,
     byRarity: [0, 0, 0, 0, 0],
     best: null,     // { id, fl, st, price, t }
   },
   bonus: { hourlyAt: 0, dailyAt: 0, streak: 0, gifts: {} },
+  dex: {},          // какие скины хоть раз были у игрока { itemId: время } — для коллекций
+  collections: {},  // забранные награды { caseId: время }
+  loadout: { ct: {}, t: {} }, // слот → uid экземпляра
   settings: { fast: false, sound: true, openCount: 1 },
   createdAt: Date.now(),
 });
@@ -21,12 +28,32 @@ const fresh = () => ({
 // Миграции сохранений: при изменении формата повышаем v и дописываем шаг сюда
 function migrate(s) {
   const base = fresh();
-  return {
+  const v = s.v || 1;
+  s = {
     ...base, ...s,
     stats: { ...base.stats, ...s.stats },
     bonus: { ...base.bonus, ...s.bonus },
     settings: { ...base.settings, ...s.settings },
+    loadout: { ...base.loadout, ...s.loadout },
   };
+  // v1 → v2: паттерны, коллекции, лоадаут
+  if (v < 2) {
+    const known = (x) => getItem(x.id);
+    s.inv = s.inv.filter(known);
+    // Один и тот же экземпляр может лежать и в инвентаре, и в истории — сид у копий должен совпадать
+    const pats = new Map();
+    const give = (x) => {
+      if (!x || !known(x)) return;
+      x.pat ??= pats.get(x.uid) ?? rollPattern(getItem(x.id));
+      pats.set(x.uid, x.pat);
+    };
+    for (const x of s.inv) give(x);
+    for (const x of s.history) give(x);
+    give(s.stats.best);
+    for (const x of [...s.inv, ...s.history]) if (known(x)) s.dex[x.id] ??= x.t || Date.now();
+  }
+  s.v = SAVE_VERSION;
+  return s;
 }
 
 function load() {

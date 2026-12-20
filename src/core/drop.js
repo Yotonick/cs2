@@ -3,10 +3,12 @@
 // 2) равновероятно скин внутри редкости
 // 3) флоат равномерно на [fmin, fmax] скина
 // 4) StatTrak с шансом 10% (у перчаток не бывает)
+// 5) паттерн — равномерный сид 0–999 (у ванильных ножей сида нет)
 
 import { ECONOMY } from '../config.js';
 import { getItem } from './catalog.js';
-import { rand, pick, uid } from './rng.js';
+import { rand, randInt, pick, uid } from './rng.js';
+import { PATTERN_MAX } from './patterns.js';
 
 export function rollRarity(c) {
   const u = rand();
@@ -25,12 +27,15 @@ export function rollFloat(it) {
   return it.fmin + rand() * (it.fmax - it.fmin);
 }
 
-export function makeInstance(id, { st = null, fl = null, source = null } = {}) {
+export const rollPattern = (it) => (it.fmin < 0 ? -1 : randInt(0, PATTERN_MAX));
+
+export function makeInstance(id, { st = null, fl = null, pat = null, source = null } = {}) {
   const it = getItem(id);
   return {
     uid: uid(),
     id,
     fl: fl ?? rollFloat(it),
+    pat: pat ?? rollPattern(it),
     st: st ?? (it.st ? rand() < ECONOMY.stattrakChance : false),
     t: Date.now(),
     src: source, // откуда пришёл: { type: 'case', id } и т.п.

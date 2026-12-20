@@ -1,4 +1,4 @@
-// Точка входа: шапка, роутинг по хэшу (#cases, #case/<id>, #inventory), ивенты.
+// Точка входа: шапка, роутинг по хэшу (#cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout), ивенты.
 
 import './styles/main.css';
 import { activeEvent } from './core/events.js';
@@ -8,11 +8,16 @@ import { startSnow } from './ui/components/snow.js';
 import { renderCases } from './ui/views/cases.js';
 import { renderCase } from './ui/views/case.js';
 import { renderInventory } from './ui/views/inventory.js';
+import { renderCollection, renderCollections } from './ui/views/collections.js';
+import { renderLoadout } from './ui/views/loadout.js';
 
 const ROUTES = {
   cases: renderCases,
   case: renderCase,
   inventory: renderInventory,
+  collections: renderCollections,
+  collection: renderCollection,
+  loadout: renderLoadout,
 };
 
 let cleanup = null;
@@ -24,7 +29,7 @@ function route() {
   closeModal();
   const root = document.getElementById('app');
   cleanup = view(root, params.map(decodeURIComponent)) || null;
-  setActiveNav(name === 'case' ? 'cases' : name);
+  setActiveNav(name === 'case' ? 'cases' : name === 'collection' ? 'collections' : name);
   scrollTo(0, 0);
 }
 

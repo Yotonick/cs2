@@ -42,3 +42,31 @@ export function splitName(item) {
   const [weapon, skin = ''] = item.n.split(' | ');
   return { weapon, skin: skin + (item.ph ? ` (${item.ph})` : '') };
 }
+
+// --- Лоадаут: слоты и стороны (канон CS2) ---
+export const LOADOUT_GROUPS = [
+  { name: 'Нож и перчатки', slots: ['knife', 'gloves'] },
+  { name: 'Пистолеты', slots: ['Glock-18', 'USP-S', 'P2000', 'Dual Berettas', 'P250', 'Five-SeveN', 'Tec-9', 'CZ75-Auto', 'Desert Eagle', 'R8 Revolver'] },
+  { name: 'Пистолеты-пулемёты', slots: ['MAC-10', 'MP9', 'MP7', 'MP5-SD', 'UMP-45', 'P90', 'PP-Bizon'] },
+  { name: 'Винтовки', slots: ['Galil AR', 'FAMAS', 'AK-47', 'M4A4', 'M4A1-S', 'SG 553', 'AUG', 'SSG 08', 'AWP', 'G3SG1', 'SCAR-20'] },
+  { name: 'Тяжёлое', slots: ['Nova', 'XM1014', 'MAG-7', 'Sawed-Off', 'M249', 'Negev'] },
+  { name: 'Снаряжение', slots: ['Zeus x27'] },
+];
+const T_ONLY = new Set(['Glock-18', 'Tec-9', 'MAC-10', 'Galil AR', 'AK-47', 'SG 553', 'G3SG1', 'Sawed-Off']);
+const CT_ONLY = new Set(['USP-S', 'P2000', 'Five-SeveN', 'MP9', 'FAMAS', 'M4A4', 'M4A1-S', 'AUG', 'SCAR-20', 'MAG-7']);
+
+export const SLOT_NAMES = { knife: 'Нож', gloves: 'Перчатки' };
+
+// Слот предмета в лоадауте: 'knife', 'gloves' или название оружия
+export function slotOf(id) {
+  const it = getItem(id);
+  if (it.k === 1) return 'knife';
+  if (it.k === 2) return 'gloves';
+  return it.n.split(' | ')[0];
+}
+
+// На какие стороны можно надеть слот: ['ct', 't'], ['ct'] или ['t']
+export const slotSides = (slot) => (T_ONLY.has(slot) ? ['t'] : CT_ONLY.has(slot) ? ['ct'] : ['ct', 't']);
+
+// Коллекция кейса — все обычные скины (редкости 0–3), без ножей и перчаток
+export const collectionItems = (c) => c.pool.slice(0, 4).flat();

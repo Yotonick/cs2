@@ -35,14 +35,15 @@ src/
     catalog.js     кейсы/предметы, редкости, износ, картинки
     rng.js         криптостойкий рандом для дропа + детерминированный хэш для цен
     drop.js        канон дропа: редкость → скин → флоат → StatTrak
-    pricing.js     модель цен (базовая цена по хэшу id × износ × StatTrak × рынок), цена кейса по targetRTP
+    pricing.js     модель цен (базовая цена по хэшу id × износ × StatTrak × паттерн × рынок), цена кейса по targetRTP
+    patterns.js    паттерны (сид 0–999), редкие сиды и их множители
     events.js      сезонные ивенты и ивентовые кейсы
   state/
     store.js       состояние игрока + localStorage + миграции сохранений
     api.js         ЕДИНСТВЕННЫЙ вход для действий игрока (open, sell, бонусы...). Все функции async.
   ui/              интерфейс; зовёт только state/api.js и читает store
-    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory)
-    components/    itemCard, roulette, snow
+    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout)
+    components/    itemCard, inspect (осмотр предмета), roulette, snow
     dom.js         esc(), money(), toast, модалки
   audio/sfx.js     синтезированные звуки (WebAudio)
   data/            сгенерированные JSON — руками не править
