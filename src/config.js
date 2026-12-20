@@ -207,3 +207,105 @@ export const GAMES = {
     spinMs: 5000,
   },
 };
+
+// --- Этап 5: прогрессия ---
+
+// Опыт начисляется за деньги, вложенные в действие (XP за $1). Ставки подобраны так, чтобы на каждый
+// проигранный в среднем доллар выходило ~10 XP везде: дешёвыми ставками опыт не нафармить.
+export const XP = {
+  perDollar: { case: 3, tradeup: 1.5, upgrade: 1, game: 0.5, market: 0.5 },
+};
+
+// Ранги CS2 (соревновательный режим). Шаг до следующего ранга = base + grow·номер. Награда = money(номер нового ранга).
+export const RANKS = {
+  names: ['Silver I', 'Silver II', 'Silver III', 'Silver IV', 'Silver Elite', 'Silver Elite Master',
+    'Gold Nova I', 'Gold Nova II', 'Gold Nova III', 'Gold Nova Master',
+    'Master Guardian I', 'Master Guardian II', 'Master Guardian Elite', 'Distinguished Master Guardian',
+    'Legendary Eagle', 'Legendary Eagle Master', 'Supreme Master First Class', 'Global Elite'],
+  short: ['S1', 'S2', 'S3', 'S4', 'SE', 'SEM', 'GN1', 'GN2', 'GN3', 'GNM', 'MG1', 'MG2', 'MGE', 'DMG', 'LE', 'LEM', 'SMFC', 'GE'],
+  tier: [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4, 5], // цвет значка: серебро, золото, дальше цвета редкостей
+  stepBase: 150,
+  stepGrow: 75,             // до Global Elite всего ~12 750 XP
+  reward: { base: 2, perRank: 1.5 },
+};
+
+// Ежедневные задания: каждый день 3 разных шаблона, выбираются по дате (у всех игроков одинаковые).
+// metric — что считаем с начала дня (см. core/progress.js → METRICS). n — варианты цели, reward — деньги за каждый вариант.
+export const DAILY = {
+  count: 3,
+  starsEach: 1,
+  allBonus: { money: 2, stars: 1 }, // за все три задания дня
+  pool: [
+    { metric: 'opened', n: [5, 10, 15], reward: [1.5, 2.5, 3.5], text: 'Открой {n} кейсов' },
+    { metric: 'crafts', n: [1, 2], reward: [2, 3.5], text: 'Подпиши контрактов или крафтов: {n}' },
+    { metric: 'upgrades', n: [2, 4], reward: [1.5, 2.5], text: 'Сделай {n} апгрейда' },
+    { metric: 'upgradesWon', n: [1], reward: [2.5], text: 'Выиграй апгрейд' },
+    { metric: 'bets', n: [5, 10], reward: [1, 1.5], text: 'Сделай {n} ставок в мини-играх' },
+    { metric: 'soldSum', n: [5, 15], reward: [1.5, 2.5], text: 'Продай предметов на ${n}' },
+    { metric: 'classified', n: [1], reward: [3], text: 'Выбей скин «Засекреченного» качества или выше' },
+    { metric: 'stickers', n: [1], reward: [1.5], text: 'Наклей наклейку на оружие' },
+    { metric: 'market', n: [1], reward: [1.5], text: 'Купи скин на рынке' },
+  ],
+};
+
+// Недельный дроп «2 из 4» (как в CS2): открывается, когда за неделю набрано xpNeeded опыта.
+// Предлагаются 3 скина из случайных кейсов (шансы редкостей odds) и 1 наклейка, забрать можно 2.
+export const WEEKLY = {
+  xpNeeded: 200,
+  offers: 4,
+  pick: 2,
+  odds: [0.75, 0.22, 0.03],   // Mil-Spec, Restricted, Classified
+  stars: 2,
+};
+
+// Пропуск сезона (бесплатный): звёзды за задания, недельный дроп и ачивки открывают уровни.
+// reward: { money } или { item: редкость } — случайный скин этой редкости из любого кейса.
+export const SEASON = {
+  id: 's1-winter',
+  name: 'Сезон 1 · Зима',
+  from: '2026-12-01',
+  to: '2027-02-28',
+  starsPerLevel: 3,
+  levels: Array.from({ length: 30 }, (_, i) => {
+    const lv = i + 1;
+    if (lv === 10) return { item: 1 };
+    if (lv === 20) return { item: 2 };
+    if (lv === 30) return { item: 3 };
+    return { money: Math.round((1 + lv * 0.25) * 2) / 2 };
+  }),
+};
+
+// Ачивки. metric — из core/progress.js → METRICS (считается по всей игре), за каждую — деньги и звезда.
+export const ACHIEVEMENTS = [
+  { id: 'open1', metric: 'opened', n: 1, money: 1, name: 'Первый кейс', text: 'Открой кейс' },
+  { id: 'open50', metric: 'opened', n: 50, money: 3, name: 'Втянулся', text: 'Открой 50 кейсов' },
+  { id: 'open250', metric: 'opened', n: 250, money: 8, name: 'Кейсоман', text: 'Открой 250 кейсов' },
+  { id: 'open1000', metric: 'opened', n: 1000, money: 20, name: 'Тысяча ключей', text: 'Открой 1000 кейсов' },
+  { id: 'classified', metric: 'classified', n: 1, money: 2, name: 'Розовый', text: 'Выбей «Засекреченное» или выше' },
+  { id: 'covert', metric: 'covert', n: 1, money: 5, name: 'Красный', text: 'Выбей «Тайное» или выше' },
+  { id: 'knife', metric: 'knives', n: 1, money: 10, name: 'Золотая карточка', text: 'Выбей нож или перчатки' },
+  { id: 'knife5', metric: 'knives', n: 5, money: 25, name: 'Коллекционер ножей', text: 'Выбей 5 ножей или перчаток' },
+  { id: 'best50', metric: 'best', n: 50, money: 3, name: 'Удачный дроп', text: 'Выбей предмет дороже $50' },
+  { id: 'best500', metric: 'best', n: 500, money: 15, name: 'Джекпот', text: 'Выбей предмет дороже $500' },
+  { id: 'craft1', metric: 'crafts', n: 1, money: 2, name: 'Подписано', text: 'Подпиши контракт или крафт' },
+  { id: 'craft25', metric: 'crafts', n: 25, money: 6, name: 'Контрактник', text: 'Подпиши 25 контрактов или крафтов' },
+  { id: 'up1', metric: 'upgradesWon', n: 1, money: 2, name: 'Апнул', text: 'Выиграй апгрейд' },
+  { id: 'up10', metric: 'upgradesWon', n: 10, money: 6, name: 'Мастер апгрейда', text: 'Выиграй 10 апгрейдов' },
+  { id: 'bets100', metric: 'bets', n: 100, money: 3, name: 'Азарт', text: 'Сделай 100 ставок в мини-играх' },
+  { id: 'dex100', metric: 'dex', n: 100, money: 5, name: 'Собиратель', text: 'Собери 100 разных скинов' },
+  { id: 'col1', metric: 'collections', n: 1, money: 3, name: 'Полный набор', text: 'Собери коллекцию целиком' },
+  { id: 'col5', metric: 'collections', n: 5, money: 10, name: 'Музей', text: 'Собери 5 коллекций' },
+  { id: 'sticker', metric: 'stickers', n: 1, money: 1, name: 'Под стеклом', text: 'Наклей наклейку' },
+  { id: 'market', metric: 'market', n: 1, money: 1, name: 'Трейдер', text: 'Купи скин на рынке' },
+  { id: 'clicks', metric: 'clicks', n: 1000, money: 2, name: 'Кликер', text: 'Кликни 1000 раз' },
+  { id: 'rank6', metric: 'rank', n: 6, money: 5, name: 'Золотая Нова', text: 'Получи ранг Gold Nova I' },
+  { id: 'rank17', metric: 'rank', n: 17, money: 30, name: 'Global Elite', text: 'Получи ранг Global Elite' },
+];
+export const ACHIEVEMENT_STARS = 1;
+
+// Промокоды. Храним не сами коды, а SHA-256 от кода в верхнем регистре (посчитать: npm run promo -- КОД).
+// Каждый код — один раз на игрока. На этапе 6 проверка переедет на сервер.
+export const PROMO = [
+  { hash: 'f34ec2d798d00fb854149f3dfc0e94362b2cca420d1f4fce0251f3e3cec4a077', money: 10, until: '2027-01-31' },
+  { hash: 'ecc960bdcf359b2a149a86c11fbefe93cece7cbd7527d1ee72dbd6ec73bbb002', money: 5 },
+];

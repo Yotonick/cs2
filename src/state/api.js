@@ -15,8 +15,60 @@ import { FEED, ROULETTE } from '../config.js';
 import { activeEvent, eventCase } from '../core/events.js';
 import { casePrice, casePriceRaw, cheapestPrice, itemPrice, openCost, round2 } from '../core/pricing.js';
 import { getState, mutate, resetState } from './store.js';
+import { ACHIEVEMENT_STARS, PROMO, SEASON, WEEKLY, XP } from '../config.js';
+import { RANK_COUNT, achievementList, dailyStatus, dayKey, metrics, newAchievements, rankOf, rankReward, seasonActive, seasonStatus, weekKey, weeklyStatus } from '../core/progress.js';
+import { makeInstance } from '../core/drop.js';
 
 const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD по местному времени
+
+// --- Прогрессия: общая обёртка для действий ---
+// act(fn): перед действием закрываем прошлый день/неделю (снимок метрик для заданий),
+// после — выдаём новые ранги и ачивки. События копятся, интерфейс забирает их через takeProgressEvents().
+
+const progressEvents = [];
+export const takeProgressEvents = () => progressEvents.splice(0);
+
+function act(fn) {
+  mutate((s) => {
+    rollPeriods(s);
+    fn(s);
+    settleProgress(s);
+  });
+}
+
+function rollPeriods(s) {
+  const p = s.progress;
+  const day = dayKey(), week = weekKey();
+  if (p.daily.day !== day) p.daily = { day, base: metrics(s), claimed: [], bonus: false };
+  if (p.weekly.week !== week) p.weekly = { week, xp0: p.xp, offers: null, picked: false };
+  if (p.season.id !== SEASON.id) p.season = { id: SEASON.id, stars: 0, claimed: [] };
+}
+
+function reward(s, money) {
+  if (!money) return;
+  s.balance = round2(s.balance + money);
+  s.stats.bonusEarned = round2(s.stats.bonusEarned + money);
+}
+
+const addXp = (s, kind, dollars) => { s.progress.xp = round2(s.progress.xp + Math.max(0, dollars) * XP.perDollar[kind]); };
+const addStars = (s, n) => { if (seasonActive(dayKey())) s.progress.season.stars += n; };
+
+function settleProgress(s) {
+  const p = s.progress;
+  const target = rankOf(p.xp).rank;
+  while (p.rank < target) {
+    p.rank++;
+    const money = rankReward(p.rank);
+    reward(s, money);
+    progressEvents.push({ type: 'rank', rank: p.rank, money });
+  }
+  for (const a of newAchievements(s)) {
+    p.ach[a.id] = Date.now();
+    reward(s, a.money);
+    addStars(s, ACHIEVEMENT_STARS);
+    progressEvents.push({ type: 'ach', id: a.id, name: a.name, money: a.money });
+  }
+}
 
 export function findCase(id) {
   const c = getCase(id);
@@ -60,15 +112,20 @@ export async function openCase(caseId, count = 1, { free = false } = {}) {
     drops.push({ inst, price: priceOf(inst) });
   }
 
-  mutate((s) => {
+  act((s) => {
     s.balance = round2(s.balance - cost);
     s.stats.opened += count;
     s.stats.spent = round2(s.stats.spent + cost);
+    addXp(s, 'case', cost);
     if (free) s.bonus.gifts[activeEvent().id] = today();
     for (const { inst, price } of drops) {
       s.inv.push(inst);
       s.dex[inst.id] ??= inst.t;
-      s.stats.byRarity[getItem(inst.id).r]++;
+      const it = getItem(inst.id);
+      s.stats.byRarity[it.r]++;
+      if (it.k !== 3 && it.r >= 2) s.stats.drops.classified++;
+      if (it.k !== 3 && it.r >= 3) s.stats.drops.covert++;
+      if (it.k !== 3 && it.r >= 4) s.stats.drops.knives++;
       s.history.unshift({ ...inst, price, caseId: c.id });
       if (!s.stats.best || price > s.stats.best.price) s.stats.best = { ...inst, price };
     }
@@ -81,7 +138,7 @@ export async function openCase(caseId, count = 1, { free = false } = {}) {
 export async function sell(uids) {
   const set = new Set(uids);
   let total = 0;
-  mutate((s) => {
+  act((s) => {
     s.inv = s.inv.filter((inst) => {
       if (!set.has(inst.uid) || inst.lock) return true;
       total += sellPrice(inst);
@@ -107,14 +164,14 @@ const findInst = (uid) => {
 export async function toggleFav(uid) {
   findInst(uid);
   let on;
-  mutate((s) => { const x = s.inv.find((i) => i.uid === uid); on = x.fav = !x.fav; });
+  act((s) => { const x = s.inv.find((i) => i.uid === uid); on = x.fav = !x.fav; });
   return on;
 }
 
 export async function toggleLock(uid) {
   findInst(uid);
   let on;
-  mutate((s) => { const x = s.inv.find((i) => i.uid === uid); on = x.lock = !x.lock; });
+  act((s) => { const x = s.inv.find((i) => i.uid === uid); on = x.lock = !x.lock; });
   return on;
 }
 
@@ -129,12 +186,12 @@ export async function equip(uid, side) {
   const inst = findInst(uid);
   const slot = slotOf(inst.id);
   if (!slotSides(slot).includes(side)) throw new Error(`Это оружие нельзя взять за ${side.toUpperCase()}`);
-  mutate((s) => { s.loadout[side][slot] = uid; });
+  act((s) => { s.loadout[side][slot] = uid; });
   return slot;
 }
 
 export async function unequip(side, slot) {
-  mutate((s) => { delete s.loadout[side][slot]; });
+  act((s) => { delete s.loadout[side][slot]; });
 }
 
 // За какие стороны надет экземпляр: [] / ['ct'] / ['t'] / ['ct','t']
@@ -165,7 +222,7 @@ export async function claimCollection(caseId) {
   const st = collectionStatus(c);
   if (st.claimed) throw new Error('Награда уже получена');
   if (!st.done) throw new Error(`Собрано ${st.have} из ${st.total}`);
-  mutate((s) => {
+  act((s) => {
     s.collections[c.id] = Date.now();
     s.balance = round2(s.balance + st.reward);
     s.stats.bonusEarned = round2(s.stats.bonusEarned + st.reward);
@@ -253,9 +310,11 @@ export async function buyListing(id, key) {
   if (!l) throw new Error('Предложение уже недоступно');
   if (getState().balance + 1e-9 < l.price) throw new Error('Недостаточно средств');
   const inst = { ...l.inst, t: Date.now() };
-  mutate((s) => {
+  act((s) => {
     s.balance = round2(s.balance - l.price);
     s.stats.spent = round2(s.stats.spent + l.price);
+    s.stats.marketBuys++;
+    addXp(s, 'market', l.price);
     s.inv.push(inst);
     s.dex[inst.id] ??= inst.t;
     logTrade(s, 'buy', id, l.price);
@@ -280,7 +339,7 @@ export async function listItem(uid, price) {
   if (!(price > 0)) throw new Error('Укажи цену');
   if (price > mp * MARKET.lot.maxMarkup) throw new Error(`Слишком дорого: максимум ${MARKET.lot.maxMarkup}× от рынка`);
   if (getState().lots.length >= MARKET.lot.maxCount) throw new Error(`Не больше ${MARKET.lot.maxCount} лотов`);
-  mutate((s) => {
+  act((s) => {
     s.inv = s.inv.filter((x) => x.uid !== uid);
     unequipMissing(s);
     s.lots.push({ uid: newUid(), inst, price, t: Date.now() });
@@ -290,7 +349,7 @@ export async function listItem(uid, price) {
 export async function cancelLot(lotUid) {
   const lot = getState().lots.find((l) => l.uid === lotUid);
   if (!lot) throw new Error('Лот не найден');
-  mutate((s) => {
+  act((s) => {
     s.lots = s.lots.filter((l) => l.uid !== lotUid);
     s.inv.push(lot.inst);
   });
@@ -306,7 +365,7 @@ export async function placeOrder(id, w, price) {
   if (price < mp * MARKET.order.minShare) throw new Error(`Слишком дёшево: минимум ${Math.round(MARKET.order.minShare * 100)}% от рынка`);
   if (getState().orders.length >= MARKET.order.maxCount) throw new Error(`Не больше ${MARKET.order.maxCount} ордеров`);
   if (getState().balance + 1e-9 < price) throw new Error('Недостаточно средств');
-  mutate((s) => {
+  act((s) => {
     s.balance = round2(s.balance - price);
     s.orders.push({ uid: newUid(), id, w, price, t: Date.now() });
   });
@@ -315,7 +374,7 @@ export async function placeOrder(id, w, price) {
 export async function cancelOrder(orderUid) {
   const o = getState().orders.find((x) => x.uid === orderUid);
   if (!o) throw new Error('Ордер не найден');
-  mutate((s) => {
+  act((s) => {
     s.orders = s.orders.filter((x) => x.uid !== orderUid);
     s.balance = round2(s.balance + o.price);
   });
@@ -331,7 +390,7 @@ export async function processMarket(now = Date.now()) {
   const res = { sold: [], filled: [] };
   if (n <= 0) return res;
   if (!s.lots.length && !s.orders.length) {
-    mutate((st) => { st.market.lastTick = T; });
+    act((st) => { st.market.lastTick = T; });
     return res;
   }
   const histCache = new Map();
@@ -353,7 +412,7 @@ export async function processMarket(now = Date.now()) {
       if (rand() < orderChance(o.price, base * h[i])) { res.filled.push(o); break; }
     }
   }
-  mutate((st) => {
+  act((st) => {
     st.market.lastTick = T;
     const soldIds = new Set(res.sold.map((l) => l.uid));
     const filledIds = new Set(res.filled.map((o) => o.uid));
@@ -372,6 +431,8 @@ export async function processMarket(now = Date.now()) {
       st.inv.push(inst);
       st.dex[inst.id] ??= inst.t;
       st.stats.spent = round2(st.stats.spent + o.price);
+      st.stats.marketBuys++;
+      addXp(st, 'market', o.price);
       logTrade(st, 'order', o.id, o.price);
     }
   });
@@ -412,7 +473,8 @@ export async function signTradeup(uids, covert = false) {
   const check = tradeupCheck(insts, { covert });
   if (!check.ok) throw new Error(check.error);
   const inst = tradeupRoll(check);
-  mutate((s) => swapItems(s, uids, inst, covert ? 'covert' : 'tradeup'));
+  const value = insts.reduce((a, x) => a + priceOf(x), 0);
+  act((s) => { swapItems(s, uids, inst, covert ? 'covert' : 'tradeup'); addXp(s, 'tradeup', value); });
   return { inst, price: priceOf(inst) };
 }
 
@@ -483,11 +545,12 @@ export async function upgrade(uids, targetId, w) {
   if (chance < UPGRADE.minChance) throw new Error(`Цель слишком дорогая: шанс меньше ${UPGRADE.minChance * 100}%`);
   const roll = upgradeRoll(chance);
   const inst = roll.win ? (getItem(targetId).fmin < 0 ? makeInstanceSafe(targetId) : instanceInWear(targetId, w, { type: 'upgrade' })) : null;
-  mutate((s) => {
+  act((s) => {
     const set = new Set(uids);
     s.inv = s.inv.filter((x) => !set.has(x.uid));
     unequipMissing(s);
     s.stats.upgrades++;
+    addXp(s, 'upgrade', stake);
     if (inst) { s.inv.push(inst); s.dex[inst.id] ??= inst.t; s.stats.upgradesWon++; }
   });
   return { ...roll, chance, inst, price: inst ? priceOf(inst) : 0 };
@@ -504,17 +567,18 @@ export async function applySticker(weaponUid, stickerUid) {
   if (getItem(st.id).k !== 3) throw new Error('Это не наклейка');
   if ((w.stickers?.length || 0) >= STICKERS.slots) throw new Error(`Не больше ${STICKERS.slots} наклеек`);
   if (st.lock) throw new Error('Наклейка заблокирована');
-  mutate((s) => {
+  act((s) => {
     const x = s.inv.find((i) => i.uid === weaponUid);
     x.stickers = [...(x.stickers || []), { id: st.id }];
     s.inv = s.inv.filter((i) => i.uid !== stickerUid);
+    s.stats.stickers++;
   });
 }
 
 // Соскоблить наклейку — она пропадает, как в CS2
 export async function scrapeSticker(weaponUid, index) {
   findInst(weaponUid);
-  mutate((s) => {
+  act((s) => {
     const x = s.inv.find((i) => i.uid === weaponUid);
     x.stickers = (x.stickers || []).filter((_, i) => i !== index);
   });
@@ -530,7 +594,8 @@ export async function craftStickers(uids) {
   const check = stickerCraftCheck(insts);
   if (!check.ok) throw new Error(check.error);
   const inst = stickerCraftRoll(check);
-  mutate((s) => swapItems(s, uids, inst, 'craft'));
+  const value = insts.reduce((a, x) => a + priceOf(x), 0);
+  act((s) => { swapItems(s, uids, inst, 'craft'); addXp(s, 'tradeup', value); });
   return { inst, price: priceOf(inst) };
 }
 
@@ -540,7 +605,7 @@ export async function setNameTag(uid, name) {
   if (!name) throw new Error('Напиши название');
   if (getItem(inst.id).k === 3) throw new Error('Бирку можно повесить только на оружие, нож или перчатки');
   if (getState().balance + 1e-9 < NAME_TAG.price) throw new Error('Недостаточно средств');
-  mutate((s) => {
+  act((s) => {
     const x = s.inv.find((i) => i.uid === uid);
     x.name = name;
     s.balance = round2(s.balance - NAME_TAG.price);
@@ -550,7 +615,7 @@ export async function setNameTag(uid, name) {
 
 export async function removeNameTag(uid) {
   findInst(uid);
-  mutate((s) => { delete s.inv.find((i) => i.uid === uid).name; });
+  act((s) => { delete s.inv.find((i) => i.uid === uid).name; });
 }
 
 // --- Мини-игры ---
@@ -566,6 +631,7 @@ function settle(s, bet, payout) {
   s.balance = round2(s.balance - bet + payout);
   s.stats.games.bets++;
   s.stats.games.wagered = round2(s.stats.games.wagered + bet);
+  addXp(s, 'game', bet);
   s.stats.games.won = round2(s.stats.games.won + payout);
 }
 
@@ -573,7 +639,7 @@ export async function playCoinflip(bet, side) {
   bet = takeBet(bet);
   const r = flip(side);
   const payout = r.win ? round2(bet * GAMES.coinflip.payout) : 0;
-  mutate((s) => settle(s, bet, payout));
+  act((s) => settle(s, bet, payout));
   return { ...r, payout };
 }
 
@@ -581,7 +647,7 @@ export async function playRoulette(bet, color) {
   bet = takeBet(bet);
   const r = rouletteSpin();
   const payout = r.color === color ? round2(bet * GAMES.roulette.payout[color]) : 0;
-  mutate((s) => settle(s, bet, payout));
+  act((s) => settle(s, bet, payout));
   return { ...r, win: payout > 0, payout };
 }
 
@@ -591,7 +657,7 @@ export async function crashStart(bet, auto = 0) {
   if (crash && !crash.done) throw new Error('Раунд уже идёт');
   bet = takeBet(bet);
   crash = { bet, auto: +auto > 1 ? +auto : 0, point: crashPoint(), start: performance.now(), done: false, cashed: 0 };
-  mutate((s) => { s.balance = round2(s.balance - bet); s.stats.games.bets++; s.stats.games.wagered = round2(s.stats.games.wagered + bet); });
+  act((s) => { s.balance = round2(s.balance - bet); s.stats.games.bets++; s.stats.games.wagered = round2(s.stats.games.wagered + bet); addXp(s, 'game', bet); });
   return { start: crash.start };
 }
 
@@ -608,7 +674,7 @@ export function crashState() {
 function cashOut(mult) {
   const payout = round2(crash.bet * mult);
   crash.done = true; crash.cashed = mult; crash.final = mult;
-  mutate((s) => { s.balance = round2(s.balance + payout); s.stats.games.won = round2(s.stats.games.won + payout); });
+  act((s) => { s.balance = round2(s.balance + payout); s.stats.games.won = round2(s.stats.games.won + payout); });
   return payout;
 }
 
@@ -640,7 +706,7 @@ export function bonusStatus(now = Date.now()) {
 export async function claimHourly() {
   const st = bonusStatus();
   if (st.hourlyIn > 0) throw new Error('Бонус ещё не готов');
-  mutate((s) => {
+  act((s) => {
     s.bonus.hourlyAt = Date.now();
     s.balance = round2(s.balance + st.hourlyAmount);
     s.stats.bonusEarned = round2(s.stats.bonusEarned + st.hourlyAmount);
@@ -651,7 +717,7 @@ export async function claimHourly() {
 export async function claimDaily() {
   const st = bonusStatus();
   if (st.dailyIn > 0) throw new Error('Ежедневный бонус ещё не готов');
-  mutate((s) => {
+  act((s) => {
     s.bonus.dailyAt = Date.now();
     s.bonus.streak = st.nextStreak;
     s.balance = round2(s.balance + st.dailyAmount);
@@ -667,7 +733,7 @@ export async function click() {
   if (now - lastClick < 66) return 0;
   lastClick = now;
   const a = BONUS.click.amount;
-  mutate((s) => {
+  act((s) => {
     s.balance = round2(s.balance + a);
     s.stats.clicks++;
     s.stats.clickEarned = round2(s.stats.clickEarned + a);
@@ -681,4 +747,156 @@ export async function setSetting(key, value) {
 
 export async function resetProgress() {
   resetState();
+}
+
+// --- Прогрессия: ранг, задания, недельный дроп, сезон, ачивки, промокоды ---
+
+export function rankStatus() {
+  const p = getState().progress;
+  return { ...rankOf(p.xp), xp: p.xp, rewardNext: rankReward(Math.min(p.rank + 1, RANK_COUNT - 1)) };
+}
+
+export function progressStatus() {
+  const s = getState();
+  const day = dayKey();
+  const daily = dailyStatus(s, day);
+  const weekly = weeklyStatus(s, weekKey());
+  const season = seasonStatus(s, day);
+  const claimable =
+    daily.tasks.some((t) => t.done && !t.claimed) ||
+    (daily.allClaimed && !daily.bonusClaimed) ||
+    (weekly.unlocked && !weekly.picked) ||
+    (season.active && season.levels.some((l) => l.open && !l.claimed));
+  return { rank: rankStatus(), daily, weekly, season, claimable };
+}
+
+export const achievements = () => achievementList(getState());
+
+export async function claimDailyTask(slot) {
+  const t = dailyStatus(getState(), dayKey()).tasks.find((x) => x.slot === slot);
+  if (!t) throw new Error('Задание не найдено');
+  if (t.claimed) throw new Error('Награда уже получена');
+  if (!t.done) throw new Error(`Выполнено ${t.have} из ${t.n}`);
+  act((s) => {
+    s.progress.daily.claimed.push(slot);
+    reward(s, t.money);
+    addStars(s, t.stars);
+  });
+  return t;
+}
+
+export async function claimDailyBonus() {
+  const d = dailyStatus(getState(), dayKey());
+  if (d.bonusClaimed) throw new Error('Награда уже получена');
+  if (!d.allClaimed) throw new Error('Сначала выполни все задания дня');
+  act((s) => {
+    s.progress.daily.bonus = true;
+    reward(s, d.bonus.money);
+    addStars(s, d.bonus.stars);
+  });
+  return d.bonus;
+}
+
+// Случайный скин редкости r из случайного кейса
+function randomSkin(r, source) {
+  const pool = CASES.filter((c) => c.pool[r]?.length);
+  const c = pool[Math.floor(rand() * pool.length)];
+  const ids = c.pool[r];
+  return makeInstance(ids[Math.floor(rand() * ids.length)], { source });
+}
+
+function randomSticker(source) {
+  const caps = CAPSULES.filter((c) => c.pool[0]?.length);
+  if (!caps.length) return randomSkin(0, source);
+  const c = caps[Math.floor(rand() * caps.length)];
+  const r = rand() < 0.8 ? 0 : 1;
+  const ids = c.pool[r]?.length ? c.pool[r] : c.pool[0];
+  return makeInstance(ids[Math.floor(rand() * ids.length)], { source });
+}
+
+// Недельный дроп: предложения создаются один раз, когда игрок впервые смотрит открытый дроп
+export async function revealWeekly() {
+  const w = weeklyStatus(getState(), weekKey());
+  if (!w.unlocked) throw new Error(`Нужно ещё ${Math.ceil(w.need - w.xp)} XP за эту неделю`);
+  if (w.offers) return w.offers.map((inst) => ({ inst, price: priceOf(inst) }));
+  const src = { type: 'weekly' };
+  const offers = [];
+  for (let i = 0; i < WEEKLY.offers - 1; i++) {
+    const u = rand();
+    const r = u < WEEKLY.odds[0] ? 0 : u < WEEKLY.odds[0] + WEEKLY.odds[1] ? 1 : 2;
+    offers.push(randomSkin(r, src));
+  }
+  offers.push(randomSticker(src));
+  act((s) => { s.progress.weekly.offers = offers; });
+  return offers.map((inst) => ({ inst, price: priceOf(inst) }));
+}
+
+export async function pickWeekly(uids) {
+  const w = weeklyStatus(getState(), weekKey());
+  if (!w.offers) throw new Error('Недельный дроп ещё не открыт');
+  if (w.picked) throw new Error('Дроп этой недели уже забран');
+  const set = new Set(uids);
+  const chosen = w.offers.filter((x) => set.has(x.uid));
+  if (chosen.length !== WEEKLY.pick) throw new Error(`Выбери ${WEEKLY.pick} предмета`);
+  act((s) => {
+    const t = Date.now();
+    for (const x of chosen) { const inst = { ...x, t }; s.inv.push(inst); s.dex[inst.id] ??= t; }
+    s.progress.weekly.picked = true;
+    addStars(s, WEEKLY.stars);
+  });
+  return chosen;
+}
+
+export async function claimSeasonLevel(lv) {
+  const st = seasonStatus(getState(), dayKey());
+  const l = st.levels.find((x) => x.lv === lv);
+  if (!l) throw new Error('Уровень не найден');
+  if (!st.active) throw new Error('Сезон закончился');
+  if (!l.open) throw new Error('Уровень ещё не открыт');
+  if (l.claimed) throw new Error('Награда уже получена');
+  const inst = l.item != null ? randomSkin(l.item, { type: 'season', lv }) : null;
+  act((s) => {
+    s.progress.season.claimed.push(lv);
+    if (l.money) reward(s, l.money);
+    if (inst) { s.inv.push(inst); s.dex[inst.id] ??= inst.t; }
+  });
+  return { money: l.money || 0, inst, price: inst ? priceOf(inst) : 0 };
+}
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function redeemPromo(code) {
+  code = String(code || '').trim().toUpperCase();
+  if (!code) throw new Error('Введи промокод');
+  const h = await sha256(code);
+  const p = PROMO.find((x) => x.hash === h);
+  if (!p) throw new Error('Такого промокода нет');
+  if (p.until && dayKey() > p.until) throw new Error('Промокод истёк');
+  if (getState().progress.promo[h]) throw new Error('Этот промокод уже активирован');
+  act((s) => {
+    s.progress.promo[h] = Date.now();
+    reward(s, p.money);
+  });
+  return p.money;
+}
+
+// Сводка для профиля
+export function profileStats() {
+  const s = getState();
+  const invValue = round2(s.inv.reduce((a, x) => a + priceOf(x), 0));
+  const g = s.stats.games;
+  return {
+    ...s.stats,
+    invValue,
+    invCount: s.inv.length,
+    dex: Object.keys(s.dex).length,
+    dexTotal: new Set(CASES.flatMap((c) => collectionItems(c))).size,
+    collections: Object.keys(s.collections).length,
+    collectionsTotal: CASES.length,
+    gamesNet: round2(g.won - g.wagered),
+    since: s.createdAt,
+  };
 }

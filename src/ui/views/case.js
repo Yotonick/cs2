@@ -8,6 +8,7 @@ import { bonusStatus, boxPrice, caseCost, caseHistory, caseMarketStatus, findCas
 import { changeHtml } from '../components/chart.js';
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
+import { holdProgress, releaseProgress } from '../components/progressToasts.js';
 import { spinRoulette } from '../components/roulette.js';
 import { goldCard, itemCard } from '../components/itemCard.js';
 import { $, esc, money, openModal, toast } from '../dom.js';
@@ -95,9 +96,11 @@ export function renderCase(root, [caseId]) {
     if (spinning) return;
     sfx.unlock();
     let res;
+    holdProgress(); // ачивки и ранг — после ленты, чтобы не спойлерить дроп
     try {
       res = await openCase(c.id, free ? 1 : count, { free });
     } catch (err) {
+      releaseProgress();
       sfx.error();
       toast(err.message, 'bad');
       return;
@@ -120,6 +123,7 @@ export function renderCase(root, [caseId]) {
     sfx.reveal(maxR);
     if (res.drops.some((d) => patternInfo(d.inst)?.cls === 'gem')) setTimeout(() => sfx.gem(), 350);
     showResult(res.drops, maxR);
+    setTimeout(releaseProgress, 1200);
   }
 
   openBtn.addEventListener('click', () => doOpen(false));
