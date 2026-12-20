@@ -94,6 +94,7 @@ export const claimSeasonLevel = wrap('claimSeasonLevel');
 export const buyCosmo = wrap('buyCosmo');
 export const equipCosmo = wrap('equipCosmo');
 export const setNick = wrap('setNick');
+export const claimNews = wrap('claimNews');
 const redeemLocal = wrap('redeemPromo');
 // Онлайн промокод проверяет сервер: и коды из config.js, и созданные владельцем в игре
 export const redeemPromo = async (code) => (server ? apply(await req('/api/promo', { method: 'POST', body: { code } })).result : redeemLocal(code));

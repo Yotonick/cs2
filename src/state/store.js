@@ -1,7 +1,7 @@
 // Хранилище состояния игрока + сохранение в localStorage.
 // На этапе 6 источником правды станет сервер, а это хранилище — кэшем на клиенте.
 
-import { ECONOMY, SAVE_KEY, SEASON, XP } from '../config.js';
+import { ECONOMY, NEWS, SAVE_KEY, SEASON, XP } from '../config.js';
 import { getItem } from '../core/catalog.js';
 import { rollPattern } from '../core/drop.js';
 import { rankOf } from '../core/progress.js';
@@ -50,6 +50,8 @@ const fresh = () => ({
     eq: { frame: '', color: '', badge: '', tag: null },
     tags: [],         // [{ text, color }] — выдаёт владелец; tag в eq — индекс
   },
+  // Анонсы «Что нового», которые игрок уже видел. Новичку сразу все — ему и так всё новое
+  news: NEWS.map((n) => n.id),
   createdAt: Date.now(),
 });
 
@@ -57,6 +59,7 @@ const fresh = () => ({
 function migrate(s) {
   const base = fresh();
   const v = s.v || 1;
+  const hadNews = Array.isArray(s.news);
   s = {
     ...base, ...s,
     stats: { ...base.stats, ...s.stats },
@@ -99,7 +102,8 @@ function migrate(s) {
   s.stats.drops = { ...base.stats.drops, ...s.stats.drops };
   s.stats.battles = { ...base.stats.battles, ...s.stats.battles };
   // v5 → v6: батлы (этап 7) — хватает пустого списка по умолчанию
-  // v6 → v7: косметика (этап 9) — хватает значений по умолчанию
+  // v6 → v7: косметика (этап 9) — хватает значений по умолчанию; анонсы: старым игрокам показываем все
+  if (!hadNews) s.news = [];
   s.v = SAVE_VERSION;
   return s;
 }

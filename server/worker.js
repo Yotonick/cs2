@@ -152,7 +152,7 @@ const ACTS = new Set([
   'playCoinflip', 'playRoulette', 'crashStart', 'crashPoll', 'crashCashout',
   'claimHourly', 'claimDaily', 'clickBatch', 'setSetting', 'resetProgress',
   'claimDailyTask', 'claimDailyBonus', 'revealWeekly', 'pickWeekly', 'claimSeasonLevel', 'redeemPromo',
-  'buyCosmo', 'equipCosmo', 'setNick',
+  'buyCosmo', 'equipCosmo', 'setNick', 'claimNews',
 ]);
 
 // ---------- батлы ----------

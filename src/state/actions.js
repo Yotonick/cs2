@@ -23,7 +23,7 @@ import { getState, mutate, resetState } from './store.js';
 import { ACHIEVEMENT_STARS, PROMO, SEASON, WEEKLY, XP } from '../config.js';
 import { RANK_COUNT, achievementList, dailyStatus, dayKey, metrics, newAchievements, rankOf, rankReward, seasonActive, seasonStatus, weekKey, weeklyStatus } from '../core/progress.js';
 import { makeInstance } from '../core/drop.js';
-import { COSMO, TRADE } from '../config.js';
+import { COSMO, NEWS, TRADE } from '../config.js';
 import { checkNick, findCosmo, isOwned, listOf, lookOf } from '../core/cosmo.js';
 
 const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD по местному времени
@@ -1082,6 +1082,26 @@ export function applyInbox(entries) {
 }
 
 const giftText = (p) => [p.items.length ? `${p.items.length} ${p.items.length === 1 ? 'предмет' : p.items.length < 5 ? 'предмета' : 'предметов'}` : '', p.money ? `$${(+p.money).toFixed(2)}` : ''].filter(Boolean).join(' и ');
+
+// ---------- анонсы «Что нового» ----------
+
+// Самый свежий непрочитанный анонс или null
+export function pendingNews() {
+  const seen = getState().news;
+  return NEWS.find((n) => !seen.includes(n.id)) || null;
+}
+
+// Прочитал анонс: отметить и выдать бонус (один раз)
+export async function claimNews(id) {
+  const n = NEWS.find((x) => x.id === id);
+  if (!n) throw new Error('Нет такого анонса');
+  if (getState().news.includes(id)) return 0;
+  act((s) => {
+    s.news.push(id);
+    if (n.bonus) { s.balance = round2(s.balance + n.bonus); s.stats.bonusEarned = round2((s.stats.bonusEarned || 0) + n.bonus); }
+  });
+  return n.bonus || 0;
+}
 
 // ---------- косметика (этап 9) ----------
 
