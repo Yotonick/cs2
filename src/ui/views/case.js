@@ -1,6 +1,8 @@
 // Страница кейса: шапка, выбор количества (x1–x5), быстрый режим, ленты открытия, окно дропа, содержимое.
 
-import { ECONOMY } from '../../config.js';
+import { ECONOMY, MARKET } from '../../config.js';
+import { activeEvent } from '../../core/events.js';
+import { clockIcon, leftText } from './cases.js';
 import { RARITIES, STICKER_RARITIES, WEARS, getItem, imgUrl, rarityName, splitName, wearIndex } from '../../core/catalog.js';
 import { itemPrice } from '../../core/pricing.js';
 import { patternInfo } from '../../core/patterns.js';
@@ -10,69 +12,100 @@ import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { holdProgress, releaseProgress } from '../components/progressToasts.js';
 import { spinRoulette } from '../components/roulette.js';
-import { goldCard, itemCard } from '../components/itemCard.js';
+import { itemCard } from '../components/itemCard.js';
 import { $, esc, money, openModal, toast } from '../dom.js';
 
-const statusText = (c) => {
+// Полоса статуса под картинкой кейса: ивент (LIMITED), новинка, в дропе, вне дропа
+function statusBar(c) {
+  if (c.capsule) return '';
+  const now = Date.now();
+  if (c.event) {
+    const ev = activeEvent();
+    return ev ? `<div class="limbar"><div>Limited ${clockIcon}${leftText(new Date(ev.to + 'T23:59:59') - now)}</div></div>` : '';
+  }
   const st = caseMarketStatus(c);
-  return st.status === 'new' ? '<span class="up">новинка недели</span>' : st.status === 'drop' ? 'в активном дропе' : `<span class="down">не в дропе ${st.weeksOut} нед.</span>`;
-};
+  const left = leftText((market().w + 1) * MARKET.rotation.periodMs - now);
+  if (st.status === 'new') return `<div class="limbar orange"><div>Новинка недели ${clockIcon}${left}</div></div>`;
+  if (st.status === 'drop') return `<div class="limbar green"><div>В дропе −${Math.round((1 - MARKET.rotation.dropMult) * 100)}% ${clockIcon}${left}</div></div>`;
+  return `<div class="limbar grey"><div>Не в дропе ${st.weeksOut} нед.</div></div>`;
+}
+
+const SND = '<svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" stroke="#fff" stroke-width="2" fill="none"/></svg>';
+const BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+
+const pct = (x) => (x * 100 >= 1 ? (x * 100).toFixed(2) : (x * 100).toFixed(3)) + '%';
 
 export function renderCase(root, [caseId]) {
   const c = findCase(caseId);
   if (!c) {
-    root.innerHTML = `<a class="back" href="#cases">← Кейсы</a><div class="empty">Кейс не найден</div>`;
+    root.innerHTML = `<a class="back" href="#cases">${BACK}К кейсам</a><div class="empty">Кейс не найден</div>`;
     return;
   }
+  document.body.classList.add('scene-case');
 
   let spinning = false, skips = [];
   const st = getState().settings;
   let count = Math.min(st.openCount || 1, ECONOMY.maxOpenAtOnce);
+  const names = c.capsule ? STICKER_RARITIES : RARITIES.map((r) => r.name);
 
   root.innerHTML = `
-  <a class="back" href="#cases">← Кейсы</a>
-  <section class="casehead">
-    <img src="${esc(imgUrl(c.img, 360))}" alt="">
-    <div>
-      <h2>${esc(c.n)}</h2>
-      <div class="mute">${c.capsule ? `Капсула ${money(boxPrice(c))}, ключ не нужен` : `Кейс ${money(boxPrice(c))} + ключ ${money(ECONOMY.keyPrice)}`}${c.event || c.capsule ? '' : ` · ${changeHtml(caseHistory(c))} за 12 ч · ${statusText(c)} · <a href="#market/cases">график</a>`}</div>
-      <div class="odds">${RARITIES.map((r, i) => c.pool[i].length ? `<span style="border-color:${r.color}">${esc(c.capsule ? STICKER_RARITIES[i] : r.name)} · ${(ECONOMY.rarityOdds[i] * 100).toFixed(2)}%</span>` : '').join('')}</div>
-      <div class="row">
-        <div class="seg" id="count">${Array.from({ length: ECONOMY.maxOpenAtOnce }, (_, i) => `<button data-n="${i + 1}">x${i + 1}</button>`).join('')}</div>
-        <label class="check"><input type="checkbox" id="fast" ${st.fast ? 'checked' : ''}> Быстро</label>
-      </div>
-      <div class="row" style="margin-top:14px">
-        <button class="btn big" id="openBtn"></button>
-        ${c.event ? `<button class="btn big ghost" id="giftBtn">Открыть бесплатно</button>` : ''}
-        <button class="btn ghost" id="skipBtn" hidden>Пропустить</button>
-      </div>
+  <div class="ctop">
+    <a class="back" href="#cases">${BACK}К кейсам</a>
+    <button class="snd ${st.sound ? '' : 'off'}" id="snd" aria-label="Звук">${SND}</button>
+  </div>
+  <div class="cimg"><img src="${esc(imgUrl(c.img, 512))}" alt="" onerror="this.style.visibility='hidden'"></div>
+  ${statusBar(c)}
+  <div class="cname">${esc(c.n)}</div>
+  <div class="cmeta">${c.capsule ? `Капсула ${money(boxPrice(c))}, ключ не нужен` : `Кейс ${money(boxPrice(c))} + ключ ${money(ECONOMY.keyPrice)}`}${c.event || c.capsule ? '' : ` · ${changeHtml(caseHistory(c))} за 12 ч · <a href="#market/cases">график</a>`}</div>
+  <div class="mult" id="count">${Array.from({ length: ECONOMY.maxOpenAtOnce }, (_, i) => `<button data-n="${i + 1}">x${i + 1}</button>`).join('')}</div>
+  <div class="openrow">
+    <button class="btn big" id="openBtn"></button>
+    <div class="sub">
+      ${c.event ? `<button class="btn gold" id="giftBtn">Открыть бесплатно</button>` : ''}
+      <label class="check"><input type="checkbox" id="fast" ${st.fast ? 'checked' : ''}> Быстрое открытие</label>
+      <button class="btn ghost" id="skipBtn" hidden>Пропустить</button>
     </div>
-  </section>
+  </div>
   <div id="rolls"></div>
-  <h3>${c.capsule ? 'Содержимое капсулы' : 'Содержимое кейса'}</h3>
-  <div class="items" id="contents"></div>
-  ${c.pool[4].length ? `<h3 style="margin-top:22px">Возможные редкие предметы <span class="mute">(${c.pool[4].length})</span></h3>
-  <div class="items" id="rares"></div>` : ''}`;
+  <div class="csec row spread"><h2>${c.capsule ? 'Содержимое капсулы' : 'Содержимое кейса'}</h2></div>
+  <div class="odds">${RARITIES.map((r, i) => c.pool[i].length ? `<span style="border-color:${r.color}">${esc(names[i])} · ${pct(ECONOMY.rarityOdds[i])}</span>` : '').join('')}</div>
+  <div class="cgrid" id="contents"></div>
+  ${c.pool[4].length ? `<div class="csec"><h2>Редкие предметы <span class="mute">(${c.pool[4].length})</span></h2></div>
+  <div class="cgrid" id="rares"></div>` : ''}`;
 
-  // Содержимое: от дорогих редкостей к дешёвым, с диапазоном цен (BS – FN)
+  // Содержимое: от дорогих редкостей к дешёвым; шанс предмета = шанс редкости / число предметов в ней; диапазон цен (BS – FN)
   const range = (id) => {
     const it = getItem(id);
     const mk = market();
     if (it.fmin < 0) return money(itemPrice({ id, fl: -1 }, mk));
     return `${money(itemPrice({ id, fl: it.fmax - 1e-6 }, mk))} – ${money(itemPrice({ id, fl: it.fmin }, mk))}`;
   };
+  const ci = (id, chance) => {
+    const it = getItem(id);
+    const { weapon, skin } = splitName(it);
+    return `<div class="ci" style="--rc:${RARITIES[it.r].color}">
+      <div class="t"><img src="${esc(imgUrl(it.img))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">${chance ? `<span class="ch">${pct(chance)}</span>` : ''}</div>
+      <div class="w">${esc(weapon)}</div><div class="s">${esc(skin || '★ Ванильный')}</div><div class="p">${range(id)}</div>
+    </div>`;
+  };
   const contents = [];
-  if (c.pool[4].length) contents.push(goldCard());
-  for (let r = 3; r >= 0; r--) for (const id of c.pool[r]) contents.push(itemCard({ id }, { priceText: range(id) }));
+  if (c.pool[4].length) contents.push(`<div class="ci gold" style="--rc:${RARITIES[4].color}"><div class="t">★<span class="ch">${pct(ECONOMY.rarityOdds[4])}</span></div><div class="w">Редкий особый предмет</div><div class="s">Нож или перчатки</div></div>`);
+  for (let r = 3; r >= 0; r--) for (const id of c.pool[r]) contents.push(ci(id, ECONOMY.rarityOdds[r] / c.pool[r].length));
   $('#contents', root).innerHTML = contents.join('');
-  if (c.pool[4].length) $('#rares', root).innerHTML = c.pool[4].map((id) => itemCard({ id }, { priceText: range(id) })).join('');
+  if (c.pool[4].length) $('#rares', root).innerHTML = c.pool[4].map((id) => ci(id, ECONOMY.rarityOdds[4] / c.pool[4].length)).join('');
+
+  $('#snd', root).addEventListener('click', async () => {
+    const on = !getState().settings.sound;
+    await setSetting('sound', on);
+    $('#snd', root).classList.toggle('off', !on);
+  });
 
   const openBtn = $('#openBtn', root), giftBtn = $('#giftBtn', root), skipBtn = $('#skipBtn', root);
 
   const refresh = () => {
     root.querySelectorAll('#count button').forEach((b) => b.classList.toggle('on', +b.dataset.n === count));
     const cost = caseCost(c) * count;
-    openBtn.textContent = `Открыть ${count > 1 ? count + ' шт · ' : ''}${money(cost)}`;
+    openBtn.innerHTML = `Открыть${count > 1 ? ' ' + count + ' шт' : ''} <b>${money(cost)}</b>`;
     openBtn.disabled = spinning || getState().balance + 1e-9 < cost;
     if (giftBtn) {
       const ready = bonusStatus().giftReady;
@@ -176,5 +209,5 @@ export function renderCase(root, [caseId]) {
     else if (maxR === 4) toast('★ Редкий особый предмет!', 'gold');
   }
 
-  return () => skips.forEach((f) => f());
+  return () => { skips.forEach((f) => f()); document.body.classList.remove('scene-case'); };
 }

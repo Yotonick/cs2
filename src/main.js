@@ -15,6 +15,7 @@ import { renderGames } from './ui/views/games.js';
 import { renderProfile } from './ui/views/profile.js';
 import { startProgressToasts } from './ui/components/progressToasts.js';
 import { processMarket } from './state/api.js';
+import { activeEvent } from './core/events.js';
 import { fullName } from './ui/components/itemCard.js';
 import { sfx } from './audio/sfx.js';
 import { money, toast } from './ui/dom.js';
@@ -44,6 +45,9 @@ function route() {
   setActiveNav(name === 'case' ? 'cases' : name === 'collection' ? 'collections' : name);
   scrollTo(0, 0);
 }
+
+// Зимний ивент: лёгкий снег поверх фона (CSS, отключается при prefers-reduced-motion)
+if (activeEvent()?.snow) document.body.insertAdjacentHTML('afterbegin', '<div class="flakes" aria-hidden="true"></div>');
 
 renderHeader();
 startFeed(document.getElementById('feed'));
