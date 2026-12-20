@@ -18,6 +18,8 @@
   --cond:"Fira Sans Condensed","Fira Sans",system-ui,sans-serif;
   --body:"Fira Sans",system-ui,sans-serif;
   --navh:62px;
+  /* низ экрана: в Telegram отступ даёт сам Telegram, в браузере — env() */
+  --sab:max(env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px));
 }
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -373,7 +375,7 @@ main{max-width:1280px;margin:0 auto;padding:22px 15px 60px}
 @media(max-width:720px){
   /* навигация уезжает вниз, как в мобильных играх */
   .bar{height:60px;gap:8px;padding:0 10px}
-  nav{position:fixed;left:0;right:0;bottom:0;z-index:30;height:calc(var(--navh) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:30;height:calc(var(--navh) + var(--sab));padding-bottom:var(--sab);
     background-color:#2c2f34;background-image:radial-gradient(#3b3f45 1.4px,transparent 1.6px);background-size:9px 9px;border-top:2px solid #55595f}
   nav button{flex:1 1 0;flex-direction:column;justify-content:center;gap:3px;padding:0 2px;font-size:12px}
   nav button svg{display:block;width:22px;height:22px}
@@ -387,7 +389,7 @@ main{max-width:1280px;margin:0 auto;padding:22px 15px 60px}
   .bonusbtn,.iconbtn{width:42px;height:42px}
   main{padding:14px 15px calc(var(--navh) + 40px)}
   .foot{padding-bottom:calc(var(--navh) + 30px)}
-  .toast{bottom:calc(var(--navh) + 14px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(var(--navh) + 14px + var(--sab))}
   input,select{font-size:16px}
   h2{font-size:26px}
   .feedin{height:80px}
@@ -680,3 +682,14 @@ nav .navmore{display:none}
   .weekly .wq div{flex-basis:96px;height:136px;font-size:64px;border-width:5px}
   .weekly .wbt{width:calc(100% - 40px);font-size:20px}
 }
+
+/* ---------- аккаунт (Telegram) ---------- */
+.acc{display:flex;align-items:center;gap:12px}
+.acc img,.acc .ava{width:48px;height:48px;object-fit:cover;flex:0 0 auto;background:var(--panel4);display:flex;align-items:center;justify-content:center;font:600 22px var(--cond)}
+.acc .nm{font:600 18px var(--cond);text-transform:uppercase}
+.acc .mute{font-size:13px}
+.acc .btn{margin-left:auto}
+.acc{flex-wrap:wrap}
+.acc > div{flex:1 1 200px}
+.acc .btn{white-space:nowrap}
+@media(max-width:720px){.acc .btn{flex:1 1 100%;margin-left:0}}

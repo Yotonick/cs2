@@ -1,12 +1,12 @@
 // Профиль и прогрессия: #profile (ранг и статистика), #profile/tasks (задания дня и недельный дроп),
 // #profile/pass (пропуск сезона), #profile/ach (ачивки). Вся логика — в state/api.js.
 
-import { RANKS, SEASON, WEEKLY, XP } from '../../config.js';
+import { RANKS, SEASON, TELEGRAM_BOT, WEEKLY, XP } from '../../config.js';
 import { RARITIES, getItem } from '../../core/catalog.js';
 import {
-  achievements, claimDailyBonus, claimDailyTask, claimSeasonLevel, pickWeekly, profileStats, progressStatus, rankStatus, redeemPromo, revealWeekly,
+  account, achievements, claimDailyBonus, setSetting, claimDailyTask, claimSeasonLevel, pickWeekly, profileStats, progressStatus, rankStatus, redeemPromo, revealWeekly,
 } from '../../state/api.js';
-import { subscribe } from '../../state/store.js';
+import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
 import { showItem } from '../components/inspect.js';
@@ -60,7 +60,14 @@ export function renderProfile(root, [tab = 'stats']) {
 // ---------- Профиль: ранг, статистика, промокод ----------
 
 function statsView(el) {
-  el.innerHTML = `<div class="pgrid">
+  const a = account();
+  el.innerHTML = `<div class="panel acc" style="margin-bottom:12px">${a.telegram
+    ? `${a.photo ? `<img src="${esc(a.photo)}" alt="">` : `<span class="ava">${esc(a.name.slice(0, 1))}</span>`}
+      <div><div class="nm">${esc(a.name)}</div><div class="mute">${a.username ? '@' + esc(a.username) + ' · ' : ''}${a.cloud ? 'прогресс сохраняется в облаке Telegram' : 'обнови Telegram, чтобы прогресс сохранялся в облаке'}</div></div>
+      <button class="btn ghost sm" id="vibro"></button>`
+    : `<span class="ava">?</span><div><div class="nm">Гость</div><div class="mute">Прогресс сохраняется только в этом браузере. В Telegram он будет в облаке, на всех твоих устройствах.</div></div>
+      <a class="btn sm" href="https://t.me/${esc(TELEGRAM_BOT)}?startapp" target="_blank" rel="noopener">Играть в Telegram</a>`}</div>
+  <div class="pgrid">
     <div class="panel rankcard" id="rank"></div>
     <div class="panel"><h3>Промокод</h3>
       <form class="row" id="promo" autocomplete="off"><input id="code" placeholder="Введи код" maxlength="32" style="flex:1;text-transform:uppercase"><button class="btn">Активировать</button></form>
@@ -68,6 +75,11 @@ function statsView(el) {
   </div>
   <div class="panel" style="margin-top:12px"><h3>Статистика</h3><div class="stats" id="st"></div></div>
   <div class="panel" style="margin-top:12px"><h3>Что выпадало из кейсов</h3><div id="rar"></div></div>`;
+
+  const vb = $('#vibro', el);
+  const vbText = () => { if (vb) vb.textContent = getState().settings.vibro === false ? 'Вибрация: выкл' : 'Вибрация: вкл'; };
+  vbText();
+  vb?.addEventListener('click', async () => { await setSetting('vibro', getState().settings.vibro === false); vbText(); });
 
   $('#promo', el).addEventListener('submit', async (e) => {
     e.preventDefault();

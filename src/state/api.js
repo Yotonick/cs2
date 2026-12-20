@@ -3,6 +3,7 @@
 // на этапе 6 внутри будут запросы к серверу (Supabase Edge Functions) — интерфейс менять не придётся.
 // Поэтому все функции async и бросают Error с понятным текстом.
 
+import { cloudAvailable, inTelegram, tgUser } from '../platform/telegram.js';
 import { BONUS, COLLECTIONS, ECONOMY, GAMES, MARKET, NAME_TAG, STICKERS, TRADEUP, UPGRADE } from '../config.js';
 import { stickerCraftCheck, stickerCraftRoll, tradeupCheck, tradeupRoll, upgradeChance, upgradeRoll } from '../core/craft.js';
 import { coinflip as flip, crashMult, crashPoint, rouletteSpin } from '../core/games.js';
@@ -898,5 +899,19 @@ export function profileStats() {
     collectionsTotal: CASES.length,
     gamesNet: round2(g.won - g.wagered),
     since: s.createdAt,
+  };
+}
+
+// ---------- аккаунт ----------
+
+// Кто играет: в Telegram — аккаунт Telegram и облачное сохранение, в браузере — локальное сохранение
+export function account() {
+  if (!inTelegram || !tgUser) return { telegram: false, cloud: false };
+  return {
+    telegram: true,
+    cloud: cloudAvailable,
+    name: [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' '),
+    username: tgUser.username || '',
+    photo: tgUser.photo_url || '',
   };
 }

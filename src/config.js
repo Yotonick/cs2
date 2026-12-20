@@ -1,6 +1,7 @@
 // Общие настройки игры. Всё, что хочется крутить при балансе, — здесь.
 
 export const GAME_NAME = 'CS2 CASE SIM'; // рабочее название, поменять когда выберем
+export const TELEGRAM_BOT = 'cs2casesimbot'; // бот, через которого открывается игра (Mini App)
 
 export const SAVE_KEY = 'cs2sim.save.v1';
 
