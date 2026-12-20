@@ -1,7 +1,7 @@
 // Шапка: баланс, навигация, кнопка бонусов (+ модалка бонусов), звук.
 
 import { GAME_NAME } from '../config.js';
-import { bonusStatus, claimDaily, claimHourly, progressStatus, setSetting } from '../state/api.js';
+import { bonusStatus, claimDaily, claimHourly, isOwner, progressStatus, setSetting } from '../state/api.js';
 import { rankBadge } from './views/profile.js';
 import { getState, subscribe } from '../state/store.js';
 import { activeEvent, eventCase } from '../core/events.js';
@@ -22,6 +22,7 @@ const ICON = {
   trade: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
   top: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v3M8 21h8M9 21l1-4h4l1 4"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>',
+  admin: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   gift: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.5S10 7 12 7zM12 7c1.5-3 5-3.5 5-1.5S14 7 12 7z"/>',
   sndOn: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
@@ -93,7 +94,7 @@ export function setActiveNav(hash) {
 
 // Меню «Ещё» на телефоне
 function openMore() {
-  openModal(`<h3>Ещё</h3><div class="morenav">${NAV.filter((n) => n.more).map((n) => `<button data-go="${n.hash}">${svg(n.hash)}${n.label}</button>`).join('')}</div>`,
+  openModal(`<h3>Ещё</h3><div class="morenav">${NAV.filter((n) => n.more).concat(isOwner() ? [{ hash: 'admin', label: 'Админка' }] : []).map((n) => `<button data-go="${n.hash}">${svg(n.hash)}${n.label}</button>`).join('')}</div>`,
     (box, close) => box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-go]');
       if (b) { close(); location.hash = b.dataset.go; }

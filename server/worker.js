@@ -41,10 +41,20 @@ async function auth(req, env) {
   const u = h.startsWith('tma ') ? await checkInitData(h.slice(4), env.BOT_TOKEN) : null;
   if (!u) throw new HttpError(401, 'Открой игру через Telegram');
   const now = Date.now();
-  await env.DB.prepare(`INSERT INTO users (id, name, username, photo, created, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?5)
-    ON CONFLICT(id) DO UPDATE SET name = ?2, username = ?3, photo = ?4, updated = ?5`).bind(u.id, u.name, u.username, u.photo, now).run();
+  const r = await env.DB.prepare(`INSERT INTO users (id, name, username, photo, created, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+    ON CONFLICT(id) DO UPDATE SET name = ?2, username = ?3, photo = ?4, updated = ?5 RETURNING nick, look, banned`).bind(u.id, u.name, u.username, u.photo, now).first();
+  u.owner = isOwner(env, u.id);
+  if (r?.banned && !u.owner) throw new HttpError(403, 'Аккаунт заблокирован');
+  u.tgName = u.name;
+  u.name = r?.nick || u.name; // ник из игры важнее имени в Telegram
+  u.look = parseLook(r?.look);
   return u;
 }
+
+const isOwner = (env, id) => !!env.OWNER_ID && String(id) === String(env.OWNER_ID);
+const parseLook = (x) => { try { return x ? JSON.parse(x) : {}; } catch { return {}; } };
+// Строка users → то, что видят другие: имя = ник из игры или имя в Telegram, плюс рамка/цвет/значок/тег
+const pub = ({ nick, look, ...r }) => ({ ...r, name: nick || r.name, look: parseLook(look) });
 
 async function body(req) {
   const t = await req.text();
@@ -85,6 +95,7 @@ async function withState(env, id, fn, opts = {}) {
       const start = JSON.stringify(getState());
       A.takeProgressEvents();
       const notices = inbox.length ? A.applyInbox(inbox) : [];
+      if (isOwner(env, id)) A.ensureOwnerPerks();
       const mid = JSON.stringify(getState());
       let result, error = null;
       try { result = fn ? await fn() : undefined; } catch (e) { error = e; }
@@ -109,8 +120,9 @@ async function withState(env, id, fn, opts = {}) {
       env.DB.prepare(`UPDATE states SET state = ?, rev = rev + 1, tok = ?, updated = ? WHERE id = ? AND rev = ?${cond ? ' AND ' + cond.sql : ''}`)
         .bind(out.json, tok, now, id, row.rev, ...(cond ? cond.binds : [])),
       ...(inbox.length ? [env.DB.prepare(`DELETE FROM inbox WHERE id IN (${inbox.map((x) => Number(x.id)).join(',')}) AND ${G}`)] : []),
-      env.DB.prepare(`UPDATE users SET rank = ?, inv_value = ?, best_price = ?, best_item = ?, knives = ?, opened = ?, showcase = ?, updated = ? WHERE id = ? AND ${G}`)
-        .bind(p.rank | 0, p.invValue, p.bestPrice, p.best ? JSON.stringify(p.best) : null, p.knives | 0, p.opened | 0, JSON.stringify(p.showcase), now, id),
+      env.DB.prepare(`UPDATE users SET rank = ?, inv_value = ?, best_price = ?, best_item = ?, knives = ?, opened = ?, showcase = ?, nick = ?, look = ?, updated = ? WHERE id = ? AND ${G}`)
+        .bind(p.rank | 0, p.invValue, p.bestPrice, p.best ? JSON.stringify(p.best) : null, p.knives | 0, p.opened | 0, JSON.stringify(p.showcase),
+          p.nick || '', JSON.stringify(p.look || {}), now, id),
       ...extra,
     ];
     const res = await env.DB.batch(stmts);
@@ -140,6 +152,7 @@ const ACTS = new Set([
   'playCoinflip', 'playRoulette', 'crashStart', 'crashPoll', 'crashCashout',
   'claimHourly', 'claimDaily', 'clickBatch', 'setSetting', 'resetProgress',
   'claimDailyTask', 'claimDailyBonus', 'revealWeekly', 'pickWeekly', 'claimSeasonLevel', 'redeemPromo',
+  'buyCosmo', 'equipCosmo', 'setNick', 'claimNews',
 ]);
 
 // ---------- батлы ----------
@@ -201,7 +214,7 @@ async function expireBattles(env) {
   for (const r of results) await closeBattle(env, parseBattle(r), 'Батл не состоялся');
 }
 
-const me = (u) => ({ id: u.id, name: u.name, photo: u.photo, bot: false });
+const me = (u) => ({ id: u.id, name: u.name, photo: u.photo, bot: false, look: u.look });
 
 // ---------- обмен ----------
 
@@ -240,9 +253,9 @@ const money2 = (x) => Math.round(Math.max(0, Math.min(TRADE.maxMoney, Number(x) 
 const uidList = (x) => (Array.isArray(x) ? x.slice(0, TRADE.maxItems).map(String) : []);
 
 async function userRow(env, id) {
-  const r = await env.DB.prepare('SELECT u.id, u.name, (SELECT 1 FROM states s WHERE s.id = u.id) AS has FROM users u WHERE u.id = ?').bind(Number(id)).first();
+  const r = await env.DB.prepare('SELECT u.id, u.name, u.nick, u.look, (SELECT 1 FROM states s WHERE s.id = u.id) AS has FROM users u WHERE u.id = ?').bind(Number(id)).first();
   if (!r) throw new HttpError(404, 'Игрок не найден');
-  return r;
+  return pub(r);
 }
 
 // ---------- маршруты ----------
@@ -256,16 +269,16 @@ async function handle(req, env) {
 
   const u = await auth(req, env);
 
-  if (path === '/api/me' && m === 'GET') return json(req, { id: u.id, name: u.name, startParam: u.startParam });
+  if (path === '/api/me' && m === 'GET') return json(req, { id: u.id, name: u.name, startParam: u.startParam, owner: u.owner });
 
   // --- состояние ---
 
   if (path === '/api/state' && m === 'GET') {
     const has = await env.DB.prepare('SELECT 1 FROM states WHERE id = ?').bind(u.id).first();
-    if (!has) return json(req, { state: null });
+    if (!has) return json(req, { state: null, owner: u.owner });
     const out = await withState(env, u.id, null);
     const known = Number(url.searchParams.get('rev'));
-    return json(req, { rev: out.rev, notices: out.notices, events: out.events, ...(out.changed || known !== out.rev ? { state: publicState(out.state) } : {}) });
+    return json(req, { owner: u.owner, rev: out.rev, notices: out.notices, events: out.events, ...(out.changed || known !== out.rev ? { state: publicState(out.state) } : {}) });
   }
 
   // Первый вход онлайн: переносим сохранение игрока на сервер (один раз)
@@ -304,13 +317,13 @@ async function handle(req, env) {
 
   if (path === '/api/top' && m === 'GET') {
     const col = { inv: 'inv_value', best: 'best_price', knives: 'knives', battles: 'battles_won' }[url.searchParams.get('by')] || 'inv_value';
-    const { results } = await env.DB.prepare(`SELECT id, name, photo, rank, inv_value, best_price, best_item, knives, battles_won FROM users
+    const { results } = await env.DB.prepare(`SELECT id, name, nick, look, photo, rank, inv_value, best_price, best_item, knives, battles_won FROM users
       WHERE ${col} > 0 ORDER BY ${col} DESC LIMIT ?`).bind(LEADERBOARD.size).all();
     const mine = await env.DB.prepare(`SELECT ${col} AS v, (SELECT COUNT(*) FROM users WHERE ${col} > (SELECT ${col} FROM users WHERE id = ?1)) + 1 AS place FROM users WHERE id = ?1`).bind(u.id).first();
     // Боты стоят в топе вместе с игроками (core/bots.js)
     const bots = botProfiles().filter((b) => b[col] > 0);
     if (mine) mine.place += bots.filter((b) => b[col] > mine.v).length;
-    const rows = results.map((r) => ({ ...r, best_item: r.best_item ? JSON.parse(r.best_item) : null }))
+    const rows = results.map(pub).map((r) => ({ ...r, best_item: r.best_item ? JSON.parse(r.best_item) : null }))
       .concat(bots.map(({ showcase, opened, username, ...b }) => b))
       .sort((a, b) => b[col] - a[col]).slice(0, LEADERBOARD.size);
     return json(req, { rows, me: mine });
@@ -320,9 +333,9 @@ async function handle(req, env) {
     const q = String(url.searchParams.get('q') || '').replace(/^@/, '').trim().slice(0, 32);
     if (q.length < 2) return json(req, { rows: [] });
     const like = q.replace(/[%_\\]/g, (c) => '\\' + c);
-    const { results } = await env.DB.prepare(`SELECT id, name, username, photo, rank FROM users
-      WHERE id != ?1 AND (username LIKE ?2 ESCAPE '\\' OR name LIKE ?3 ESCAPE '\\') ORDER BY updated DESC LIMIT 20`).bind(u.id, like + '%', '%' + like + '%').all();
-    return json(req, { rows: results });
+    const { results } = await env.DB.prepare(`SELECT id, name, nick, look, username, photo, rank FROM users
+      WHERE id != ?1 AND banned = 0 AND (username LIKE ?2 ESCAPE '\\' OR name LIKE ?3 ESCAPE '\\' OR nick LIKE ?3 ESCAPE '\\') ORDER BY updated DESC LIMIT 20`).bind(u.id, like + '%', '%' + like + '%').all();
+    return json(req, { rows: results.map(pub) });
   }
 
   const um = path.match(/^\/api\/user\/(-?\d+)(\/inv)?$/);
@@ -333,17 +346,18 @@ async function handle(req, env) {
   }
   if (um && m === 'GET') {
     if (um[2]) return json(req, { items: await inventoryOf(env, Number(um[1])) });
-    const r = await env.DB.prepare('SELECT id, name, username, photo, rank, inv_value, best_price, best_item, knives, opened, showcase, battles_won FROM users WHERE id = ?')
+    const r = await env.DB.prepare('SELECT id, name, nick, look, username, photo, rank, inv_value, best_price, best_item, knives, opened, showcase, battles_won FROM users WHERE id = ?')
       .bind(Number(um[1])).first();
     if (!r) throw new HttpError(404, 'Игрок не найден');
-    return json(req, { ...r, best_item: r.best_item ? JSON.parse(r.best_item) : null, showcase: JSON.parse(r.showcase) });
+    return json(req, { ...pub(r), best_item: r.best_item ? JSON.parse(r.best_item) : null, showcase: JSON.parse(r.showcase) });
   }
 
   if (path === '/api/feed' && m === 'GET') {
-    const { results } = await env.DB.prepare('SELECT id, user_id, name, item, price, case_id, t FROM drops ORDER BY id DESC LIMIT ?').bind(LEADERBOARD.feedSize).all();
+    const { results } = await env.DB.prepare(`SELECT d.id, d.user_id, COALESCE(NULLIF(u.nick, ''), d.name) AS name, u.look, d.item, d.price, d.case_id, d.t
+      FROM drops d LEFT JOIN users u ON u.id = d.user_id ORDER BY d.id DESC LIMIT ?`).bind(LEADERBOARD.feedSize).all();
     // Онлайн: кто заходил за последние 5 минут + боты «в сети»
     const on = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE updated > ?').bind(Date.now() - 5 * 60 * 1000).first();
-    return json(req, { rows: results.map((r) => ({ ...r, item: JSON.parse(r.item) })), online: (on?.n || 0) + botsOnline() });
+    return json(req, { rows: results.map((r) => ({ ...r, look: parseLook(r.look), item: JSON.parse(r.item) })), online: (on?.n || 0) + botsOnline() });
   }
 
   // --- батлы ---
@@ -450,7 +464,7 @@ async function handle(req, env) {
   }
 
   if (path.startsWith('/api/promos')) {
-    if (!env.OWNER_ID || String(u.id) !== String(env.OWNER_ID)) throw new HttpError(403, 'Только для владельца игры');
+    if (!u.owner) throw new HttpError(403, 'Только для владельца игры');
     if (path === '/api/promos' && m === 'GET') {
       const { results } = await env.DB.prepare('SELECT * FROM promos ORDER BY created DESC LIMIT 100').all();
       return json(req, { rows: results });
@@ -473,6 +487,61 @@ async function handle(req, env) {
     if (dm && m === 'DELETE') {
       await env.DB.prepare('DELETE FROM promos WHERE hash = ?').bind(dm[1]).run();
       return json(req, { ok: true });
+    }
+  }
+
+  // --- админка владельца ---
+
+  if (path.startsWith('/api/admin/')) {
+    if (!u.owner) throw new HttpError(403, 'Только для владельца игры');
+    if (path === '/api/admin/stats' && m === 'GET') {
+      const now = Date.now();
+      const r = await env.DB.prepare(`SELECT COUNT(*) AS users, SUM(updated > ?1) AS day, SUM(updated > ?2) AS week, SUM(updated > ?3) AS online,
+        SUM(opened) AS opened, SUM(inv_value) AS inv, SUM(banned) AS banned FROM users`).bind(now - 86400000, now - 7 * 86400000, now - 5 * 60000).first();
+      const b = await env.DB.prepare(`SELECT SUM(json_extract(state, '$.balance')) AS balance FROM states`).first();
+      const t = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM battles WHERE created > ?1) AS battles, (SELECT COUNT(*) FROM trades WHERE created > ?1) AS trades`)
+        .bind(now - 86400000).first();
+      return json(req, { ...r, balance: b?.balance || 0, ...t, bots: botsOnline() });
+    }
+    if (path === '/api/admin/users' && m === 'GET') {
+      const q = String(url.searchParams.get('q') || '').replace(/^@/, '').trim().slice(0, 32);
+      const like = q.replace(/[%_\\]/g, (c) => '\\' + c);
+      const where = !q ? '1' : /^\d+$/.test(q) ? 'id = ?1' : `(username LIKE ?1 ESCAPE '\\' OR name LIKE ?2 ESCAPE '\\' OR nick LIKE ?2 ESCAPE '\\')`;
+      const binds = !q ? [] : /^\d+$/.test(q) ? [Number(q)] : [like + '%', '%' + like + '%'];
+      const { results } = await env.DB.prepare(`SELECT id, name, nick, look, username, photo, rank, inv_value, opened, banned, updated FROM users
+        WHERE ${where} ORDER BY updated DESC LIMIT 30`).bind(...binds).all();
+      return json(req, { rows: results.map((r) => ({ ...pub(r), tgName: r.name })) });
+    }
+    const am = path.match(/^\/api\/admin\/user\/(\d+)$/);
+    if (am) {
+      const id = Number(am[1]);
+      const r = await env.DB.prepare('SELECT id, name, nick, look, username, photo, rank, inv_value, opened, knives, banned, created, updated FROM users WHERE id = ?').bind(id).first();
+      if (!r) throw new HttpError(404, 'Игрок не найден');
+      const card = async () => {
+        const st = await env.DB.prepare('SELECT state FROM states WHERE id = ?').bind(id).first();
+        const s = st ? JSON.parse(st.state) : null;
+        const fresh = await env.DB.prepare('SELECT nick, look, banned FROM users WHERE id = ?').bind(id).first();
+        return { ...pub({ ...r, ...fresh }), tgName: r.name, owner: isOwner(env, id), balance: s?.balance ?? null, cosmo: s?.cosmo || null };
+      };
+      if (m === 'GET') return json(req, await card());
+      if (m !== 'POST') throw new HttpError(405, 'Метод не поддерживается');
+      const b = await body(req);
+      if (b.act === 'ban' || b.act === 'unban') {
+        if (isOwner(env, id)) throw new HttpError(400, 'Себя забанить нельзя');
+        await env.DB.prepare('UPDATE users SET banned = ? WHERE id = ?').bind(b.act === 'ban' ? 1 : 0, id).run();
+        return json(req, await card());
+      }
+      const fns = {
+        money: () => A.adminMoney(b.amount),
+        grant: () => A.adminGrant(String(b.kind), String(b.id), true),
+        revoke: () => A.adminGrant(String(b.kind), String(b.id), false),
+        tag: () => A.adminTag(b.text, b.color, { reserved: true }),
+        untag: () => A.adminTag(b.text, '', { remove: true }),
+        nick: () => A.adminNick(String(b.nick ?? '')),
+      };
+      if (!fns[b.act]) throw new HttpError(400, 'Нет такого действия');
+      const out = await withState(env, id, fns[b.act]);
+      return json(req, { result: out.result, user: await card() });
     }
   }
 

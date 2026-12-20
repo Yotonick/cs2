@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS users (
   opened INTEGER NOT NULL DEFAULT 0,
   showcase TEXT NOT NULL DEFAULT '[]', -- JSON до 5 экземпляров
   battles_won INTEGER NOT NULL DEFAULT 0,
+  nick TEXT NOT NULL DEFAULT '',   -- ник из игры (пусто — имя из Telegram)
+  look TEXT NOT NULL DEFAULT '{}', -- JSON надетого: { f: рамка, c: цвет, b: значок, t: { text, color } }
+  banned INTEGER NOT NULL DEFAULT 0,
   created INTEGER NOT NULL,
   updated INTEGER NOT NULL
 );
@@ -91,3 +94,8 @@ CREATE TABLE IF NOT EXISTS promos (
   uses INTEGER NOT NULL DEFAULT 0,
   created INTEGER NOT NULL
 );
+
+-- Этап 9: косметика и админка. Для уже созданной базы (один раз):
+--   ALTER TABLE users ADD COLUMN nick TEXT NOT NULL DEFAULT '';
+--   ALTER TABLE users ADD COLUMN look TEXT NOT NULL DEFAULT '{}';
+--   ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0;
