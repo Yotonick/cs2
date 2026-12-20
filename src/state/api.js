@@ -10,6 +10,7 @@ import { crashMult } from '../core/games.js';
 import { battleSetup } from '../core/battle.js';
 import { tgUser } from '../platform/telegram.js';
 import { online, req } from './net.js';
+import { botsOnline } from '../core/bots.js';
 import { getState, mutate, setServerState } from './store.js';
 
 export * from './actions.js';
@@ -160,10 +161,18 @@ export async function crashCashout() {
 
 // ---------- живая лента и топ ----------
 
+let onlineCount = null;
 export async function refreshLiveDrops() {
   if (!online) return;
-  try { A.setLiveDrops((await req('/api/feed')).rows, tgUser?.id || 0); } catch { /* лента подождёт */ }
+  try {
+    const r = await req('/api/feed');
+    if (typeof r.online === 'number') onlineCount = r.online;
+    A.setLiveDrops(r.rows, tgUser?.id || 0);
+  } catch { /* лента подождёт */ }
 }
+
+// Сколько людей в сети: с сервера (игроки за 5 минут + боты), без сервера — только боты
+export const onlineNow = () => onlineCount ?? botsOnline();
 
 // Лидерборд: by = inv | best | knives | battles → { rows, me: { v, place } }
 export const topList = (by) => req('/api/top?by=' + encodeURIComponent(by));

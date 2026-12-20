@@ -34,9 +34,9 @@
 | POST | `/api/gift` | подарок `{ to, uids, money }` |
 | GET/POST | `/api/trades` | мои обмены / предложить `{ to, give: { uids, money }, want: { uids, money } }` |
 | POST | `/api/trades/<id>/accept\|cancel` | принять (получатель) / отменить или отклонить |
-| GET | `/api/top?by=inv\|best\|knives\|battles` | топ-50 и моё место |
+| GET | `/api/top?by=inv\|best\|knives\|battles` | топ-50 и моё место (вместе с ботами из `core/bots.js`; у ботов id < 0) |
 | GET | `/api/user/<id>` | карточка игрока |
-| GET | `/api/feed` | последние 30 настоящих дропов |
+| GET | `/api/feed` | последние 30 настоящих дропов и `online` (заходили за 5 минут + боты) |
 | GET/POST | `/api/battles` | список комнат / создать комнату |
 | GET | `/api/battles/<id>` | комната |
 | POST | `/api/battles/<id>/join\|bots\|leave` | войти / добавить ботов (только создатель) / выйти (создатель — отменить) |

@@ -16,6 +16,8 @@ import { rand, uid as newUid } from '../core/rng.js';
 import { botFeed } from '../core/feed.js';
 import { FEED, ROULETTE } from '../config.js';
 import { activeEvent, eventCase } from '../core/events.js';
+import { customCase, customCases } from '../core/custom.js';
+export { customCases };
 import { casePrice, casePriceRaw, cheapestPrice, itemPrice, openCost, round2 } from '../core/pricing.js';
 import { getState, mutate, resetState } from './store.js';
 import { ACHIEVEMENT_STARS, PROMO, SEASON, WEEKLY, XP } from '../config.js';
@@ -76,7 +78,7 @@ function settleProgress(s) {
 }
 
 export function findCase(id) {
-  const c = getCase(id);
+  const c = getCase(id) || customCase(id);
   if (c) return c;
   const ev = activeEvent();
   const ec = eventCase(ev);

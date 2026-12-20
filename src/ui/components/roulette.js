@@ -12,8 +12,10 @@ import { goldCard, itemCard } from './itemCard.js';
 export function spinRoulette(container, c, winInst, { fast = false, sound = true } = {}) {
   const { cards, winIndex: W, cardWidth, gap } = ROULETTE;
   const step = cardWidth + gap;
-  const winRare = getItem(winInst.id).r === 4;
-  const nearMiss = !winRare && c.pool[4].length && rand() < ROULETTE.nearMissChance;
+  // В кейсах CS2 нож прячется за золотой ★-карточкой (канон); в своих кейсах показываем сам предмет
+  const hide = !c.custom;
+  const winRare = hide && getItem(winInst.id).r === 4;
+  const nearMiss = hide && !winRare && c.pool[4].length && rand() < ROULETTE.nearMissChance;
 
   const html = [];
   for (let i = 0; i < cards; i++) {
@@ -21,7 +23,7 @@ export function spinRoulette(container, c, winInst, { fast = false, sound = true
     else if (nearMiss && i === W - 1) html.push(goldCard());
     else {
       const f = fillerItem(c);
-      html.push(f.r === 4 ? goldCard() : itemCard({ id: f.id }, { showFloat: false }));
+      html.push(f.r === 4 && hide ? goldCard() : itemCard({ id: f.id }, { showFloat: false }));
     }
   }
 

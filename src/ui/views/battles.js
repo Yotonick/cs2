@@ -7,7 +7,7 @@ import { activeEvent, eventCase } from '../../core/events.js';
 import { battleCase } from '../../core/battle.js';
 import { fillerItem } from '../../core/drop.js';
 import {
-  battleBots, battleCost, battleCreate, battleGet, battleJoin, battleLeave, battleList, caseCost, isOnline, myBattleId, settleBattle,
+  battleBots, battleCost, battleCreate, battleGet, battleJoin, battleLeave, battleList, caseCost, customCases, isOnline, myBattleId, settleBattle,
 } from '../../state/api.js';
 import { getState } from '../../state/store.js';
 import { shareLink } from '../../platform/telegram.js';
@@ -86,7 +86,7 @@ let draft = { cases: [], size: 2, mode: 'classic' };
 
 function createView(el) {
   const ec = eventCase(activeEvent());
-  const pool = [...(ec ? [ec] : []), ...CASES];
+  const pool = [...(ec ? [ec] : []), ...customCases(), ...CASES];
   let query = '';
   el.innerHTML = `<div class="panel bnew">
     <div class="bnrow"><span class="mute">Игроков</span><div class="seg" id="bsize">${BATTLE.sizes.map((n) => `<button data-n="${n}">${n === 2 ? '1 на 1' : `${n} игрока`}</button>`).join('')}</div></div>

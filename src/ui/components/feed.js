@@ -1,7 +1,7 @@
 // Лента дропов под шапкой: новые карточки въезжают слева. Клик — к кейсу, из которого выпало.
 
 import { RARITIES, getItem, imgUrl, splitName } from '../../core/catalog.js';
-import { dropFeed } from '../../state/api.js';
+import { dropFeed, onlineNow } from '../../state/api.js';
 import { subscribe } from '../../state/store.js';
 import { esc } from '../dom.js';
 
@@ -10,13 +10,10 @@ const LIVE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 export function startFeed(el) {
   el.innerHTML = `<div class="feedin"><div class="feedlbl" title="Сейчас открывают кейсы">${LIVE_ICON}<span id="online"></span><b>Live</b></div><div class="feedrow" id="feedrow"></div></div>`;
   const row = el.querySelector('#feedrow');
-  // «Онлайн» — просто украшение: плавно гуляет в течение дня, одинаково у всех
-  const online = () => {
-    const t = Date.now() / 60000;
-    el.querySelector('#online').textContent = Math.round(2600 + 900 * Math.sin(t / 240) + 120 * Math.sin(t / 7)).toLocaleString('ru-RU');
-  };
+  // Онлайн: игроки за последние 5 минут + боты «в сети» (core/bots.js)
+  const online = () => { el.querySelector('#online').textContent = String(onlineNow()); };
   online();
-  setInterval(online, 15000);
+  setInterval(online, 5000);
   let shown = new Set();
   const draw = () => {
     const list = dropFeed();
