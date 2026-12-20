@@ -1,4 +1,4 @@
-// Точка входа: шапка, роутинг по хэшу (#cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout), ивенты.
+// Точка входа: шапка, роутинг по хэшу (#cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>), ивенты, рынок.
 
 import './styles/main.css';
 import { activeEvent } from './core/events.js';
@@ -10,6 +10,11 @@ import { renderCase } from './ui/views/case.js';
 import { renderInventory } from './ui/views/inventory.js';
 import { renderCollection, renderCollections } from './ui/views/collections.js';
 import { renderLoadout } from './ui/views/loadout.js';
+import { renderMarket } from './ui/views/market.js';
+import { processMarket } from './state/api.js';
+import { fullName } from './ui/components/itemCard.js';
+import { sfx } from './audio/sfx.js';
+import { money, toast } from './ui/dom.js';
 
 const ROUTES = {
   cases: renderCases,
@@ -18,6 +23,7 @@ const ROUTES = {
   collections: renderCollections,
   collection: renderCollection,
   loadout: renderLoadout,
+  market: renderMarket,
 };
 
 let cleanup = null;
@@ -38,3 +44,12 @@ initModal();
 if (activeEvent()?.snow) startSnow();
 addEventListener('hashchange', route);
 route();
+
+// Рынок: раз в 20 секунд прогоняем тики — продаём лоты, исполняем ордера (и сразу при входе — за время оффлайна)
+async function marketLoop() {
+  const r = await processMarket();
+  for (const lot of r.sold) { sfx.coin(lot.net); toast(`Лот продан: ${fullName(lot.inst)} · +${money(lot.net)}`); }
+  for (const o of r.filled) { sfx.toggle(); toast(`Ордер исполнен: ${fullName(o.inst)}`); }
+}
+marketLoop();
+setInterval(marketLoop, 20000);

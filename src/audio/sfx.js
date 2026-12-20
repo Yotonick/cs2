@@ -7,7 +7,7 @@ import { getState } from '../state/store.js';
 const BASE = `${import.meta.env.BASE_URL}sounds/`;
 const FILES = [...new Set(Object.values(SOUND.events).flat(2).filter((x) => typeof x === 'string'))];
 
-let ctx = null, master = null, loading = null;
+let ctx = null, master = null, loading = null, gesture = false;
 const buffers = {};
 
 function ac() {
@@ -38,7 +38,7 @@ function load() {
 const on = () => getState().settings.sound;
 
 function play(layers, { rate = 1 } = {}) {
-  if (!on() || !layers) return;
+  if (!on() || !layers || !gesture) return; // до первого действия игрока браузер всё равно не даст играть
   const a = ac();
   load();
   for (const [file, vol = 1, delay = 0] of layers) {
@@ -57,7 +57,7 @@ const E = SOUND.events;
 let lastTick = 0;
 
 export const sfx = {
-  unlock() { if (on()) load(); },
+  unlock() { gesture = true; if (on()) load(); },
   tick() {
     const now = performance.now();
     if (now - lastTick < SOUND.tickMinGapMs) return;
@@ -77,3 +77,4 @@ export const sfx = {
 
 // Первый клик/тап где угодно — разрешаем звук и начинаем загрузку
 addEventListener('pointerdown', () => sfx.unlock(), { once: true });
+addEventListener('keydown', () => sfx.unlock(), { once: true });

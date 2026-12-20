@@ -2,14 +2,20 @@
 
 import { ECONOMY } from '../../config.js';
 import { RARITIES, WEARS, getItem, imgUrl, splitName, wearIndex } from '../../core/catalog.js';
-import { casePrice, itemPrice, openCost } from '../../core/pricing.js';
+import { itemPrice } from '../../core/pricing.js';
 import { patternInfo } from '../../core/patterns.js';
-import { bonusStatus, findCase, openCase, sell, setSetting } from '../../state/api.js';
+import { bonusStatus, boxPrice, caseCost, caseHistory, caseMarketStatus, findCase, market, openCase, sell, sellPrice, setSetting } from '../../state/api.js';
+import { changeHtml } from '../components/chart.js';
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { spinRoulette } from '../components/roulette.js';
 import { goldCard, itemCard } from '../components/itemCard.js';
 import { $, esc, money, openModal, toast } from '../dom.js';
+
+const statusText = (c) => {
+  const st = caseMarketStatus(c);
+  return st.status === 'new' ? '<span class="up">новинка недели</span>' : st.status === 'drop' ? 'в активном дропе' : `<span class="down">не в дропе ${st.weeksOut} нед.</span>`;
+};
 
 export function renderCase(root, [caseId]) {
   const c = findCase(caseId);
@@ -28,7 +34,7 @@ export function renderCase(root, [caseId]) {
     <img src="${esc(imgUrl(c.img, 360))}" alt="">
     <div>
       <h2>${esc(c.n)}</h2>
-      <div class="mute">Кейс ${money(casePrice(c))} + ключ ${money(ECONOMY.keyPrice)}</div>
+      <div class="mute">Кейс ${money(boxPrice(c))} + ключ ${money(ECONOMY.keyPrice)}${c.event ? '' : ` · ${changeHtml(caseHistory(c))} за 12 ч · ${statusText(c)} · <a href="#market/cases">график</a>`}</div>
       <div class="odds">${RARITIES.map((r, i) => c.pool[i].length ? `<span style="border-color:${r.color}">${esc(r.name)} · ${(ECONOMY.rarityOdds[i] * 100).toFixed(2)}%</span>` : '').join('')}</div>
       <div class="row">
         <div class="seg" id="count">${Array.from({ length: ECONOMY.maxOpenAtOnce }, (_, i) => `<button data-n="${i + 1}">x${i + 1}</button>`).join('')}</div>
@@ -50,8 +56,9 @@ export function renderCase(root, [caseId]) {
   // Содержимое: от дорогих редкостей к дешёвым, с диапазоном цен (BS – FN)
   const range = (id) => {
     const it = getItem(id);
-    if (it.fmin < 0) return money(itemPrice({ id, fl: -1 }));
-    return `${money(itemPrice({ id, fl: it.fmax - 1e-6 }))} – ${money(itemPrice({ id, fl: it.fmin }))}`;
+    const mk = market();
+    if (it.fmin < 0) return money(itemPrice({ id, fl: -1 }, mk));
+    return `${money(itemPrice({ id, fl: it.fmax - 1e-6 }, mk))} – ${money(itemPrice({ id, fl: it.fmin }, mk))}`;
   };
   const contents = [];
   if (c.pool[4].length) contents.push(goldCard());
@@ -63,7 +70,7 @@ export function renderCase(root, [caseId]) {
 
   const refresh = () => {
     root.querySelectorAll('#count button').forEach((b) => b.classList.toggle('on', +b.dataset.n === count));
-    const cost = openCost(c) * count;
+    const cost = caseCost(c) * count;
     openBtn.textContent = `Открыть ${count > 1 ? count + ' шт · ' : ''}${money(cost)}`;
     openBtn.disabled = spinning || getState().balance + 1e-9 < cost;
     if (giftBtn) {
@@ -120,6 +127,7 @@ export function renderCase(root, [caseId]) {
 
   function showResult(drops, maxR) {
     const total = drops.reduce((s, d) => s + d.price, 0);
+    const net = drops.reduce((s, d) => s + sellPrice(d.inst), 0);
     const uids = drops.map((d) => d.inst.uid);
     let html;
     if (drops.length === 1) {
@@ -141,9 +149,9 @@ export function renderCase(root, [caseId]) {
         <div class="dp">Итого ${money(total)}</div>`;
     }
     html += `<div class="row">
-        <button class="btn ghost" data-a="sell">Продать за ${money(total)}</button>
+        <button class="btn ghost" data-a="sell">Продать за ${money(net)}</button>
         <button class="btn ghost" data-a="keep">В инвентарь</button>
-        <button class="btn" data-a="again">Ещё раз · ${money(openCost(c) * count)}</button>
+        <button class="btn" data-a="again">Ещё раз · ${money(caseCost(c) * count)}</button>
       </div>`;
     openModal(html, (box, close) => {
       box.addEventListener('click', async (e) => {

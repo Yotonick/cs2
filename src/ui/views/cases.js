@@ -2,8 +2,8 @@
 
 import { CASES, imgUrl } from '../../core/catalog.js';
 import { activeEvent, eventCase } from '../../core/events.js';
-import { openCost } from '../../core/pricing.js';
-import { bonusStatus, click } from '../../state/api.js';
+import { bonusStatus, caseCost, caseHistory, click } from '../../state/api.js';
+import { change } from '../components/chart.js';
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { esc, money } from '../dom.js';
@@ -35,7 +35,7 @@ export function renderCases(root) {
       <input id="q" placeholder="Поиск кейса" value="${esc(query)}">
       <select id="sort">
         <option value="new">Сначала новые</option><option value="old">Сначала старые</option>
-        <option value="cheap">Сначала дешёвые</option><option value="exp">Сначала дорогие</option>
+        <option value="cheap">Сначала дешёвые</option><option value="exp">Сначала дорогие</option><option value="up">Растут на рынке</option>
       </select>
     </div>
   </div>
@@ -47,14 +47,16 @@ export function renderCases(root) {
   const draw = () => {
     let list = CASES.filter((c) => c.n.toLowerCase().includes(query.toLowerCase()));
     if (sortMode === 'old') list = list.slice().reverse();
-    if (sortMode === 'cheap') list = list.slice().sort((a, b) => openCost(a) - openCost(b));
-    if (sortMode === 'exp') list = list.slice().sort((a, b) => openCost(b) - openCost(a));
+    if (sortMode === 'cheap') list = list.slice().sort((a, b) => caseCost(a) - caseCost(b));
+    if (sortMode === 'exp') list = list.slice().sort((a, b) => caseCost(b) - caseCost(a));
+    if (sortMode === 'up') list = list.slice().sort((a, b) => change(caseHistory(b)) - change(caseHistory(a)));
     root.querySelector('#caseGrid').innerHTML = list.length
-      ? list.map((c) => `<a class="case" href="#case/${esc(c.id)}">
+      ? list.map((c) => { const ch = change(caseHistory(c)); return `<a class="case" href="#case/${esc(c.id)}">
+          <span class="chg ${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '+' : ''}${ch.toFixed(1)}%</span>
           <img src="${esc(imgUrl(c.img, 256))}" alt="" loading="lazy">
           <div class="nm">${esc(c.n)}</div>
-          <div class="pr">${money(openCost(c))}</div>
-        </a>`).join('')
+          <div class="pr">${money(caseCost(c))}</div>
+        </a>`; }).join('')
       : '<div class="empty">Ничего не нашлось</div>';
   };
   draw();

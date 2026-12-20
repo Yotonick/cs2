@@ -38,14 +38,15 @@ src/
     pricing.js     модель цен (базовая цена по хэшу id × износ × StatTrak × паттерн × рынок), цена кейса по targetRTP
     patterns.js    паттерны (сид 0–999), редкие сиды и их множители
     events.js      сезонные ивенты и ивентовые кейсы
+    market.js      живой рынок: серии цен, события, ротация кейсов — детерминированно по времени
   state/
     store.js       состояние игрока + localStorage + миграции сохранений
     api.js         ЕДИНСТВЕННЫЙ вход для действий игрока (open, sell, бонусы...). Все функции async.
   ui/              интерфейс; зовёт только state/api.js и читает store
-    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout)
-    components/    itemCard, inspect (осмотр предмета), roulette, snow
+    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>)
+    components/    itemCard, inspect (осмотр предмета), chart (графики), roulette, snow
     dom.js         esc(), money(), toast, модалки
-  audio/sfx.js     синтезированные звуки (WebAudio)
+  audio/sfx.js     звуки: сэмплы из public/sounds (Kenney, CC0), раскладка в config.js → SOUND, см. docs/SOUNDS.md
   data/            сгенерированные JSON — руками не править
 ```
 
@@ -55,6 +56,7 @@ src/
 - Новые настройки баланса — в `config.js`, не хардкодить в коде.
 - Меняешь формат сохранения — подними версию и добавь шаг в `migrate()` в `store.js`, чтобы старые сохранения не ломались.
 - Всё, что пришло из данных, выводить через `esc()`.
+- Звуки не синтезировать: только готовые сэмплы из открытых источников с лицензией (CC0 и т.п.), источник — в `docs/SOUNDS.md`.
 - Канон CS2 важнее «как удобнее»: шансы, границы износа, StatTrak, золотая ★-карточка в ленте.
 
 ## Стек

@@ -1,13 +1,17 @@
 // Осмотр предмета: флоат на шкале износа, паттерн, разбор цены, история,
-// избранное, замок от продажи, надеть за CT/T, продажа.
+// избранное, замок от продажи, надеть за CT/T, продажа и выставление на рынок.
 
 import { RARITIES, WEARS, getItem, imgUrl, itemCase, slotOf, slotSides, splitName, wearIndex } from '../../core/catalog.js';
 import { patternInfo, rareSeeds } from '../../core/patterns.js';
-import { WEAR_MULT, basePrice, stattrakMult } from '../../core/pricing.js';
-import { equip, equippedSides, findCase, priceOf, sell, toggleFav, toggleLock, unequip } from '../../state/api.js';
+import { WEAR_MULT, basePrice, itemPrice, stattrakMult } from '../../core/pricing.js';
+import { lotChance } from '../../core/market.js';
+
+const itemPriceNoMarket = (inst) => itemPrice(inst);
+import { MARKET } from '../../config.js';
+import { equip, equippedSides, findCase, listItem, priceOf, sell, sellPrice, toggleFav, toggleLock, unequip } from '../../state/api.js';
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
-import { esc, money, openModal, toast } from '../dom.js';
+import { closeModal, esc, money, openModal, toast } from '../dom.js';
 
 const x = (m) => `×${+m.toFixed(2)}`;
 
@@ -16,6 +20,7 @@ function html(inst) {
   const { weapon, skin } = splitName(it);
   const w = wearIndex(inst.fl);
   const price = priceOf(inst);
+  const net = sellPrice(inst);
   const pi = patternInfo(inst);
   const src = findCase(inst.src?.id || itemCase[inst.id]);
   const sides = slotSides(slotOf(inst.id));
@@ -35,8 +40,11 @@ function html(inst) {
   if (w > 0) parts.push(`износ ${x(WEAR_MULT[w])}`);
   if (inst.st) parts.push(`StatTrak ${x(stattrakMult(it))}`);
   if (pi && pi.mult !== 1) parts.push(`паттерн ${x(pi.mult)}`);
+  const mm = price / itemPriceNoMarket(inst);
+  if (Math.abs(mm - 1) > 0.005) parts.push(`рынок ${x(mm)}`);
   rows.push(['Цена', parts.join(' · ')]);
-  const how = src?.event ? `Ивент: ${esc(src.n)}` : src ? `Кейс: ${esc(src.n)}` : '—';
+  const how = inst.src?.type === 'market' ? 'Куплен на рынке' : inst.src?.type === 'order' ? 'Куплен по ордеру'
+    : src?.event ? `Ивент: ${esc(src.n)}` : src ? `Кейс: ${esc(src.n)}` : '—';
   rows.push(['Откуда', how]);
   rows.push(['Получен', new Date(inst.t).toLocaleString('ru')]);
 
@@ -61,7 +69,10 @@ function html(inst) {
     </div>
     <div class="row" style="margin-top:10px">
       <button class="btn ghost" data-a="close">Закрыть</button>
-      <button class="btn" data-a="sell" ${inst.lock ? 'disabled title="Сначала сними блокировку"' : ''}>Продать за ${money(price)}</button>
+      <button class="btn ghost" data-a="list" ${inst.lock ? 'disabled' : ''}>На рынок</button>
+      <button class="btn" data-a="sell" ${inst.lock ? 'disabled title="Сначала сними блокировку"' : ''}>Продать за ${money(net)}</button>
+    </div>
+    <div class="mute" style="font-size:12px;margin-top:6px">Моментальная продажа — рыночная цена минус комиссия ${MARKET.sellFee * 100}%
     </div>`;
 }
 
@@ -84,6 +95,7 @@ export function showItem(inst) {
           else { await equip(uid, side); toast(`Надето за ${side.toUpperCase()}`); }
           sfx.toggle();
         }
+        if (a === 'list') return listForm(current(), box, redraw);
         if (a === 'sell') {
           const got = await sell([uid]);
           sfx.coin(got);
@@ -94,4 +106,40 @@ export function showItem(inst) {
       } catch (err) { sfx.error(); toast(err.message, 'bad'); }
     });
   });
+}
+
+// Форма выставления на рынок: цена и примерное время продажи
+function listForm(inst, box, back) {
+  const mp = priceOf(inst);
+  const eta = (p) => {
+    const ch = lotChance(p, mp);
+    if (!(ch > 0)) return '—';
+    const min = (MARKET.tickMs / 60000) / ch;
+    return min < 60 ? `~${Math.max(2, Math.round(min))} мин` : min < 60 * 48 ? `~${Math.round(min / 60)} ч` : 'очень долго';
+  };
+  box.innerHTML = `<h3>Выставить на рынок</h3>
+    <div class="mute">${esc(getItem(inst.id).n)} · рынок ${money(mp)}</div>
+    <div class="row" style="margin:14px 0 6px;justify-content:center">
+      <input id="lp" type="number" min="0.03" step="0.01" value="${(mp * 1.1).toFixed(2)}" style="width:140px">
+    </div>
+    <div class="mute" id="lpinfo" style="font-size:13px"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn ghost" data-l="back">Назад</button><button class="btn" data-l="ok">Выставить</button>
+    </div>`;
+  const info = () => {
+    const p = +box.querySelector('#lp').value;
+    box.querySelector('#lpinfo').textContent = p > 0 ? `Получишь ${money(p * (1 - MARKET.listingFee))} (комиссия ${MARKET.listingFee * 100}%) · продастся примерно за ${eta(p)}` : '';
+  };
+  info();
+  box.querySelector('#lp').addEventListener('input', info);
+  box.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (b.dataset.l === 'back') return back();
+    try {
+      await listItem(inst.uid, box.querySelector('#lp').value);
+      sfx.toggle();
+      toast('Лот выставлен — смотри «Рынок → Мои лоты»');
+      closeModal();
+    } catch (err) { sfx.error(); toast(err.message, 'bad'); }
+  }));
 }
