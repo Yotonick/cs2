@@ -37,6 +37,7 @@ export function showNews() {
     <div class="nbtns"><button class="btn ghost" data-a="ok">Понятно</button>${n.cta ? `<button class="btn" data-a="go">${esc(n.cta.text)}</button>` : ''}</div>
   </div>`, (box, close) => {
     box.classList.add('newsbox');
+    document.getElementById('modal').classList.add('glass');
     box.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-a]');
       if (!b) return;
@@ -44,5 +45,5 @@ export function showNews() {
       close();
       if (b.dataset.a === 'go') location.hash = n.cta.hash;
     });
-  }, { onClose: claim });
+  }, { onClose: () => { document.getElementById('modal').classList.remove('glass'); claim(); } });
 }
