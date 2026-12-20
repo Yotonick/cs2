@@ -10,6 +10,7 @@ import {
   battleBots, battleCost, battleCreate, battleGet, battleJoin, battleLeave, battleList, caseCost, customCases, isOnline, myBattleId, settleBattle,
 } from '../../state/api.js';
 import { getState } from '../../state/store.js';
+import { casePic } from '../components/crate.js';
 import { shareLink } from '../../platform/telegram.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
@@ -55,7 +56,7 @@ function roomRow(b) {
   const left = b.size - b.players.length;
   const state = b.status === 'open' ? `Ждём ${left}` : b.startAt + b.cases.length * BATTLE.roundMs > Date.now() ? 'Идёт' : 'Завершён';
   return `<a class="broom ${b.status}" href="#battle/${esc(b.id)}">
-    <div class="bcases">${b.cases.slice(0, 6).map((id) => { const c = battleCase(id); return c ? `<img src="${esc(imgUrl(c.img, 128))}" alt="" loading="lazy">` : ''; }).join('')}<span>${b.cases.length} ${b.cases.length === 1 ? 'кейс' : b.cases.length < 5 ? 'кейса' : 'кейсов'}</span></div>
+    <div class="bcases">${b.cases.slice(0, 6).map((id) => { const c = battleCase(id); return c ? `<img src="${esc((c.pic ? casePic(c) : imgUrl(c.img, 128)))}" alt="" loading="lazy">` : ''; }).join('')}<span>${b.cases.length} ${b.cases.length === 1 ? 'кейс' : b.cases.length < 5 ? 'кейса' : 'кейсов'}</span></div>
     <div class="bpl">${Array.from({ length: b.size }, (_, i) => avatar(b.players[i])).join('')}</div>
     <div class="bmeta"><span class="tag">${MODE[b.mode]}</span><span class="${b.status === 'open' ? 'ok' : 'mute'}">${state}</span></div>
     <div class="bcost"><small>Вход</small>${money(b.cost)}</div>
@@ -101,7 +102,7 @@ function createView(el) {
 
   const drawPool = () => {
     $('#bpool', el).innerHTML = pool.filter((c) => c.n.toLowerCase().includes(query.toLowerCase())).map((c) => `<button class="bpc" data-add="${esc(c.id)}">
-      <img src="${esc(imgUrl(c.img, 128))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span>${esc(c.n)}</span><b>${money(caseCost(c))}</b><i>+</i></button>`).join('');
+      <img src="${esc((c.pic ? casePic(c) : imgUrl(c.img, 128)))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span>${esc(c.n)}</span><b>${money(caseCost(c))}</b><i>+</i></button>`).join('');
   };
   const draw = () => {
     draft.cases = draft.cases.filter((id) => battleCase(id));
@@ -109,7 +110,7 @@ function createView(el) {
     el.querySelectorAll('#bmode button').forEach((b) => b.classList.toggle('on', b.dataset.m === draft.mode));
     $('#bhint', el).textContent = MODE_HINT[draft.mode];
     $('#bpicked', el).innerHTML = draft.cases.length
-      ? draft.cases.map((id, i) => { const c = battleCase(id); return `<button class="bchip" data-rm="${i}" title="Убрать"><img src="${esc(imgUrl(c.img, 128))}" alt=""><span>${esc(c.n)}</span><i>×</i></button>`; }).join('')
+      ? draft.cases.map((id, i) => { const c = battleCase(id); return `<button class="bchip" data-rm="${i}" title="Убрать"><img src="${esc((c.pic ? casePic(c) : imgUrl(c.img, 128)))}" alt=""><span>${esc(c.n)}</span><i>×</i></button>`; }).join('')
       : '<div class="mute bempty">Добавь кейсы из списка ниже</div>';
     const cost = draft.cases.length ? battleCost(draft.cases) : 0;
     $('#bsum', el).textContent = money(cost);

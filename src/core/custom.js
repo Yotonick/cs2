@@ -59,13 +59,27 @@ function build(spec) {
     .filter((x) => x.v <= hi)
     .sort((a, b) => a.v - b.v);
 
-  let picked = spread(byValue(spec), size, spec.id);
+  let base = byValue(spec);
+  if (spec.kw && base.length < size) {
+    // мало скинов по теме — добираем из тех же редкостей без фильтра по словам
+    const more = byValue({ ...spec, kw: undefined }).filter((x) => !base.some((b) => b.id === x.id));
+    base = base.concat(spread(more, size - base.length, spec.id + ':fill')).sort((a, b) => a.v - b.v);
+  }
+  let picked = spread(base, size, spec.id);
   let plus = [];
   if (spec.plus) {
     // Добавка другого вида (ножи в «Ножевом»): самые доступные из подходящих, чтобы шанс на них был заметным
     const extra = byValue({ k: spec.plus.k, w: spec.plus.w, r: spec.plus.r });
     plus = spread(extra.slice(0, Math.max(spec.plus.n * 3, spec.plus.n)), spec.plus.n, spec.id + ':plus');
     picked = picked.concat(plus);
+  }
+  // Нет дешёвых предметов (ножевые кейсы) — добавляем скины подешевле цены кейса, как на кейс-сайтах:
+  // иначе окупаемость не опустить ниже 100%
+  if (picked.length && picked.reduce((m, x) => Math.min(m, x.v), Infinity) > target * 0.5) {
+    const lo = target * 0.08, hi2 = target * 0.5;
+    let pool = byValue({ ...spec, k: [0], r: undefined }).filter((x) => x.v >= lo && x.v <= hi2);
+    if (pool.length < 4) pool = byValue({ k: [0] }).filter((x) => x.v >= lo && x.v <= hi2);
+    picked = picked.concat(spread(pool, 5, spec.id + ':cheap'));
   }
   picked.sort((a, b) => a.v - b.v);
   const p = solveOdds(picked.map((x) => x.v), target);
@@ -79,7 +93,8 @@ function build(spec) {
     n: spec.n,
     custom: true,
     sec: spec.sec,
-    color: spec.color,
+    color: spec.color || CUSTOM.sections.find((x) => x.id === spec.sec)?.color,
+    pic: spec.pic ?? `cases/${spec.id}.webp`, // картинка кейса (public/cases)
     price: spec.price,
     rtp,
     items,             // [{ id, p }] — дешёвые первыми

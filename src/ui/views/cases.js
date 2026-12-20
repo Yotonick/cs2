@@ -41,7 +41,9 @@ function tile(c, { lim = '', limCls = '', timer = 0, snow = false, free = false 
 
 // Свой кейс: нарисованный ящик цвета темы, цена без рыночных процентов
 function ownTile(c) {
+  const sec = CUSTOM.sections.find((x) => x.id === c.sec);
   return `<a class="cc" href="#case/${esc(c.id)}">
+    ${sec?.tag ? `<span class="lim tier" style="background:${esc(sec.color)}">${esc(sec.tag)}</span>` : ''}
     <div class="art own" style="--cc:${esc(c.color || '#55606e')}">${crateArt(c)}</div>
     <div class="info"><div class="nm">${esc(c.n)}</div><div class="pr">${money(c.price)}</div></div>
   </a>`;
