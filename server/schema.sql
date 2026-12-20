@@ -80,3 +80,14 @@ CREATE TABLE IF NOT EXISTS trades (
 );
 CREATE INDEX IF NOT EXISTS trades_to ON trades (to_id, status);
 CREATE INDEX IF NOT EXISTS trades_from ON trades (from_id, status);
+
+-- Промокоды, которые владелец создаёт в игре (профиль → промокод). Коды из config.js → PROMO работают как раньше.
+CREATE TABLE IF NOT EXISTS promos (
+  hash TEXT PRIMARY KEY,           -- SHA-256 кода в верхнем регистре
+  code TEXT NOT NULL,
+  money REAL NOT NULL,
+  until INTEGER NOT NULL DEFAULT 0, -- до какого момента действует (0 — бессрочно)
+  max_uses INTEGER NOT NULL DEFAULT 0, -- сколько игроков может активировать (0 — без лимита)
+  uses INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL
+);

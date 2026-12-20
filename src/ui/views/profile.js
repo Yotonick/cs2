@@ -4,7 +4,7 @@
 import { RANKS, SEASON, TELEGRAM_BOT, WEEKLY, XP } from '../../config.js';
 import { RARITIES, getItem } from '../../core/catalog.js';
 import {
-  account, achievements, claimDailyBonus, setSetting, claimDailyTask, claimSeasonLevel, pickWeekly, profileStats, progressStatus, rankStatus, redeemPromo, revealWeekly,
+  account, achievements, claimDailyBonus, setSetting, claimDailyTask, claimSeasonLevel, pickWeekly, profileStats, progressStatus, promoCreate, promoDelete, promoList, rankStatus, redeemPromo, revealWeekly, serverMode,
 } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
@@ -71,8 +71,10 @@ function statsView(el) {
     <div class="panel rankcard" id="rank"></div>
     <div class="panel"><h3>Промокод</h3>
       <form class="row" id="promo" autocomplete="off"><input id="code" placeholder="Введи код" maxlength="32" style="flex:1;text-transform:uppercase"><button class="btn">Активировать</button></form>
+      <div class="mute" style="font-size:13px;margin-top:8px">Коды раздаёт владелец игры. Каждый код можно активировать один раз.</div>
     </div>
   </div>
+  <div class="panel" id="promoAdmin" hidden style="margin-top:12px"></div>
   <div class="panel" style="margin-top:12px"><h3>Статистика</h3><div class="stats" id="st"></div></div>
   <div class="panel" style="margin-top:12px"><h3>Что выпадало из кейсов</h3><div id="rar"></div></div>`;
 
@@ -85,6 +87,8 @@ function statsView(el) {
     e.preventDefault();
     await run(() => redeemPromo($('#code', el).value), (m) => { sfx.coins(); toast(`Промокод активирован · +${money(m)}`, 'gold'); $('#code', el).value = ''; });
   });
+
+  if (serverMode()) promoAdmin($('#promoAdmin', el));
 
   const draw = () => {
     const r = rankStatus();
@@ -249,4 +253,40 @@ function achView(el) {
   };
   draw();
   return draw;
+}
+
+// Владелец игры создаёт промокоды прямо здесь (сервер пускает только его, остальным панель не видна)
+async function promoAdmin(box) {
+  let rows;
+  try { rows = (await promoList()).rows; } catch { return; }
+  const list = () => (rows.length ? rows.map((p) => `<div class="prow">
+      <b>${esc(p.code)}</b><span>${money(p.money)}</span>
+      <span class="mute">${p.max_uses ? `${p.uses}/${p.max_uses}` : `${p.uses} акт.`}${p.until ? ` · до ${new Date(p.until).toLocaleDateString('ru', { day: 'numeric', month: 'short' })}` : ''}</span>
+      <button class="btn ghost sm" data-del="${esc(p.hash)}" aria-label="Удалить">×</button></div>`).join('') : '<div class="mute">Пока нет своих промокодов</div>');
+  box.hidden = false;
+  box.innerHTML = `<h3>Создать промокод</h3>
+    <div class="mute" style="font-size:13px;margin-bottom:10px">Видно только тебе как владельцу. Придумай код и раздай его друзьям.</div>
+    <form class="pform" id="pnew" autocomplete="off">
+      <label>Код<input name="code" maxlength="24" placeholder="NEWYEAR" style="text-transform:uppercase" required></label>
+      <label>Сумма, $<input name="money" type="number" inputmode="decimal" min="0.01" max="1000" step="0.01" value="5" required></label>
+      <label>Сколько раз<input name="uses" type="number" inputmode="numeric" min="0" value="0" placeholder="0 — без лимита"></label>
+      <label>Дней<input name="days" type="number" inputmode="numeric" min="0" max="365" value="0" placeholder="0 — бессрочно"></label>
+      <button class="btn">Создать</button>
+    </form>
+    <div class="mute" style="font-size:12px;margin:6px 0 12px">0 в «Сколько раз» — без лимита, 0 в «Дней» — бессрочно.</div>
+    <div id="plist">${list()}</div>`;
+  const refresh = async () => { rows = (await promoList()).rows; $('#plist', box).innerHTML = list(); };
+  $('#pnew', box).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    try {
+      await promoCreate({ code: f.get('code'), money: +f.get('money'), uses: +f.get('uses') || 0, days: +f.get('days') || 0 });
+      toast('Промокод создан', 'gold'); e.target.code.value = ''; await refresh();
+    } catch (err) { toast(err.message, 'bad'); }
+  });
+  $('#plist', box).addEventListener('click', async (e) => {
+    const h = e.target.closest('[data-del]')?.dataset.del;
+    if (!h) return;
+    try { await promoDelete(h); await refresh(); } catch (err) { toast(err.message, 'bad'); }
+  });
 }

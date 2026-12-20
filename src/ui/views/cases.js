@@ -4,7 +4,7 @@
 import { CUSTOM, MARKET } from '../../config.js';
 import { CAPSULES, CASES, imgUrl } from '../../core/catalog.js';
 import { activeEvent, eventCase } from '../../core/events.js';
-import { bonusStatus, caseCost, caseHistory, caseMarketStatus, click, customCases, market } from '../../state/api.js';
+import { bonusStatus, caseCost, caseHistory, caseMarketStatus, customCases, market } from '../../state/api.js';
 import { crateArt } from '../components/crate.js';
 import { change } from '../components/chart.js';
 import { getState } from '../../state/store.js';
@@ -83,8 +83,7 @@ export function renderCases(root) {
     <div class="sec"><h2>${esc(ev.title)}</h2><span class="sub">до ${new Date(ev.to).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}</span></div>
     <div class="grid">
       ${tile(ec, { lim: b.giftReady ? 'Подарок' : 'Limited', limCls: b.giftReady ? 'free' : '', timer: new Date(ev.to + 'T23:59:59') - now, snow: true, free: b.giftReady })}
-      ${clickerTile()}
-    </div>` : `<div class="grid" style="margin-top:14px">${clickerTile()}</div>`}
+    </div>` : ''}
     ${ownSections()}
     <div class="green">
       <div class="sec"><h2>Дроп недели</h2><span class="flag">−${Math.round((1 - R.dropMult) * 100)}%</span></div>
@@ -125,28 +124,4 @@ export function renderCases(root) {
     if (k && k !== kind) { kind = k; shown = PAGE; sfx.click(); draw(); }
   });
 
-  const stat = root.querySelector('#clickStat');
-  const showStat = () => (stat.textContent = `Накликано: ${money(getState().stats.clickEarned)}`);
-  showStat();
-  const btn = root.querySelector('#clickBtn');
-  btn.addEventListener('click', async (e) => {
-    const a = await click();
-    if (!a) return;
-    sfx.click();
-    showStat();
-    const f = document.createElement('i');
-    f.className = 'float';
-    f.textContent = '+' + money(a);
-    f.style.left = (e.offsetX || 40) + 'px';
-    btn.appendChild(f);
-    setTimeout(() => f.remove(), 700);
-  });
-}
-
-function clickerTile() {
-  return `<div class="cc clicker">
-    <b>Нет денег на ключ?</b><span class="mute">Тапай по монете: каждый клик приносит пару центов</span>
-    <button id="clickBtn" class="clickbtn" aria-label="Кликер"><span>+$</span></button>
-    <span class="mute" id="clickStat"></span>
-  </div>`;
 }

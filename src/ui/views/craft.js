@@ -16,9 +16,9 @@ import { showItem } from '../components/inspect.js';
 import { $, $$, esc, money, openModal, toast } from '../dom.js';
 
 const TABS = [
-  { id: 'tradeup', name: 'Контракт 10→1' },
-  { id: 'covert', name: 'Контракт на нож' },
   { id: 'upgrade', name: 'Апгрейд' },
+  { id: 'tradeup', name: 'Контракт' },
+  { id: 'covert', name: 'Нож' },
   { id: 'stickers', name: 'Наклейки' },
 ];
 
@@ -29,11 +29,11 @@ let upMult = 2, upTarget = null;
 const nameOf = (id) => { const it = getItem(id); return it.n + (it.ph ? ` (${it.ph})` : ''); };
 const pct = (p) => (p >= 0.1 ? (p * 100).toFixed(1) : (p * 100).toFixed(2)).replace(/\.?0+$/, '') + '%';
 
-export function renderCraft(root, [tab = 'tradeup']) {
-  if (!TABS.some((t) => t.id === tab)) tab = 'tradeup';
+export function renderCraft(root, [tab = 'upgrade']) {
+  if (!TABS.some((t) => t.id === tab)) tab = 'upgrade';
   root.innerHTML = `
   <div class="row spread" style="margin-bottom:14px"><h2 style="margin:0">Крафт</h2></div>
-  <div class="tabs">${TABS.map((t) => `<button class="${t.id === tab ? 'on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>
+  <div class="tabs seg4">${TABS.map((t) => `<button class="${t.id === tab ? 'on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>
   <div id="craft"></div>`;
   root.querySelector('.tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
@@ -106,7 +106,7 @@ function tradeupView(el, covert) {
       <div class="pickgrid"><div class="items" id="pick"></div></div>
     </div>
     <div class="panel">
-      <h3>Контракт ${covert ? '5 «Тайных» → ★' : '10 → 1'}</h3>
+      <h3>${covert ? 'Нож из «Тайных»' : 'Контракт'}</h3>
       <div id="slots"></div>
       <div class="stat-row" id="stats"></div>
       <div class="row" style="margin-bottom:10px">

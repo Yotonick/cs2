@@ -88,7 +88,13 @@ export const claimDailyBonus = wrap('claimDailyBonus');
 export const revealWeekly = wrap('revealWeekly');
 export const pickWeekly = wrap('pickWeekly');
 export const claimSeasonLevel = wrap('claimSeasonLevel');
-export const redeemPromo = wrap('redeemPromo');
+const redeemLocal = wrap('redeemPromo');
+// Онлайн промокод проверяет сервер: и коды из config.js, и созданные владельцем в игре
+export const redeemPromo = async (code) => (server ? apply(await req('/api/promo', { method: 'POST', body: { code } })).result : redeemLocal(code));
+// Только для владельца: свои промокоды (создать, список, удалить)
+export const promoList = () => req('/api/promos');
+export const promoCreate = (p) => req('/api/promos', { method: 'POST', body: p });
+export const promoDelete = (hash) => req('/api/promos/' + encodeURIComponent(hash), { method: 'DELETE' });
 
 // ---------- кликер: онлайн клики копятся и уходят пачкой раз в секунду ----------
 
