@@ -98,7 +98,10 @@ let saveKey = SAVE_KEY;
 // Облако (Telegram CloudStorage): сюда уходит каждое сохранение, см. platform/telegram.js
 let remote = null;
 
+const hasLS = typeof localStorage !== 'undefined';
+
 function load() {
+  if (!hasLS) return fresh();
   try {
     const raw = localStorage.getItem(saveKey);
     if (raw) return migrate(JSON.parse(raw));
@@ -126,6 +129,7 @@ export function subscribe(fn) {
 
 function save() {
   state.savedAt = Date.now();
+  if (!hasLS && !remote) return; // на сервере сохраняет сам воркер
   const json = JSON.stringify(state);
   try {
     localStorage.setItem(saveKey, json);
@@ -133,6 +137,20 @@ function save() {
     console.warn('Не удалось сохранить', e);
   }
   remote?.save(json, state.savedAt);
+}
+
+// ---------- онлайн-режим (этап 7): источник правды — сервер ----------
+
+// Сервер: на время одного действия подставляет состояние игрока из базы
+export function useState(s) { state = s; }
+export { migrate, fresh };
+
+// Клиент: пришло состояние с сервера — кладём в локальный кэш (без облака Telegram) и перерисовываем
+export function setServerState(s) {
+  remote = null;
+  state = migrate(s);
+  try { localStorage.setItem(saveKey, JSON.stringify(state)); } catch { /* кэш необязателен */ }
+  subs.forEach((f) => f(state));
 }
 
 // Подключить облако: берём то сохранение, что новее (локальное или облачное), и дальше пишем в оба места.

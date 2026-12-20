@@ -2,7 +2,7 @@
 
 import { TELEGRAM_BOT } from '../../config.js';
 import { getItem, imgUrl } from '../../core/catalog.js';
-import { isOnline, playerCard, topList } from '../../state/api.js';
+import { isOnline, myBattleId, playerCard, topList } from '../../state/api.js';
 import { itemCard } from '../components/itemCard.js';
 import { rankBadge } from './profile.js';
 import { $, esc, money, openModal, toast } from '../dom.js';
@@ -57,7 +57,9 @@ export function renderTop(root, [tab = 'inv']) {
           <div><small class="mute">Побед в батлах</small><b>${p.battles_won}</b></div>
         </div>
         ${p.best_item && getItem(p.best_item.id) ? `<h4>Лучший дроп</h4><div class="items small">${itemCard(p.best_item, { price: p.best_price })}</div>` : ''}
-        ${p.showcase.length ? `<h4>Витрина</h4><div class="items small">${p.showcase.filter((x) => getItem(x.id)).map((x) => itemCard(x)).join('')}</div>` : ''}`, null, { wide: true });
+        ${p.showcase.length ? `<h4>Витрина</h4><div class="items small">${p.showcase.filter((x) => getItem(x.id)).map((x) => itemCard(x)).join('')}</div>` : ''}
+        ${p.id !== myBattleId() ? `<div class="row" style="margin-top:14px"><a class="btn" href="#trade/new/${p.id}" data-close>Обмен или подарок</a></div>` : ''}`,
+      (box, close) => box.addEventListener('click', (ev) => { if (ev.target.closest('[data-close]')) close(); }), { wide: true });
     } catch (err) { toast(err.message, 'bad'); }
   });
   return () => { alive = false; };

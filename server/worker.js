@@ -1,13 +1,20 @@
 // Сервер игры: Cloudflare Worker «cs2-sim» + база D1 (binding DB). Секрет BOT_TOKEN — токен бота @cs2casesimbot,
-// нужен только чтобы проверять подпись Telegram initData (заголовок Authorization: tma <initData>).
-// Баланс и инвентарь пока у игрока (облако Telegram); сервер ведёт профили, лидерборды, ленту и батлы.
+// нужен, чтобы проверять подпись Telegram initData (заголовок Authorization: tma <initData>).
+//
+// Источник правды по балансу и инвентарю — сервер (таблица states). Любое действие игрока выполняется здесь тем же кодом,
+// что в игре (src/state/actions.js): берём состояние из базы, подставляем, вызываем действие, сохраняем.
+// Сохранение условное (rev), а всё, что затрагивает других игроков (батлы, подарки, обмен), идёт в той же транзакции
+// D1 и проверяется «токеном записи» — если состояние не сохранилось, ничего другого тоже не случится.
+// Другим игрокам вещи и деньги приходят через inbox: их забирает следующий запрос получателя.
 // Сборка: npm run server:build → server/dist/worker.js. Выкатка описана в docs/SERVER.md.
 
-import { BATTLE, LEADERBOARD } from '../src/config.js';
+import { BATTLE, LEADERBOARD, TRADE } from '../src/config.js';
 import { getItem } from '../src/core/catalog.js';
 import { battleSetup, rollBattle } from '../src/core/battle.js';
 import { marketAt } from '../src/core/market.js';
 import { uid } from '../src/core/rng.js';
+import * as A from '../src/state/actions.js';
+import { getState, migrate, useState } from '../src/state/store.js';
 import { checkInitData } from './auth.js';
 
 const ORIGINS = ['https://yotonick.github.io', 'http://localhost:5173', 'http://localhost:4173'];
@@ -39,20 +46,100 @@ async function auth(req, env) {
 }
 
 async function body(req) {
-  try { return await req.json(); } catch { throw new HttpError(400, 'Неверный запрос'); }
+  const t = await req.text();
+  if (t.length > 3_000_000) throw new HttpError(413, 'Слишком большой запрос');
+  try { return JSON.parse(t || '{}'); } catch { throw new HttpError(400, 'Неверный запрос'); }
 }
 
-const num = (x, max = 1e9) => Math.max(0, Math.min(max, Number(x) || 0));
+// Клиенту не отдаём поля с «_» (точка краша и т.п.)
+const publicState = (s) => JSON.parse(JSON.stringify(s, (k, v) => (k.startsWith('_') ? undefined : v)));
 
-// Экземпляр предмета от клиента: только известные поля и существующий скин
-function cleanInst(x) {
-  if (!x || typeof x !== 'object' || !getItem(String(x.id))) return null;
-  const o = { id: String(x.id), fl: Number(x.fl), pat: Number(x.pat) | 0, st: !!x.st };
-  if (!(o.fl >= -1 && o.fl <= 1)) o.fl = -1;
-  if (typeof x.name === 'string' && x.name) o.name = x.name.slice(0, 20);
-  if (Array.isArray(x.stickers)) o.stickers = x.stickers.slice(0, 5).filter((s) => getItem(String(s?.id))).map((s) => ({ id: String(s.id), slot: s.slot | 0 }));
-  return o;
+// ---------- состояние игрока ----------
+
+// Действия выполняются по одному на изолят: модуль store хранит одно «текущее» состояние
+let chain = Promise.resolve();
+function exclusive(fn) {
+  const p = chain.then(fn);
+  chain = p.catch(() => {});
+  return p;
 }
+
+const parseInbox = (rows) => rows.map((r) => ({ id: r.id, kind: r.kind, payload: JSON.parse(r.payload) }));
+
+/**
+ * Выполнить fn над состоянием игрока и сохранить.
+ * opts.cond   — { sql, binds }: дополнительное условие к сохранению (например, «комната ещё открыта»); не выполнилось → 409
+ * opts.extra  — (G, out) => [statements]: что ещё записать в той же транзакции; G — SQL-условие «наше сохранение прошло»
+ * → { result, events, notices, state, rev, changed }
+ */
+async function withState(env, id, fn, opts = {}) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const row = await env.DB.prepare('SELECT state, rev FROM states WHERE id = ?').bind(id).first();
+    if (!row) throw new HttpError(409, 'Сохранение ещё не перенесено на сервер, перезапусти игру');
+    const inbox = parseInbox((await env.DB.prepare('SELECT id, kind, payload FROM inbox WHERE user_id = ? AND avail_at <= ? ORDER BY id')
+      .bind(id, Date.now()).all()).results);
+
+    const out = await exclusive(async () => {
+      useState(migrate(JSON.parse(row.state)));
+      const start = JSON.stringify(getState());
+      A.takeProgressEvents();
+      const notices = inbox.length ? A.applyInbox(inbox) : [];
+      const mid = JSON.stringify(getState());
+      let result, error = null;
+      try { result = fn ? await fn() : undefined; } catch (e) { error = e; }
+      const events = A.takeProgressEvents();
+      const end = error ? mid : JSON.stringify(getState());
+      if (error) useState(JSON.parse(mid));
+      return { result, error, events, notices, json: end, changed: end !== start, profile: A.publicProfile(), state: getState() };
+    });
+    if (out.error && !inbox.length) throw out.error;
+
+    const tok = crypto.randomUUID();
+    const G = `(SELECT tok FROM states WHERE id = ${Number(id)}) = '${tok}'`;
+    const extra = out.error || !opts.extra ? [] : opts.extra(G, out);
+    if (!out.changed && !extra.length) {
+      if (out.error) throw out.error;
+      return { ...out, rev: row.rev };
+    }
+    const now = Date.now();
+    const cond = !out.error && opts.cond ? opts.cond : null;
+    const p = out.profile;
+    const stmts = [
+      env.DB.prepare(`UPDATE states SET state = ?, rev = rev + 1, tok = ?, updated = ? WHERE id = ? AND rev = ?${cond ? ' AND ' + cond.sql : ''}`)
+        .bind(out.json, tok, now, id, row.rev, ...(cond ? cond.binds : [])),
+      ...(inbox.length ? [env.DB.prepare(`DELETE FROM inbox WHERE id IN (${inbox.map((x) => Number(x.id)).join(',')}) AND ${G}`)] : []),
+      env.DB.prepare(`UPDATE users SET rank = ?, inv_value = ?, best_price = ?, best_item = ?, knives = ?, opened = ?, showcase = ?, updated = ? WHERE id = ? AND ${G}`)
+        .bind(p.rank | 0, p.invValue, p.bestPrice, p.best ? JSON.stringify(p.best) : null, p.knives | 0, p.opened | 0, JSON.stringify(p.showcase), now, id),
+      ...extra,
+    ];
+    const res = await env.DB.batch(stmts);
+    if (res[0].meta.changes) {
+      if (out.error) throw out.error;
+      return { ...out, rev: row.rev + 1 };
+    }
+    // Не сохранилось: либо кто-то успел раньше (пробуем заново), либо не выполнилось условие
+    if (cond) {
+      const r2 = await env.DB.prepare('SELECT rev FROM states WHERE id = ?').bind(id).first();
+      if (r2.rev === row.rev) throw new HttpError(409, opts.condMsg || 'Не получилось, попробуй ещё раз');
+    }
+  }
+  throw new HttpError(409, 'Слишком много одновременных действий, попробуй ещё раз');
+}
+
+const reply = (req, out, extra = {}) => json(req, {
+  result: out.result, events: out.events, notices: out.notices, rev: out.rev,
+  ...(out.changed ? { state: publicState(out.state) } : {}), ...extra,
+});
+
+// Действия, которые клиент может вызвать (всё остальное — только чтение, его клиент считает сам)
+const ACTS = new Set([
+  'openCase', 'sell', 'toggleFav', 'toggleLock', 'equip', 'unequip', 'claimCollection',
+  'buyListing', 'listItem', 'cancelLot', 'placeOrder', 'cancelOrder', 'processMarket',
+  'signTradeup', 'upgrade', 'applySticker', 'scrapeSticker', 'craftStickers', 'setNameTag', 'removeNameTag',
+  'playCoinflip', 'playRoulette', 'crashStart', 'crashPoll', 'crashCashout',
+  'claimHourly', 'claimDaily', 'clickBatch', 'setSetting', 'resetProgress',
+  'claimDailyTask', 'claimDailyBonus', 'revealWeekly', 'pickWeekly', 'claimSeasonLevel', 'redeemPromo',
+]);
 
 // ---------- батлы ----------
 
@@ -61,32 +148,101 @@ const parseBattle = (r) => r && ({
   players: JSON.parse(r.players), status: r.status, created: r.created, startAt: r.start_at, result: r.result ? JSON.parse(r.result) : null,
 });
 
-async function getBattle(env, id) {
-  return parseBattle(await env.DB.prepare('SELECT * FROM battles WHERE id = ?').bind(id).first());
+const getBattle = async (env, id) => parseBattle(await env.DB.prepare('SELECT * FROM battles WHERE id = ?').bind(id).first());
+
+// Почта: одна вставка на несколько получателей. rows = [[user_id, kind, payload, avail_at]]
+function inboxInsert(env, rows, where) {
+  const now = Date.now();
+  const values = rows.map(() => '(?, ?, ?, ?, ?)').join(', ');
+  return env.DB.prepare(`INSERT INTO inbox (user_id, kind, payload, avail_at, created) SELECT * FROM (VALUES ${values}) WHERE ${where}`)
+    .bind(...rows.flatMap(([u, k, p, at]) => [u, k, JSON.stringify(p), at, now]));
 }
 
-// Записать новый список игроков, только если его никто не поменял за это время (оптимистичная блокировка)
-async function savePlayers(env, b, players) {
-  const full = players.length >= b.size;
-  let status = 'open', startAt = null, result = null;
-  if (full) {
-    const now = Date.now();
-    result = rollBattle({ ...b, players }, marketAt(now));
-    status = 'done';
-    startAt = now + BATTLE.startDelayMs;
+// Новый список игроков: если комната заполнилась — разыгрываем
+function fill(b, players) {
+  if (players.length < b.size) return { players, status: 'open', startAt: null, result: null };
+  const now = Date.now();
+  return { players, status: 'done', startAt: now + BATTLE.startDelayMs, result: rollBattle({ ...b, players }, marketAt(now)) };
+}
+
+// Что записать, когда комната заполнилась: итоги каждому живому игроку (к концу анимации) и победу в топ.
+// Условие — start_at именно нашего розыгрыша: если комнату успел изменить кто-то другой, ничего не запишется.
+function battleDoneStmts(env, b, f) {
+  if (f.status !== 'done') return [];
+  const guard = `(SELECT start_at FROM battles WHERE id = '${b.id}' AND status = 'done') = ${Number(f.startAt)}`;
+  const { rounds, winner, pot } = f.result;
+  const end = f.startAt + b.cases.length * BATTLE.roundMs;
+  const all = rounds.flat().map((d) => d.inst);
+  const humans = f.players.map((p, i) => ({ p, i })).filter(({ p }) => !p.bot);
+  const out = [];
+  if (humans.length) {
+    out.push(inboxInsert(env, humans.map(({ p, i }) => [p.id, 'battle', {
+      id: b.id, cases: b.cases.length, cost: b.cost, mine: rounds.map((r) => r[i].inst), won: i === winner, items: i === winner ? all : [], pot,
+    }, end]), guard));
   }
-  const r = await env.DB.prepare(`UPDATE battles SET players = ?1, status = ?2, start_at = ?3, result = ?4
-    WHERE id = ?5 AND players = ?6 AND status = 'open'`)
-    .bind(JSON.stringify(players), status, startAt, result && JSON.stringify(result), b.id, JSON.stringify(b.players)).run();
-  if (!r.meta.changes) throw new HttpError(409, 'Комната уже изменилась, попробуй ещё раз');
-  if (full) {
-    const w = players[result.winner];
-    if (!w.bot) await env.DB.prepare('UPDATE users SET battles_won = battles_won + 1 WHERE id = ?').bind(w.id).run();
-  }
-  return getBattle(env, b.id);
+  const w = f.players[winner];
+  if (!w.bot) out.push(env.DB.prepare(`UPDATE users SET battles_won = battles_won + 1 WHERE id = ? AND ${guard}`).bind(w.id));
+  return out;
+}
+
+const refundRows = (players, cost, why) => players.filter((p) => !p.bot).map((p) => [p.id, 'refund', { money: cost, why, spent: true }, 0]);
+
+// Закрыть комнату (отмена создателем или истёк срок) и вернуть деньги всем, кто в ней
+async function closeBattle(env, b, why) {
+  const rows = refundRows(b.players, b.cost, why);
+  const stmts = [env.DB.prepare(`UPDATE battles SET status = 'closed' WHERE id = ? AND status = 'open'`).bind(b.id)];
+  if (rows.length) stmts.push(inboxInsert(env, rows, 'changes() = 1'));
+  await env.DB.batch(stmts);
+}
+
+async function expireBattles(env) {
+  const { results } = await env.DB.prepare(`SELECT * FROM battles WHERE status = 'open' AND created < ? LIMIT 20`).bind(Date.now() - BATTLE.expireMs).all();
+  for (const r of results) await closeBattle(env, parseBattle(r), 'Батл не состоялся');
 }
 
 const me = (u) => ({ id: u.id, name: u.name, photo: u.photo, bot: false });
+
+// ---------- обмен ----------
+
+const parseTrade = (r) => r && ({
+  id: r.id, from: { id: r.from_id, name: r.from_name }, to: { id: r.to_id, name: r.to_name },
+  give: JSON.parse(r.give), want: JSON.parse(r.want), status: r.status, created: r.created, updated: r.updated,
+});
+
+async function expireTrades(env, userId) {
+  const { results } = await env.DB.prepare(`SELECT * FROM trades WHERE status = 'open' AND created < ? AND (from_id = ?2 OR to_id = ?2) LIMIT 20`)
+    .bind(Date.now() - TRADE.expireMs, userId).all();
+  for (const r of results) await cancelTrade(env, parseTrade(r), 'expired');
+}
+
+async function cancelTrade(env, t, status) {
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE trades SET status = ?, updated = ? WHERE id = ? AND status = 'open'`).bind(status, Date.now(), t.id),
+    inboxInsert(env, [[t.from.id, 'trade', { trade: t.id, with: t.to.name, items: t.give.items, money: t.give.money, back: true }, 0]], 'changes() = 1'),
+  ]);
+}
+
+// Чужой инвентарь (для обмена): только предметы без замка, дорогие сверху
+async function inventoryOf(env, id) {
+  const row = await env.DB.prepare('SELECT state FROM states WHERE id = ?').bind(id).first();
+  if (!row) return [];
+  return exclusive(() => {
+    useState(migrate(JSON.parse(row.state)));
+    return A.tradable().map((x) => ({ x, p: A.priceOf(x) })).sort((a, b) => b.p - a.p).slice(0, 300).map(({ x, p }) => {
+      const { fav, lock, ...inst } = x;
+      return { ...inst, price: p };
+    });
+  });
+}
+
+const money2 = (x) => Math.round(Math.max(0, Math.min(TRADE.maxMoney, Number(x) || 0)) * 100) / 100;
+const uidList = (x) => (Array.isArray(x) ? x.slice(0, TRADE.maxItems).map(String) : []);
+
+async function userRow(env, id) {
+  const r = await env.DB.prepare('SELECT u.id, u.name, (SELECT 1 FROM states s WHERE s.id = u.id) AS has FROM users u WHERE u.id = ?').bind(Number(id)).first();
+  if (!r) throw new HttpError(404, 'Игрок не найден');
+  return r;
+}
 
 // ---------- маршруты ----------
 
@@ -101,16 +257,49 @@ async function handle(req, env) {
 
   if (path === '/api/me' && m === 'GET') return json(req, { id: u.id, name: u.name, startParam: u.startParam });
 
-  // Профиль: клиент присылает публичную статистику (она у него, в облаке Telegram)
-  if (path === '/api/profile' && m === 'POST') {
-    const b = await body(req);
-    const best = cleanInst(b.best);
-    const showcase = (Array.isArray(b.showcase) ? b.showcase : []).slice(0, 5).map(cleanInst).filter(Boolean);
-    await env.DB.prepare(`UPDATE users SET rank = ?1, inv_value = ?2, best_price = ?3, best_item = ?4, knives = ?5, opened = ?6, showcase = ?7, updated = ?8 WHERE id = ?9`)
-      .bind(num(b.rank, 100) | 0, num(b.invValue), best ? num(b.bestPrice) : 0, best ? JSON.stringify(best) : null, num(b.knives) | 0, num(b.opened) | 0,
-        JSON.stringify(showcase), Date.now(), u.id).run();
-    return json(req, { ok: true });
+  // --- состояние ---
+
+  if (path === '/api/state' && m === 'GET') {
+    const has = await env.DB.prepare('SELECT 1 FROM states WHERE id = ?').bind(u.id).first();
+    if (!has) return json(req, { state: null });
+    const out = await withState(env, u.id, null);
+    const known = Number(url.searchParams.get('rev'));
+    return json(req, { rev: out.rev, notices: out.notices, events: out.events, ...(out.changed || known !== out.rev ? { state: publicState(out.state) } : {}) });
   }
+
+  // Первый вход онлайн: переносим сохранение игрока на сервер (один раз)
+  if (path === '/api/state/import' && m === 'POST') {
+    const b = await body(req);
+    if (!b.state || typeof b.state !== 'object' || Array.isArray(b.state)) throw new HttpError(400, 'Неверное сохранение');
+    const s = exclusive(() => JSON.stringify(migrate(JSON.parse(JSON.stringify(b.state, (k, v) => (k.startsWith('_') ? undefined : v))))));
+    await env.DB.prepare(`INSERT INTO states (id, state, rev, tok, updated) VALUES (?, ?, 1, '', ?) ON CONFLICT(id) DO NOTHING`).bind(u.id, await s, Date.now()).run();
+    const out = await withState(env, u.id, null);
+    return json(req, { rev: out.rev, notices: out.notices, state: publicState(out.state) });
+  }
+
+  if (path === '/api/act' && m === 'POST') {
+    const b = await body(req);
+    const fn = String(b.fn);
+    if (!ACTS.has(fn)) throw new HttpError(400, 'Нет такого действия');
+    const args = Array.isArray(b.args) ? b.args.slice(0, 5) : [];
+    const out = await withState(env, u.id, () => A[fn](...args), {
+      // Редкие дропы — в общую ленту (от «Засекреченного», без наклеек)
+      extra: (G, o) => {
+        if (fn !== 'openCase' || !o.result?.drops) return [];
+        const rare = o.result.drops.filter(({ inst }) => { const it = getItem(inst.id); return it && it.r >= 2 && it.k !== 3; });
+        if (!rare.length) return [];
+        const now = Date.now();
+        return [
+          env.DB.prepare(`INSERT INTO drops (user_id, name, item, price, case_id, t) SELECT * FROM (VALUES ${rare.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')}) WHERE ${G}`)
+            .bind(...rare.flatMap(({ inst, price }) => [u.id, u.name, JSON.stringify(inst), price, String(o.result.caseId).slice(0, 64), now])),
+          env.DB.prepare('DELETE FROM drops WHERE id <= (SELECT id FROM drops ORDER BY id DESC LIMIT 1 OFFSET 500)'),
+        ];
+      },
+    });
+    return reply(req, out);
+  }
+
+  // --- топ и игроки ---
 
   if (path === '/api/top' && m === 'GET') {
     const col = { inv: 'inv_value', best: 'best_price', knives: 'knives', battles: 'battles_won' }[url.searchParams.get('by')] || 'inv_value';
@@ -120,75 +309,170 @@ async function handle(req, env) {
     return json(req, { rows: results.map((r) => ({ ...r, best_item: r.best_item ? JSON.parse(r.best_item) : null })), me: mine });
   }
 
-  if (path.startsWith('/api/user/') && m === 'GET') {
-    const r = await env.DB.prepare('SELECT id, name, photo, rank, inv_value, best_price, best_item, knives, opened, showcase, battles_won FROM users WHERE id = ?')
-      .bind(Number(path.split('/').pop())).first();
+  if (path === '/api/users' && m === 'GET') {
+    const q = String(url.searchParams.get('q') || '').replace(/^@/, '').trim().slice(0, 32);
+    if (q.length < 2) return json(req, { rows: [] });
+    const like = q.replace(/[%_\\]/g, (c) => '\\' + c);
+    const { results } = await env.DB.prepare(`SELECT id, name, username, photo, rank FROM users
+      WHERE id != ?1 AND (username LIKE ?2 ESCAPE '\\' OR name LIKE ?3 ESCAPE '\\') ORDER BY updated DESC LIMIT 20`).bind(u.id, like + '%', '%' + like + '%').all();
+    return json(req, { rows: results });
+  }
+
+  const um = path.match(/^\/api\/user\/(\d+)(\/inv)?$/);
+  if (um && m === 'GET') {
+    if (um[2]) return json(req, { items: await inventoryOf(env, Number(um[1])) });
+    const r = await env.DB.prepare('SELECT id, name, username, photo, rank, inv_value, best_price, best_item, knives, opened, showcase, battles_won FROM users WHERE id = ?')
+      .bind(Number(um[1])).first();
     if (!r) throw new HttpError(404, 'Игрок не найден');
     return json(req, { ...r, best_item: r.best_item ? JSON.parse(r.best_item) : null, showcase: JSON.parse(r.showcase) });
   }
 
-  // Живая лента: настоящие дропы игроков (от «Запрещённого» и выше)
-  if (path === '/api/drop' && m === 'POST') {
-    const b = await body(req);
-    const inst = cleanInst(b.inst);
-    if (!inst || getItem(inst.id).r < 2) return json(req, { ok: false });
-    const now = Date.now();
-    await env.DB.batch([
-      env.DB.prepare('INSERT INTO drops (user_id, name, item, price, case_id, t) VALUES (?, ?, ?, ?, ?, ?)')
-        .bind(u.id, u.name, JSON.stringify(inst), num(b.price), String(b.caseId || '').slice(0, 64), now),
-      env.DB.prepare('DELETE FROM drops WHERE id <= (SELECT id FROM drops ORDER BY id DESC LIMIT 1 OFFSET 500)'),
-    ]);
-    return json(req, { ok: true });
-  }
   if (path === '/api/feed' && m === 'GET') {
     const { results } = await env.DB.prepare('SELECT id, user_id, name, item, price, case_id, t FROM drops ORDER BY id DESC LIMIT ?').bind(LEADERBOARD.feedSize).all();
     return json(req, { rows: results.map((r) => ({ ...r, item: JSON.parse(r.item) })) });
   }
 
-  // Батлы
+  // --- батлы ---
+
   if (path === '/api/battles' && m === 'GET') {
-    const since = Date.now() - BATTLE.expireMs;
-    const { results } = await env.DB.prepare(`SELECT * FROM battles WHERE (status = 'open' AND created > ?1) OR (status = 'done' AND start_at > ?2)
-      ORDER BY created DESC LIMIT ?3`).bind(since, Date.now() - 10 * 60 * 1000, BATTLE.listSize).all();
+    await expireBattles(env);
+    const { results } = await env.DB.prepare(`SELECT * FROM battles WHERE status = 'open' OR (status = 'done' AND start_at > ?1)
+      ORDER BY created DESC LIMIT ?2`).bind(Date.now() - 10 * 60 * 1000, BATTLE.listSize).all();
     return json(req, { rows: results.map(parseBattle) });
   }
   if (path === '/api/battles' && m === 'POST') {
     const b = await body(req);
-    const setup = battleSetup({ cases: b.cases, size: Number(b.size), mode: String(b.mode) }, marketAt(Date.now()));
-    const id = uid().slice(0, 10);
-    await env.DB.prepare(`INSERT INTO battles (id, creator, cases, size, mode, cost, players, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)`)
-      .bind(id, u.id, JSON.stringify(setup.cases), setup.size, setup.mode, setup.cost, JSON.stringify([me(u)]), Date.now()).run();
-    return json(req, await getBattle(env, id));
+    let setup;
+    try { setup = battleSetup({ cases: b.cases, size: Number(b.size), mode: String(b.mode) }, marketAt(Date.now())); } catch (e) { throw new HttpError(400, e.message); }
+    const id = uid().slice(-10);
+    const out = await withState(env, u.id, () => A.payBattle(setup.cost), {
+      extra: (G) => [env.DB.prepare(`INSERT INTO battles (id, creator, cases, size, mode, cost, players, status, created) SELECT ?, ?, ?, ?, ?, ?, ?, 'open', ? WHERE ${G}`)
+        .bind(id, u.id, JSON.stringify(setup.cases), setup.size, setup.mode, setup.cost, JSON.stringify([me(u)]), Date.now())],
+    });
+    return reply(req, out, { battle: await getBattle(env, id) });
   }
   const bm = path.match(/^\/api\/battles\/([\w-]+)(?:\/(join|bots|leave))?$/);
   if (bm) {
-    const b = await getBattle(env, bm[1]);
+    let b = await getBattle(env, bm[1]);
     if (!b) throw new HttpError(404, 'Батл не найден');
+    if (b.status === 'open' && Date.now() - b.created > BATTLE.expireMs) {
+      await closeBattle(env, b, 'Батл не состоялся');
+      b = await getBattle(env, b.id);
+    }
     const act = bm[2];
     if (!act && m === 'GET') return json(req, b);
     if (m !== 'POST') throw new HttpError(405, 'Метод не поддерживается');
     if (b.status !== 'open') throw new HttpError(409, 'Батл уже начался или закрыт');
-    if (Date.now() - b.created > BATTLE.expireMs) throw new HttpError(409, 'Комната устарела');
     const inRoom = b.players.some((p) => p.id === u.id);
+    const oldPlayers = JSON.stringify(b.players);
+    const save = (f, guard = '1') => env.DB.prepare(`UPDATE battles SET players = ?, status = ?, start_at = ?, result = ? WHERE id = ? AND players = ? AND status = 'open' AND ${guard}`)
+      .bind(JSON.stringify(f.players), f.status, f.startAt, f.result && JSON.stringify(f.result), b.id, oldPlayers);
+
     if (act === 'join') {
-      if (inRoom) return json(req, b);
-      return json(req, await savePlayers(env, b, [...b.players, me(u)]));
+      if (inRoom) return json(req, { battle: b });
+      const f = fill(b, [...b.players, me(u)]);
+      const out = await withState(env, u.id, () => A.payBattle(b.cost), {
+        cond: { sql: `(SELECT players FROM battles WHERE id = ? AND status = 'open') = ?`, binds: [b.id, oldPlayers] },
+        condMsg: 'Комната уже изменилась, попробуй ещё раз',
+        extra: (G) => [save(f, G), ...battleDoneStmts(env, b, f)],
+      });
+      return reply(req, out, { battle: await getBattle(env, b.id) });
     }
     if (act === 'bots') {
       if (b.creator !== u.id) throw new HttpError(403, 'Ботов добавляет создатель комнаты');
       const taken = new Set(b.players.map((p) => p.name));
       const free = BATTLE.bots.filter((n) => !taken.has(n));
       const bots = Array.from({ length: b.size - b.players.length }, (_, i) => ({ id: -(i + 1), name: free[i] || `bot_${i + 1}`, photo: '', bot: true }));
-      return json(req, await savePlayers(env, b, [...b.players, ...bots]));
+      const f = fill(b, [...b.players, ...bots]);
+      const res = await env.DB.batch([save(f), ...battleDoneStmts(env, b, f)]);
+      if (!res[0].meta.changes) throw new HttpError(409, 'Комната уже изменилась, попробуй ещё раз');
+      return json(req, { battle: await getBattle(env, b.id) });
     }
     if (act === 'leave') {
-      if (!inRoom) return json(req, b);
-      if (b.creator === u.id) {
-        await env.DB.prepare(`UPDATE battles SET status = 'closed' WHERE id = ? AND status = 'open'`).bind(b.id).run();
-        return json(req, await getBattle(env, b.id));
+      if (!inRoom) return json(req, { battle: b });
+      if (b.creator === u.id) await closeBattle(env, b, 'Батл отменён');
+      else {
+        const res = await env.DB.batch([
+          save({ players: b.players.filter((p) => p.id !== u.id), status: 'open', startAt: null, result: null }),
+          inboxInsert(env, refundRows([me(u)], b.cost, 'Ты вышел из батла'), 'changes() = 1'),
+        ]);
+        if (!res[0].meta.changes) throw new HttpError(409, 'Комната уже изменилась, попробуй ещё раз');
       }
-      return json(req, await savePlayers(env, b, b.players.filter((p) => p.id !== u.id)));
+      // Сразу забираем возврат
+      const out = await withState(env, u.id, null);
+      return reply(req, out, { battle: await getBattle(env, b.id) });
     }
+  }
+
+  // --- подарки ---
+
+  if (path === '/api/gift' && m === 'POST') {
+    const b = await body(req);
+    const to = await userRow(env, b.to);
+    if (to.id === u.id) throw new HttpError(400, 'Себе дарить нельзя');
+    const out = await withState(env, u.id, () => A.takeItems(uidList(b.uids), money2(b.money)), {
+      extra: (G, o) => [inboxInsert(env, [[to.id, 'gift', { from: { id: u.id, name: u.name }, items: o.result.items, money: o.result.money }, 0]], G)],
+    });
+    return reply(req, { ...out, result: { to: to.name, count: out.result.items.length, money: out.result.money } });
+  }
+
+  // --- обмен ---
+
+  if (path === '/api/trades' && m === 'GET') {
+    await expireTrades(env, u.id);
+    const { results } = await env.DB.prepare(`SELECT * FROM trades WHERE (from_id = ?1 OR to_id = ?1) AND (status = 'open' OR updated > ?2) ORDER BY created DESC LIMIT 50`)
+      .bind(u.id, Date.now() - 7 * 24 * 3600 * 1000).all();
+    return json(req, { rows: results.map(parseTrade) });
+  }
+  if (path === '/api/trades' && m === 'POST') {
+    const b = await body(req);
+    const to = await userRow(env, b.to);
+    if (to.id === u.id) throw new HttpError(400, 'С собой меняться нельзя');
+    if (!to.has) throw new HttpError(409, 'Этот игрок ещё не заходил в игру после обновления');
+    const open = await env.DB.prepare(`SELECT COUNT(*) AS n FROM trades WHERE from_id = ? AND status = 'open'`).bind(u.id).first();
+    if (open.n >= TRADE.maxOpen) throw new HttpError(409, `Не больше ${TRADE.maxOpen} открытых предложений`);
+    // Что хочу получить — проверяем по текущему инвентарю получателя (окончательно — при принятии)
+    const theirs = new Map((await inventoryOf(env, to.id)).map((x) => [x.uid, x]));
+    const wantUids = uidList(b.want?.uids);
+    if (wantUids.some((x) => !theirs.has(x))) throw new HttpError(409, 'У игрока уже нет одного из предметов');
+    const want = { uids: wantUids, items: wantUids.map((x) => { const { price, ...inst } = theirs.get(x); return inst; }), money: money2(b.want?.money) };
+    const giveUids = uidList(b.give?.uids), giveMoney = money2(b.give?.money);
+    if (!giveUids.length && !giveMoney) throw new HttpError(400, 'Выбери, что отдаёшь');
+    if (!want.uids.length && !want.money) throw new HttpError(400, 'Выбери, что хочешь получить (или сделай подарок)');
+    const id = uid().slice(-10);
+    const out = await withState(env, u.id, () => A.takeItems(giveUids, giveMoney), {
+      extra: (G, o) => {
+        const now = Date.now();
+        return [env.DB.prepare(`INSERT INTO trades (id, from_id, to_id, from_name, to_name, give, want, status, created, updated) SELECT ?, ?, ?, ?, ?, ?, ?, 'open', ?, ? WHERE ${G}`)
+          .bind(id, u.id, to.id, u.name, to.name, JSON.stringify(o.result), JSON.stringify(want), now, now)];
+      },
+    });
+    return reply(req, out, { trade: parseTrade(await env.DB.prepare('SELECT * FROM trades WHERE id = ?').bind(id).first()) });
+  }
+  const tm = path.match(/^\/api\/trades\/([\w-]+)\/(accept|cancel)$/);
+  if (tm && m === 'POST') {
+    const t = parseTrade(await env.DB.prepare('SELECT * FROM trades WHERE id = ?').bind(tm[1]).first());
+    if (!t || (t.from.id !== u.id && t.to.id !== u.id)) throw new HttpError(404, 'Обмен не найден');
+    if (t.status !== 'open') throw new HttpError(409, 'Обмен уже закрыт');
+    if (tm[2] === 'cancel') {
+      await cancelTrade(env, t, t.from.id === u.id ? 'cancelled' : 'declined');
+      const out = await withState(env, u.id, null);
+      return reply(req, out, { trade: parseTrade(await env.DB.prepare('SELECT * FROM trades WHERE id = ?').bind(t.id).first()) });
+    }
+    if (t.to.id !== u.id) throw new HttpError(403, 'Принять может только получатель');
+    const out = await withState(env, u.id, () => {
+      const got = A.takeItems(t.want.uids, t.want.money, { allowEmpty: true });
+      A.receiveItems(t.give.items, t.give.money, { type: 'trade', id: t.id });
+      return got;
+    }, {
+      cond: { sql: `(SELECT status FROM trades WHERE id = ?) = 'open'`, binds: [t.id] },
+      condMsg: 'Обмен уже закрыт',
+      extra: (G, o) => [
+        env.DB.prepare(`UPDATE trades SET status = 'accepted', updated = ? WHERE id = ? AND status = 'open' AND ${G}`).bind(Date.now(), t.id),
+        inboxInsert(env, [[t.from.id, 'trade', { trade: t.id, with: u.name, items: o.result.items, money: o.result.money }, 0]], G),
+      ],
+    });
+    return reply(req, { ...out, result: true }, { trade: parseTrade(await env.DB.prepare('SELECT * FROM trades WHERE id = ?').bind(t.id).first()) });
   }
 
   throw new HttpError(404, 'Нет такого адреса');
@@ -200,10 +484,9 @@ export default {
     try {
       return await handle(req, env);
     } catch (e) {
-      const status = e.status || (e instanceof Error && /^(Нужно|Неверн|Кейс)/.test(e.message) ? 400 : 500);
+      const status = e.status || (e instanceof Error && !(e instanceof TypeError) && !(e instanceof ReferenceError) && /[а-яё]/i.test(e.message) ? 400 : 500);
       if (status === 500) console.error(e);
       return json(req, { error: status === 500 ? 'Ошибка сервера' : e.message }, status);
     }
   },
 };
-

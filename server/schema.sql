@@ -44,3 +44,39 @@ CREATE TABLE IF NOT EXISTS battles (
   result TEXT                      -- JSON { rounds, totals, winner, pot }
 );
 CREATE INDEX IF NOT EXISTS battles_status ON battles (status, created DESC);
+
+-- Этап 7.1: баланс и инвентарь на сервере, подарки и обмен
+
+CREATE TABLE IF NOT EXISTS states (
+  id INTEGER PRIMARY KEY,          -- id в Telegram
+  state TEXT NOT NULL,             -- JSON состояния игрока (тот же формат, что сохранение в игре)
+  rev INTEGER NOT NULL,            -- версия: сохранение проходит, только если её никто не поменял
+  tok TEXT NOT NULL DEFAULT '',    -- токен последней записи: по нему остальные записи той же транзакции понимают, что сохранение прошло
+  updated INTEGER NOT NULL
+);
+
+-- Почта игрока: подарки, вещи из обмена, итоги батлов, возвраты. Забирается следующим запросом игрока.
+CREATE TABLE IF NOT EXISTS inbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  kind TEXT NOT NULL,              -- refund | gift | trade | battle
+  payload TEXT NOT NULL,
+  avail_at INTEGER NOT NULL,       -- раньше этого времени не выдавать (итог батла — к концу анимации)
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS inbox_user ON inbox (user_id, avail_at);
+
+CREATE TABLE IF NOT EXISTS trades (
+  id TEXT PRIMARY KEY,
+  from_id INTEGER NOT NULL,
+  to_id INTEGER NOT NULL,
+  from_name TEXT NOT NULL,
+  to_name TEXT NOT NULL,
+  give TEXT NOT NULL,              -- JSON { items, money } — уже списано у предлагающего
+  want TEXT NOT NULL,              -- JSON { uids, items, money } — что хочет получить
+  status TEXT NOT NULL,            -- open | accepted | declined | cancelled | expired
+  created INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS trades_to ON trades (to_id, status);
+CREATE INDEX IF NOT EXISTS trades_from ON trades (from_id, status);
