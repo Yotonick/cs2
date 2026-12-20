@@ -8,7 +8,7 @@
 // Другим игрокам вещи и деньги приходят через inbox: их забирает следующий запрос получателя.
 // Сборка: npm run server:build → server/dist/worker.js. Выкатка описана в docs/SERVER.md.
 
-import { BATTLE, LEADERBOARD, TRADE } from '../src/config.js';
+import { BATTLE, COSMO, LEADERBOARD, TRADE } from '../src/config.js';
 import { getItem } from '../src/core/catalog.js';
 import { battleSetup, rollBattle } from '../src/core/battle.js';
 import { marketAt } from '../src/core/market.js';
@@ -87,7 +87,8 @@ async function withState(env, id, fn, opts = {}) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const row = await env.DB.prepare('SELECT state, rev FROM states WHERE id = ?').bind(id).first();
     if (!row) throw new HttpError(409, 'Сохранение ещё не перенесено на сервер, перезапусти игру');
-    const inbox = parseInbox((await env.DB.prepare('SELECT id, kind, payload FROM inbox WHERE user_id = ? AND avail_at <= ? ORDER BY id')
+    // skipInbox: действие над чужим состоянием (админка) — почту игрока не трогаем, её заберёт он сам
+    const inbox = opts.skipInbox ? [] : parseInbox((await env.DB.prepare('SELECT id, kind, payload FROM inbox WHERE user_id = ? AND avail_at <= ? ORDER BY id')
       .bind(id, Date.now()).all()).results);
 
     const out = await exclusive(async () => {
@@ -256,6 +257,39 @@ async function userRow(env, id) {
   const r = await env.DB.prepare('SELECT u.id, u.name, u.nick, u.look, (SELECT 1 FROM states s WHERE s.id = u.id) AS has FROM users u WHERE u.id = ?').bind(Number(id)).first();
   if (!r) throw new HttpError(404, 'Игрок не найден');
   return pub(r);
+}
+
+// ---------- сообщения от бота ----------
+
+const GAME_URL = 'https://yotonick.github.io/cs2/';
+
+// Написать игроку от имени бота с кнопкой «Открыть игру». Бот может писать, только если игрок разрешил
+// (нажал Start у бота или согласился в игре) — иначе Telegram вернёт ошибку, и игрок увидит только уведомление в игре.
+async function botSend(env, chatId, text) {
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text, reply_markup: { inline_keyboard: [[{ text: '🎮 Открыть игру', web_app: { url: GAME_URL } }]] } }),
+    });
+    return (await r.json()).ok === true;
+  } catch { return false; }
+}
+
+const KIND_ACC = { frame: 'рамку', color: 'цвет ника', badge: 'значок' };
+const cosmoName = (kind, id) => (COSMO[{ frame: 'frames', color: 'colors', badge: 'badges' }[kind]] || []).find((x) => x.id === id)?.n || id;
+
+// Что написать игроку о выдаче в админке → { icon, title }
+function adminNote(b) {
+  const m = Math.abs(+b.amount || 0).toFixed(2);
+  switch (b.act) {
+    case 'money': return +b.amount >= 0 ? { icon: '💰', title: `Тебе начислили $${m}` } : { icon: '💸', title: `С баланса списали $${m}` };
+    case 'grant': return { icon: '🎁', title: `Тебе выдали ${KIND_ACC[b.kind] || 'награду'} «${cosmoName(b.kind, b.id)}»` };
+    case 'revoke': return { icon: '📦', title: `У тебя забрали ${KIND_ACC[b.kind] || 'награду'} «${cosmoName(b.kind, b.id)}»` };
+    case 'tag': return { icon: '🏷', title: `Тебе выдали тег ${String(b.text || '').trim().toUpperCase().slice(0, 8)}` };
+    case 'untag': return { icon: '🏷', title: `Тег ${String(b.text || '').toUpperCase()} снят` };
+    case 'nick': return { icon: '✏️', title: b.nick ? `Твой ник теперь «${String(b.nick).trim()}»` : 'Твой ник сброшен на имя из Telegram' };
+    default: return { icon: '✉️', title: 'Сообщение от разработчика' };
+  }
 }
 
 // ---------- маршруты ----------
@@ -529,7 +563,7 @@ async function handle(req, env) {
       if (b.act === 'ban' || b.act === 'unban') {
         if (isOwner(env, id)) throw new HttpError(400, 'Себя забанить нельзя');
         await env.DB.prepare('UPDATE users SET banned = ? WHERE id = ?').bind(b.act === 'ban' ? 1 : 0, id).run();
-        return json(req, await card());
+        return json(req, { user: await card() });
       }
       const fns = {
         money: () => A.adminMoney(b.amount),
@@ -539,9 +573,21 @@ async function handle(req, env) {
         untag: () => A.adminTag(b.text, '', { remove: true }),
         nick: () => A.adminNick(String(b.nick ?? '')),
       };
+      const comment = String(b.comment || '').trim().slice(0, 300);
+      // Просто написать игроку (без выдачи)
+      if (b.act === 'msg') {
+        const text = String(b.text || '').trim().slice(0, 1000);
+        if (!text) throw new HttpError(400, 'Напиши текст сообщения');
+        const note = { icon: '✉️', title: 'Сообщение от разработчика', text };
+        await inboxInsert(env, [[id, 'admin', note, 0]], '1').run();
+        const bot = await botSend(env, id, `✉️ Сообщение от разработчика\n\n${text}`);
+        return json(req, { bot, user: await card() });
+      }
       if (!fns[b.act]) throw new HttpError(400, 'Нет такого действия');
-      const out = await withState(env, id, fns[b.act]);
-      return json(req, { result: out.result, user: await card() });
+      const note = { ...adminNote(b), ...(comment ? { comment } : {}) };
+      const out = await withState(env, id, fns[b.act], { skipInbox: true, extra: (G) => [inboxInsert(env, [[id, 'admin', note, 0]], G)] });
+      const bot = await botSend(env, id, `${note.icon} ${note.title}${comment ? `\n\n💬 ${comment}` : ''}`);
+      return json(req, { result: out.result, bot, user: await card() });
     }
   }
 

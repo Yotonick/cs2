@@ -27,6 +27,17 @@ export function initTelegram({ onBack }) {
   if (at('6.1')) tg.BackButton.onClick(onBack);
 }
 
+// Разрешение боту писать игроку (уведомления о подарках от владельца и т.п.). Спрашиваем один раз:
+// если игрок уже нажимал Start у бота, Telegram сразу ответит «да» без окна.
+export function askWriteAccess() {
+  if (!inTelegram || !at('6.9') || !tg.requestWriteAccess) return;
+  try {
+    if (localStorage.getItem('cs2sim.wa')) return;
+    localStorage.setItem('cs2sim.wa', '1');
+  } catch { return; }
+  tg.requestWriteAccess(() => {});
+}
+
 export function setBackButton(visible) {
   if (!at('6.1')) return;
   if (visible) tg.BackButton.show(); else tg.BackButton.hide();

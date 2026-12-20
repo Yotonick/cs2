@@ -17,13 +17,13 @@ import { renderProfile } from './ui/views/profile.js';
 import { renderBattle, renderBattles } from './ui/views/battles.js';
 import { renderTop } from './ui/views/top.js';
 import { renderAdmin } from './ui/views/admin.js';
-import { showNews } from './ui/components/news.js';
+import { showAdminCard, showNews } from './ui/components/news.js';
 import { renderTrade } from './ui/views/trade.js';
 import { startProgressToasts } from './ui/components/progressToasts.js';
 import { connectServer, isOnline, onNotices, processMarket, refreshLiveDrops, refreshState, takeNotices } from './state/api.js';
 import { activeEvent } from './core/events.js';
 import { attachRemote, getState } from './state/store.js';
-import { cloudAvailable, cloudLoad, cloudSave, inTelegram, initTelegram, setBackButton, setVibroCheck, startParam, tgUser } from './platform/telegram.js';
+import { cloudAvailable, cloudLoad, cloudSave, inTelegram, initTelegram, askWriteAccess, setBackButton, setVibroCheck, startParam, tgUser } from './platform/telegram.js';
 import { fullName } from './ui/components/itemCard.js';
 import { sfx } from './audio/sfx.js';
 import { money, toast } from './ui/dom.js';
@@ -114,7 +114,12 @@ async function marketLoop() {
 
 // Сервер: живая лента и свежее состояние — подарки, обмены, итоги батлов (вне Telegram всё это молча ничего не делает)
 function showNotices() {
-  for (const n of takeNotices()) { sfx.coin(); toast(n.text, n.kind || ''); }
+  for (const n of takeNotices()) {
+    sfx.coin();
+    // Выдача от владельца — карточкой, если сейчас не открыто другое окно; иначе просто уведомлением
+    if (n.card && !document.getElementById('modal').classList.contains('on')) showAdminCard(n.card);
+    else toast(n.text, n.kind || '');
+  }
 }
 async function onlineLoop() {
   refreshLiveDrops();
@@ -127,6 +132,7 @@ start().then(async () => {
   setInterval(marketLoop, 20000);
   showNotices();
   setTimeout(showNews, 600); // «Что нового» — после того как открылся экран
+  setTimeout(askWriteAccess, 4000); // разрешить боту писать (один раз)
   onNotices(() => setTimeout(showNotices, 0));
   refreshLiveDrops();
   setInterval(onlineLoop, 15000);
