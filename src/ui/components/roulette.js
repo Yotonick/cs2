@@ -3,7 +3,7 @@
 // «Пролёт»: иногда ставим ★ прямо перед победной карточкой и останавливаемся в паре пикселей за ней.
 
 import { ROULETTE } from '../../config.js';
-import { getItem } from '../../core/catalog.js';
+import { RARITIES, getItem } from '../../core/catalog.js';
 import { fillerItem } from '../../core/drop.js';
 import { rand } from '../../core/rng.js';
 import { sfx } from '../../audio/sfx.js';
@@ -43,6 +43,9 @@ export function spinRoulette(container, c, winInst, { fast = false, sound = true
     strip.style.transition = 'none';
     strip.style.transform = `translateX(${target}px)`;
     strip.children[W].classList.add('win');
+    // Сцена окрашивается в цвет редкости выпавшего предмета
+    container.style.setProperty('--rc', RARITIES[getItem(winInst.id).r].color);
+    container.classList.add('done');
     resolveDone();
   };
 

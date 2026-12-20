@@ -5,6 +5,7 @@ import { activeEvent } from './core/events.js';
 import { renderHeader, setActiveNav } from './ui/header.js';
 import { initModal, closeModal } from './ui/dom.js';
 import { startSnow } from './ui/components/snow.js';
+import { startFeed } from './ui/components/feed.js';
 import { renderCases } from './ui/views/cases.js';
 import { renderCase } from './ui/views/case.js';
 import { renderInventory } from './ui/views/inventory.js';
@@ -40,6 +41,7 @@ function route() {
 }
 
 renderHeader();
+startFeed(document.getElementById('feed'));
 initModal();
 if (activeEvent()?.snow) startSnow();
 addEventListener('hashchange', route);
