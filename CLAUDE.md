@@ -50,6 +50,7 @@ src/
     views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>)
     components/    itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), roulette, progressToasts (уведомления о ранге и ачивках)
     dom.js         esc(), money(), toast, модалки
+  platform/        telegram.js — Telegram Mini App: вход, кнопка «Назад», вибрация, облачное сохранение (см. docs/TELEGRAM.md)
   audio/sfx.js     звуки: сэмплы из public/sounds (Kenney и SoundKit, CC0), раскладка в config.js → SOUND, см. docs/SOUNDS.md
   data/            сгенерированные JSON — руками не править
 ```
@@ -66,7 +67,7 @@ src/
 
 ## Стек
 
-Vite 6 + чистый JS (ES-модули), без фреймворков. Бэкенд (этап 6): Supabase (Postgres, Auth, Realtime, Edge Functions).
+Vite 6 + чистый JS (ES-модули), без фреймворков. Игра живёт в Telegram как Mini App (бот @cs2casesimbot), сохранение — Telegram CloudStorage. Сервер (Supabase) — позже, для общих вещей: лидерборды, батлы, обмен (этап 6.5).
 
 ## Данные
 

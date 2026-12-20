@@ -1,6 +1,7 @@
 // Звуки игры: сэмплы из public/sounds (Kenney и SoundKit, CC0), раскладка по событиям — config.js → SOUND.
 // Файлы грузятся один раз при первом действии игрока (браузеры не дают играть звук до клика).
 
+import { haptic } from '../platform/telegram.js';
 import { SOUND } from '../config.js';
 import { getState } from '../state/store.js';
 
@@ -63,15 +64,16 @@ export const sfx = {
     if (now - lastTick < SOUND.tickMinGapMs) return;
     lastTick = now;
     play(E.tick, { rate: 1 + (Math.random() * 2 - 1) * SOUND.tickRateJitter });
+    haptic.tick();
   },
-  open: () => play(E.open),
-  reveal: (r) => play(E.reveal[r] || E.reveal[0]),
-  gem: () => play(E.gem),
-  coin: (amount = 0) => play(amount >= 50 ? E.coins : E.coin),
-  coins: () => play(E.coins),
+  open: () => { play(E.open); haptic.light(); },
+  reveal: (r) => { play(E.reveal[r] || E.reveal[0]); if (r >= 4) haptic.success(); else if (r >= 2) haptic.heavy(); else haptic.light(); },
+  gem: () => { play(E.gem); haptic.success(); },
+  coin: (amount = 0) => { play(amount >= 50 ? E.coins : E.coin); haptic.light(); },
+  coins: () => { play(E.coins); haptic.light(); },
   click: () => play(E.click, { rate: 0.95 + Math.random() * 0.1 }),
   toggle: () => play(E.toggle),
-  error: () => play(E.error),
+  error: () => { play(E.error); haptic.error(); },
   news: () => play(E.news),
 };
 

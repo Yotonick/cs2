@@ -10,6 +10,7 @@ export const SAVE_VERSION = 5;
 
 const fresh = () => ({
   v: SAVE_VERSION,
+  savedAt: 0,       // когда сохранено (мс) — чтобы выбрать, какое сохранение новее: локальное или облачное
   balance: ECONOMY.startBalance,
   inv: [],          // экземпляры предметов { uid, id, fl, st, pat, t, src, fav?, lock?, stickers?: [{ id, slot }], name? }
   history: [],      // последние дропы { uid, id, fl, st, pat, price, t, caseId }
@@ -39,7 +40,7 @@ const fresh = () => ({
   orders: [],       // ордера на покупку { uid, id, w, price, t } — деньги зарезервированы
   trades: [],       // последние сделки { t, type, id, price }
   market: { lastTick: 0 }, // до какого тика обработаны лоты и ордера
-  settings: { fast: false, sound: true, openCount: 1 },
+  settings: { fast: false, sound: true, vibro: true, openCount: 1 },
   createdAt: Date.now(),
 });
 
@@ -88,9 +89,14 @@ function migrate(s) {
   return s;
 }
 
+// В Telegram у каждого аккаунта своё сохранение (на одном телефоне может быть несколько аккаунтов)
+let saveKey = SAVE_KEY;
+// Облако (Telegram CloudStorage): сюда уходит каждое сохранение, см. platform/telegram.js
+let remote = null;
+
 function load() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(saveKey);
     if (raw) return migrate(JSON.parse(raw));
   } catch (e) {
     console.warn('Сохранение не прочиталось, начинаем заново', e);
@@ -115,11 +121,34 @@ export function subscribe(fn) {
 }
 
 function save() {
+  state.savedAt = Date.now();
+  const json = JSON.stringify(state);
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    localStorage.setItem(saveKey, json);
   } catch (e) {
     console.warn('Не удалось сохранить', e);
   }
+  remote?.save(json, state.savedAt);
+}
+
+// Подключить облако: берём то сохранение, что новее (локальное или облачное), и дальше пишем в оба места.
+// remote = { load(): Promise<{ json, t } | null>, save(json, t) }
+export async function attachRemote(scope, r) {
+  saveKey = `${SAVE_KEY}.${scope}`;
+  state = load();
+  remote = r;
+  try {
+    const cloud = await r.load();
+    if (cloud?.json && (cloud.t || 0) > (state.savedAt || 0)) {
+      state = migrate(JSON.parse(cloud.json));
+      localStorage.setItem(saveKey, cloud.json);
+    } else if (state.savedAt) {
+      r.save(JSON.stringify(state), state.savedAt);
+    }
+  } catch (e) {
+    console.warn('Облачное сохранение не прочиталось, играем с локальным', e);
+  }
+  subs.forEach((f) => f(state));
 }
 
 export function resetState() {

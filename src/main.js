@@ -16,6 +16,8 @@ import { renderProfile } from './ui/views/profile.js';
 import { startProgressToasts } from './ui/components/progressToasts.js';
 import { processMarket } from './state/api.js';
 import { activeEvent } from './core/events.js';
+import { attachRemote, getState } from './state/store.js';
+import { cloudAvailable, cloudLoad, cloudSave, inTelegram, initTelegram, setBackButton, setVibroCheck, tgUser } from './platform/telegram.js';
 import { fullName } from './ui/components/itemCard.js';
 import { sfx } from './audio/sfx.js';
 import { money, toast } from './ui/dom.js';
@@ -43,18 +45,36 @@ function route() {
   const root = document.getElementById('app');
   cleanup = view(root, params.map(decodeURIComponent)) || null;
   setActiveNav(name === 'case' ? 'cases' : name === 'collection' ? 'collections' : name);
+  setBackButton(!!ROUTES[name] && name !== 'cases');
   scrollTo(0, 0);
 }
 
-// Зимний ивент: лёгкий снег поверх фона (CSS, отключается при prefers-reduced-motion)
-if (activeEvent()?.snow) document.body.insertAdjacentHTML('afterbegin', '<div class="flakes" aria-hidden="true"></div>');
+// Кнопка «Назад» в Telegram: закрывает окно, а со страницы — в родительский раздел
+function goBack() {
+  if (document.getElementById('modal').classList.contains('on')) return closeModal();
+  const name = location.hash.slice(1).split('/')[0];
+  location.hash = name === 'collection' ? 'collections' : 'cases';
+}
 
-renderHeader();
-startFeed(document.getElementById('feed'));
-initModal();
-startProgressToasts();
-addEventListener('hashchange', route);
-route();
+async function start() {
+  // Telegram кладёт данные запуска в хэш (#tgWebAppData=…); скрипт Telegram их уже прочитал — убираем, у нас хэш занят роутингом
+  if (location.hash.includes('tgWebApp')) history.replaceState(null, '', location.pathname + location.search + '#cases');
+  initTelegram({ onBack: goBack });
+  setVibroCheck(() => getState().settings.vibro !== false);
+  if (inTelegram && tgUser) {
+    await attachRemote('tg' + tgUser.id, cloudAvailable ? { load: cloudLoad, save: cloudSave } : { load: async () => null, save() {} });
+  }
+
+  // Зимний ивент: лёгкий снег поверх фона (CSS, отключается при prefers-reduced-motion)
+  if (activeEvent()?.snow) document.body.insertAdjacentHTML('afterbegin', '<div class="flakes" aria-hidden="true"></div>');
+
+  renderHeader();
+  startFeed(document.getElementById('feed'));
+  initModal();
+  startProgressToasts();
+  addEventListener('hashchange', route);
+  route();
+}
 
 // Рынок: раз в 20 секунд прогоняем тики — продаём лоты, исполняем ордера (и сразу при входе — за время оффлайна)
 async function marketLoop() {
@@ -62,5 +82,8 @@ async function marketLoop() {
   for (const lot of r.sold) { sfx.coin(lot.net); toast(`Лот продан: ${fullName(lot.inst)} · +${money(lot.net)}`); }
   for (const o of r.filled) { sfx.toggle(); toast(`Ордер исполнен: ${fullName(o.inst)}`); }
 }
-marketLoop();
-setInterval(marketLoop, 20000);
+
+start().then(() => {
+  marketLoop();
+  setInterval(marketLoop, 20000);
+});
