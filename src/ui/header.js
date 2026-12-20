@@ -7,6 +7,16 @@ import { activeEvent, eventCase } from '../core/events.js';
 import { sfx } from '../audio/sfx.js';
 import { $, duration, esc, money, openModal, toast } from './dom.js';
 
+// Иконки нижнего меню на телефоне (простые контурные SVG)
+const ICON = {
+  cases: '<path d="M3 8h18v12H3zM3 8l2-4h14l2 4M10 12h4"/>',
+  inventory: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
+  market: '<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',
+  collections: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+  loadout: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+};
+const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
+
 export const NAV = [
   { hash: 'cases', label: 'Кейсы' },
   { hash: 'inventory', label: 'Инвентарь' },
@@ -17,8 +27,8 @@ export const NAV = [
 
 export function renderHeader() {
   $('#header').innerHTML = `<div class="bar">
-    <a class="logo" href="#cases">${esc(GAME_NAME.split(' ')[0])}<b>${esc(GAME_NAME.split(' ').slice(1).join(' '))}</b></a>
-    <nav>${NAV.map((n) => `<button data-nav="${n.hash}">${n.label}</button>`).join('')}</nav>
+    <a class="logo" href="#cases"><i></i>${esc(GAME_NAME.split(' ')[0])} <b>${esc(GAME_NAME.split(' ').slice(1).join(' '))}</b></a>
+    <nav>${NAV.map((n) => `<button data-nav="${n.hash}">${svg(n.hash)}<span>${n.label}</span></button>`).join('')}</nav>
     <div class="wallet">
       <button class="iconbtn" id="soundBtn" title="Звук"></button>
       <button class="btn ghost bonusbtn" id="bonusBtn">Бонусы<i class="dot"></i></button>

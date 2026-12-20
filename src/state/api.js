@@ -8,6 +8,8 @@ import { CASES, ITEMS, collectionItems, getCase, getItem, slotOf, slotSides, wea
 import { instanceFromSeed, instanceInWear, rollCase } from '../core/drop.js';
 import { caseMultHistory, caseStatus, itemMultHistory, listingSeeds, lotChance, marketAt, orderChance, recentEvents, tickOf } from '../core/market.js';
 import { rand, uid as newUid } from '../core/rng.js';
+import { botFeed } from '../core/feed.js';
+import { FEED, ROULETTE } from '../config.js';
 import { activeEvent, eventCase } from '../core/events.js';
 import { casePrice, casePriceRaw, cheapestPrice, itemPrice, openCost, round2 } from '../core/pricing.js';
 import { getState, mutate, resetState } from './store.js';
@@ -167,6 +169,17 @@ export async function claimCollection(caseId) {
     s.stats.bonusEarned = round2(s.stats.bonusEarned + st.reward);
   });
   return st.reward;
+}
+
+// --- Лента дропов: боты + свои дропы игрока ---
+
+export function dropFeed(now = Date.now()) {
+  // Свой дроп появляется в ленте только после того, как прокрутилась рулетка, — чтобы не спойлерить
+  const own = getState().history
+    .filter((h) => getItem(h.id) && getItem(h.id).r >= FEED.minOwnRarity && now - h.t > ROULETTE.durationMs + 800)
+    .slice(0, 8)
+    .map((h) => ({ key: 'm' + h.uid, t: h.t, nick: 'Ты', id: h.id, r: getItem(h.id).r, caseId: h.caseId, me: true }));
+  return [...botFeed(now), ...own].sort((a, b) => b.t - a.t).slice(0, FEED.size);
 }
 
 // --- Рынок ---
