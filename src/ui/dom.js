@@ -36,6 +36,7 @@ export function openModal(html, onMount, { onClose, wide = false } = {}) {
   box.className = 'mbox' + (wide ? ' wide' : '');
   box.innerHTML = html;
   m.classList.add('on');
+  document.documentElement.classList.add('modal-open');
   onCloseCb = onClose || null;
   onMount?.(box, closeModal);
   return closeModal;
@@ -43,6 +44,7 @@ export function openModal(html, onMount, { onClose, wide = false } = {}) {
 
 export function closeModal() {
   $('#modal').classList.remove('on');
+  document.documentElement.classList.remove('modal-open');
   $('#mbox').innerHTML = '';
   const cb = onCloseCb;
   onCloseCb = null;
@@ -72,6 +74,7 @@ export function initModal() {
   $('#modal').addEventListener('click', (e) => {
     if (e.target.id === 'modal') closeModal();
   });
+  $('#mclose').addEventListener('click', closeModal);
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && $('#modal').classList.contains('on')) closeModal();
   });
