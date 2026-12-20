@@ -22,6 +22,7 @@ npm install
 npm run dev     # локально: http://localhost:5173/cs2/
 npm run build   # сборка в dist/
 npm run data    # перегенерировать src/data/*.json из ByMykel/CSGO-API
+npm run server:build  # сборка сервера → server/dist/worker.js (выкатка — docs/SERVER.md)
 ```
 
 Деплой: GitHub Actions (`.github/workflows/deploy.yml`) публикует `main` на GitHub Pages → https://yotonick.github.io/cs2/
@@ -43,16 +44,19 @@ src/
     craft.js       контракты 10→1 и 5 «Тайных» → нож, апгрейд (шанс), крафт наклеек
     games.js       мини-игры: краш, монетка, рулетка цветов
     progress.js    прогрессия: опыт и ранги, задания дня, недельный дроп, пропуск сезона, ачивки
+    battle.js      батлы: проверка комнаты, розыгрыш раундов (крутится на сервере)
   state/
     store.js       состояние игрока + localStorage + миграции сохранений
-    api.js         ЕДИНСТВЕННЫЙ вход для действий игрока (open, sell, бонусы...). Все функции async.
+    api.js         ЕДИНСТВЕННЫЙ вход для действий игрока (open, sell, бонусы, батлы, топ...). Все функции async.
+    net.js         запросы к серверу cs2-sim с подписью Telegram
   ui/              интерфейс; зовёт только state/api.js и читает store
-    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>)
+    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #battles, #battles/new, #battle/<id>, #top/<вкладка>)
     components/    itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), roulette, progressToasts (уведомления о ранге и ачивках)
     dom.js         esc(), money(), toast, модалки
   platform/        telegram.js — Telegram Mini App: вход, кнопка «Назад», вибрация, облачное сохранение (см. docs/TELEGRAM.md)
   audio/sfx.js     звуки: сэмплы из public/sounds (Kenney и SoundKit, CC0), раскладка в config.js → SOUND, см. docs/SOUNDS.md
   data/            сгенерированные JSON — руками не править
+server/            сервер на Cloudflare Workers + D1: профили, топ, живая лента, батлы (см. docs/SERVER.md)
 ```
 
 Правила:
@@ -67,7 +71,7 @@ src/
 
 ## Стек
 
-Vite 6 + чистый JS (ES-модули), без фреймворков. Игра живёт в Telegram как Mini App (бот @cs2casesimbot), сохранение — Telegram CloudStorage. Сервер (Supabase) — позже, для общих вещей: лидерборды, батлы, обмен (этап 6.5).
+Vite 6 + чистый JS (ES-модули), без фреймворков. Игра живёт в Telegram как Mini App (бот @cs2casesimbot), сохранение — Telegram CloudStorage. Сервер — Cloudflare Worker `cs2-sim` + D1 (`server/`, `docs/SERVER.md`): лидерборды, живая лента, батлы. Баланс и инвентарь пока у игрока.
 
 ## Данные
 

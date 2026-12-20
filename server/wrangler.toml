@@ -1,0 +1,9 @@
+# Для локальной проверки (npx wrangler dev -c server/wrangler.toml). На Cloudflare воркер выкатывается через API, см. docs/SERVER.md.
+name = "cs2-sim"
+main = "dist/worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cs2-sim"
+database_id = "local"

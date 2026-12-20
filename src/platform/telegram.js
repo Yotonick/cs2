@@ -7,6 +7,10 @@ const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null;
 // initData не пустая только когда страница реально открыта как Mini App
 export const inTelegram = !!(tg && tg.initData);
 export const tgUser = inTelegram ? tg.initDataUnsafe?.user || null : null;
+// Подписанные данные запуска — их проверяет наш сервер (заголовок Authorization: tma …)
+export const initData = inTelegram ? tg.initData : '';
+// Параметр из ссылки t.me/<бот>?startapp=… (например b_<id> — приглашение в батл)
+export const startParam = inTelegram ? tg.initDataUnsafe?.start_param || '' : '';
 const at = (v) => inTelegram && tg.isVersionAtLeast?.(v);
 
 // ---------- внешний вид ----------
@@ -26,6 +30,15 @@ export function initTelegram({ onBack }) {
 export function setBackButton(visible) {
   if (!at('6.1')) return;
   if (visible) tg.BackButton.show(); else tg.BackButton.hide();
+}
+
+// Поделиться ссылкой: в Telegram — окно выбора чата, в браузере — системное меню или копирование
+export async function shareLink(url, text) {
+  const share = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+  if (at('6.1')) return tg.openTelegramLink(share), 'shared';
+  if (navigator.share) { try { await navigator.share({ url, text }); return 'shared'; } catch { return ''; } }
+  await navigator.clipboard?.writeText(url);
+  return 'copied';
 }
 
 // ---------- вибрация ----------

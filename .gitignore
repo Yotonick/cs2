@@ -4,3 +4,6 @@ dist/
 *.log
 .env
 .env.*
+server/dist/
+server/.wrangler/
+server/.dev.vars

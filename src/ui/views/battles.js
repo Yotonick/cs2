@@ -1,0 +1,349 @@
+// Батлы: #battles (комнаты), #battles/new (создать), #battle/<id> (комната и анимация).
+// Батл разыгрывает сервер; клиент только показывает раунды по времени startAt, чтобы у всех игроков всё совпадало.
+
+import { BATTLE, TELEGRAM_BOT } from '../../config.js';
+import { CASES, RARITIES, getItem, imgUrl } from '../../core/catalog.js';
+import { activeEvent, eventCase } from '../../core/events.js';
+import { battleCase } from '../../core/battle.js';
+import { fillerItem } from '../../core/drop.js';
+import {
+  battleBots, battleCost, battleCreate, battleGet, battleJoin, battleLeave, battleList, caseCost, isOnline, myBattleId, settleBattle,
+} from '../../state/api.js';
+import { getState } from '../../state/store.js';
+import { shareLink } from '../../platform/telegram.js';
+import { sfx } from '../../audio/sfx.js';
+import { itemCard } from '../components/itemCard.js';
+import { $, confirmModal, esc, money, toast } from '../dom.js';
+
+const MODE = { classic: 'Обычный', reverse: 'Наоборот' };
+const MODE_HINT = { classic: 'Кто выбил дороже всех, забирает все предметы', reverse: 'Забирает тот, кто выбил дешевле всех' };
+
+async function run(fn, ok) {
+  try { const r = await fn(); ok?.(r); return r; } catch (err) { sfx.error(); toast(err.message, 'bad'); return null; }
+}
+
+const avatar = (p) => p?.photo
+  ? `<img class="av" src="${esc(p.photo)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'av',textContent:'${esc((p.name || '?')[0])}'}))">`
+  : `<i class="av ${p?.bot ? 'bot' : ''}">${p ? (p.bot ? 'BOT' : esc((p.name || '?')[0])) : '+'}</i>`;
+
+function offline(root) {
+  root.innerHTML = `<div class="sec"><h2>Батлы</h2></div>
+  <div class="panel offline">
+    <b>Батлы идут на общем сервере, поэтому работают только в Telegram</b>
+    <p class="mute">Там сервер узнаёт тебя по аккаунту. Открой игру через бота и зови друзей.</p>
+    <a class="btn" href="https://t.me/${esc(TELEGRAM_BOT)}?startapp" target="_blank" rel="noopener">Открыть в Telegram</a>
+  </div>`;
+}
+
+// ---------- список и создание ----------
+
+export function renderBattles(root, [tab = 'list']) {
+  if (!isOnline()) return offline(root);
+  root.innerHTML = `<div class="sec"><h2>Батлы</h2><span class="sub">Одинаковые кейсы, победитель забирает всё</span></div>
+  <div class="tabs" id="btabs"><button data-t="list" class="${tab !== 'new' ? 'on' : ''}">Комнаты</button><button data-t="new" class="${tab === 'new' ? 'on' : ''}">Создать</button></div>
+  <div id="bv"></div>`;
+  $('#btabs', root).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-t]');
+    if (b) location.hash = b.dataset.t === 'new' ? 'battles/new' : 'battles';
+  });
+  return tab === 'new' ? createView($('#bv', root)) : listView($('#bv', root));
+}
+
+function roomRow(b) {
+  const me = myBattleId();
+  const inRoom = b.players.some((p) => p.id === me);
+  const left = b.size - b.players.length;
+  const state = b.status === 'open' ? `Ждём ${left}` : b.startAt + b.cases.length * BATTLE.roundMs > Date.now() ? 'Идёт' : 'Завершён';
+  return `<a class="broom ${b.status}" href="#battle/${esc(b.id)}">
+    <div class="bcases">${b.cases.slice(0, 6).map((id) => { const c = battleCase(id); return c ? `<img src="${esc(imgUrl(c.img, 128))}" alt="" loading="lazy">` : ''; }).join('')}<span>${b.cases.length} ${b.cases.length === 1 ? 'кейс' : b.cases.length < 5 ? 'кейса' : 'кейсов'}</span></div>
+    <div class="bpl">${Array.from({ length: b.size }, (_, i) => avatar(b.players[i])).join('')}</div>
+    <div class="bmeta"><span class="tag">${MODE[b.mode]}</span><span class="${b.status === 'open' ? 'ok' : 'mute'}">${state}</span></div>
+    <div class="bcost"><small>Вход</small>${money(b.cost)}</div>
+    <span class="btn sm ${b.status === 'open' && !inRoom ? '' : 'ghost'}">${b.status === 'open' && !inRoom ? 'Войти' : inRoom ? 'Моя' : 'Смотреть'}</span>
+  </a>`;
+}
+
+function listView(el) {
+  el.innerHTML = `<div id="rooms"><div class="empty">Загружаем комнаты…</div></div>`;
+  let alive = true;
+  const load = async () => {
+    try {
+      const rows = await battleList();
+      if (!alive) return;
+      $('#rooms', el).innerHTML = rows.length
+        ? `<div class="brooms">${rows.map(roomRow).join('')}</div>`
+        : `<div class="empty">Сейчас открытых комнат нет.<br><a class="btn" href="#battles/new" style="margin-top:14px">Создать батл</a></div>`;
+    } catch (err) {
+      if (alive) $('#rooms', el).innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+    }
+  };
+  load();
+  const t = setInterval(load, 4000);
+  return () => { alive = false; clearInterval(t); };
+}
+
+let draft = { cases: [], size: 2, mode: 'classic' };
+
+function createView(el) {
+  const ec = eventCase(activeEvent());
+  const pool = [...(ec ? [ec] : []), ...CASES];
+  let query = '';
+  el.innerHTML = `<div class="panel bnew">
+    <div class="bnrow"><span class="mute">Игроков</span><div class="seg" id="bsize">${BATTLE.sizes.map((n) => `<button data-n="${n}">${n === 2 ? '1 на 1' : `${n} игрока`}</button>`).join('')}</div></div>
+    <div class="bnrow"><span class="mute">Режим</span><div class="seg" id="bmode">${BATTLE.modes.map((m) => `<button data-m="${m}">${MODE[m]}</button>`).join('')}</div></div>
+    <p class="mute bhint" id="bhint"></p>
+    <div class="bpicked" id="bpicked"></div>
+    <div class="row spread bgo"><div><small class="mute">Вход для каждого</small><div class="bsum" id="bsum"></div></div><button class="btn big" id="bcreate">Создать</button></div>
+  </div>
+  <div class="sec"><h2>Кейсы</h2><span class="sub">Каждый кейс — один раунд, до ${BATTLE.maxRounds}</span></div>
+  <div class="findrow toolbar"><input id="bq" placeholder="Поиск" aria-label="Поиск кейса"></div>
+  <div class="bpick" id="bpool"></div>`;
+
+  const drawPool = () => {
+    $('#bpool', el).innerHTML = pool.filter((c) => c.n.toLowerCase().includes(query.toLowerCase())).map((c) => `<button class="bpc" data-add="${esc(c.id)}">
+      <img src="${esc(imgUrl(c.img, 128))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span>${esc(c.n)}</span><b>${money(caseCost(c))}</b><i>+</i></button>`).join('');
+  };
+  const draw = () => {
+    draft.cases = draft.cases.filter((id) => battleCase(id));
+    el.querySelectorAll('#bsize button').forEach((b) => b.classList.toggle('on', +b.dataset.n === draft.size));
+    el.querySelectorAll('#bmode button').forEach((b) => b.classList.toggle('on', b.dataset.m === draft.mode));
+    $('#bhint', el).textContent = MODE_HINT[draft.mode];
+    $('#bpicked', el).innerHTML = draft.cases.length
+      ? draft.cases.map((id, i) => { const c = battleCase(id); return `<button class="bchip" data-rm="${i}" title="Убрать"><img src="${esc(imgUrl(c.img, 128))}" alt=""><span>${esc(c.n)}</span><i>×</i></button>`; }).join('')
+      : '<div class="mute bempty">Добавь кейсы из списка ниже</div>';
+    const cost = draft.cases.length ? battleCost(draft.cases) : 0;
+    $('#bsum', el).textContent = money(cost);
+    const btn = $('#bcreate', el);
+    btn.disabled = !draft.cases.length || getState().balance + 1e-9 < cost;
+    btn.textContent = draft.cases.length && getState().balance + 1e-9 < cost ? 'Не хватает денег' : 'Создать';
+  };
+
+  el.addEventListener('click', async (e) => {
+    const n = e.target.closest('[data-n]');
+    if (n) { draft.size = +n.dataset.n; sfx.toggle(); return draw(); }
+    const m = e.target.closest('[data-m]');
+    if (m) { draft.mode = m.dataset.m; sfx.toggle(); return draw(); }
+    const a = e.target.closest('[data-add]');
+    if (a) {
+      if (draft.cases.length >= BATTLE.maxRounds) { sfx.error(); return toast(`Не больше ${BATTLE.maxRounds} кейсов`, 'bad'); }
+      draft.cases.push(a.dataset.add); sfx.click(); return draw();
+    }
+    const r = e.target.closest('[data-rm]');
+    if (r) { draft.cases.splice(+r.dataset.rm, 1); sfx.toggle(); return draw(); }
+    if (e.target.closest('#bcreate')) {
+      const btn = $('#bcreate', el);
+      btn.disabled = true;
+      const b = await run(() => battleCreate(draft));
+      if (b) { sfx.coin(); location.hash = 'battle/' + b.id; } else draw();
+    }
+  });
+  $('#bq', el).addEventListener('input', (e) => { query = e.target.value; drawPool(); });
+  drawPool();
+  draw();
+}
+
+// ---------- комната ----------
+
+export function renderBattle(root, [id]) {
+  if (!isOnline()) return offline(root);
+  root.innerHTML = `<a class="back" href="#battles">← Все батлы</a><div id="room"><div class="empty">Загружаем батл…</div></div>`;
+  const el = $('#room', root);
+  let b = null, alive = true, poll = 0, raf = 0, built = false, shownRound = -1, finished = false, revealed = false;
+
+  const load = async () => {
+    try {
+      const nb = await battleGet(id);
+      if (!alive) return;
+      const changed = !b || nb.status !== b.status || nb.players.length !== b.players.length;
+      b = nb;
+      if (b.status === 'closed') {
+        const r = settleBattle(b);
+        if (r?.refund) toast(`Батл отменён, вернули ${money(r.refund)}`);
+      }
+      if (changed) { built = false; render(); }
+      if (b.status !== 'open') clearInterval(poll);
+    } catch (err) {
+      if (alive && !b) el.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+    }
+  };
+
+  const me = myBattleId();
+  const myIdx = () => b.players.findIndex((p) => p.id === me);
+
+  function head() {
+    const pot = b.result ? b.result.pot : null;
+    return `<div class="panel bhead">
+      <div class="bcases big">${b.cases.map((cid, i) => { const c = battleCase(cid); return `<div class="bcase" data-r="${i}"><img src="${esc(imgUrl(c?.img || '', 128))}" alt=""><small>${i + 1}</small></div>`; }).join('')}</div>
+      <div class="bhmeta"><span class="tag">${MODE[b.mode]}</span><span class="mute">${esc(MODE_HINT[b.mode])}</span></div>
+      <div class="bhnums"><div><small class="mute">Вход</small><b>${money(b.cost)}</b></div><div><small class="mute">Банк</small><b id="bpot">${pot === null ? money(b.cost * b.size) : '—'}</b></div><div><small class="mute">Раунд</small><b id="bround">—</b></div></div>
+    </div>`;
+  }
+
+  function render() {
+    if (!b) return;
+    const creator = b.creator === me;
+    const inRoom = myIdx() >= 0;
+    let actions = '';
+    if (b.status === 'open') {
+      const left = b.size - b.players.length;
+      actions = `<div class="bact">
+        ${!inRoom ? `<button class="btn big" id="bjoin">Войти за ${money(b.cost)}</button>` : ''}
+        ${inRoom ? `<button class="btn" id="binvite">Позвать друга</button>` : ''}
+        ${creator ? `<button class="btn ghost" id="bbots">Добавить ${left === 1 ? 'бота' : 'ботов'}</button>` : ''}
+        ${inRoom ? `<button class="btn red" id="bleave">${creator ? 'Отменить батл' : 'Выйти'}</button>` : ''}
+      </div>
+      <p class="mute bwait">${inRoom ? `Ждём ещё ${left}. Комната закроется через ${Math.max(1, Math.ceil((b.created + BATTLE.expireMs - Date.now()) / 60000))} мин, тогда деньги вернутся.` : 'Деньги за вход списываются сразу; если батл не начнётся, они вернутся.'}</p>`;
+    }
+    if (b.status === 'closed') actions = `<div class="empty">Батл отменён.<br><a class="btn" href="#battles/new" style="margin-top:14px">Создать новый</a></div>`;
+
+    el.innerHTML = head() + `<div class="bwin" id="bwin" hidden></div>
+    <div class="bcols" style="--n:${b.size}">${Array.from({ length: b.size }, (_, i) => {
+      const p = b.players[i];
+      return `<div class="bcol ${p && p.id === me ? 'me' : ''}" data-p="${i}">
+        <div class="bph">${avatar(p)}<span class="bname">${p ? esc(p.name) : 'Свободно'}</span><b class="btot" data-tot="${i}">${p && b.status !== 'open' ? '$0.00' : ''}</b></div>
+        <div class="reel" data-reel="${i}">${p ? '' : '<div class="reelwait">?</div>'}</div>
+        <div class="bdrops" data-drops="${i}"></div>
+      </div>`;
+    }).join('')}</div>` + actions;
+    built = true;
+    shownRound = -1;
+  }
+
+  // Лента раунда: вертикальная полоска предметов, едет вниз и останавливается на выпавшем
+  const CELL = 74, CELLS = 28, WIN = 24;
+  function spinReel(reel, c, inst, ms) {
+    const cells = [];
+    for (let i = 0; i < CELLS; i++) {
+      const id = i === WIN ? inst.id : fillerItem(c).id;
+      const it = getItem(id);
+      const gold = it.r === 4 && i !== WIN;
+      cells.push(`<div class="rc" style="--rc:${RARITIES[it.r].color}">${gold ? '<span class="gq">★</span>' : `<img src="${esc(imgUrl(it.img, 128))}" alt="">`}</div>`);
+    }
+    reel.innerHTML = `<div class="rstrip">${cells.join('')}</div><i class="rline"></i>`;
+    const strip = reel.firstElementChild;
+    const mid = reel.clientHeight / 2 - CELL / 2;
+    const target = mid - WIN * CELL + (Math.random() * 30 - 15);
+    strip.style.transform = `translateY(${mid - CELL}px)`;
+    if (ms <= 0) { strip.style.transform = `translateY(${mid - WIN * CELL}px)`; return; }
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      strip.style.transition = `transform ${ms}ms cubic-bezier(.1,.65,.15,1)`;
+      strip.style.transform = `translateY(${target}px)`;
+      setTimeout(() => { strip.style.transition = 'transform .25s'; strip.style.transform = `translateY(${mid - WIN * CELL}px)`; }, ms + 30);
+    }));
+  }
+
+  function showResult(reel, inst, price) {
+    const it = getItem(inst.id);
+    reel.innerHTML = `<div class="rres" style="--rc:${RARITIES[it.r].color}"><img src="${esc(imgUrl(it.img, 128))}" alt=""><b>${money(price)}</b></div>`;
+  }
+
+  // Таймлайн по часам: до startAt — отсчёт, потом раунды по roundMs, потом итог
+  function tick() {
+    if (!alive) return;
+    raf = requestAnimationFrame(tick);
+    if (!b || !built || b.status !== 'done' || finished) return;
+    const now = Date.now();
+    const R = b.cases.length, spinMs = BATTLE.roundMs - 1300;
+    const el2 = (s) => el.querySelector(s);
+    if (now < b.startAt) {
+      el2('#bround').textContent = `через ${Math.ceil((b.startAt - now) / 1000)}`;
+      if (shownRound !== -2) {
+        shownRound = -2;
+        el.querySelectorAll('[data-reel]').forEach((r) => { r.innerHTML = '<div class="reelwait">Старт</div>'; });
+      }
+      return;
+    }
+    const k = Math.floor((now - b.startAt) / BATTLE.roundMs);
+    const into = (now - b.startAt) % BATTLE.roundMs;
+    const { rounds } = b.result;
+    const totalsAt = (upto) => b.players.map((_, p) => rounds.slice(0, upto).reduce((s, r) => s + r[p].price, 0));
+
+    if (k >= R) { finish(); return; }
+    if (k !== shownRound) {
+      // Новый раунд (или зашли в середине — прошлые раунды показываем сразу)
+      shownRound = k;
+      el.querySelectorAll('.bcase').forEach((c) => { const r = +c.dataset.r; c.classList.toggle('on', r === k); c.classList.toggle('past', r < k); });
+      el2('#bround').textContent = `${k + 1} / ${R}`;
+      const c = battleCase(b.cases[k]);
+      b.players.forEach((_, p) => {
+        el.querySelector(`[data-drops="${p}"]`).innerHTML = rounds.slice(0, k).map((r) => dropTile(r[p])).reverse().join('');
+        el.querySelector(`[data-tot="${p}"]`).textContent = money(totalsAt(k)[p]);
+        const late = into > 400;
+        spinReel(el.querySelector(`[data-reel="${p}"]`), c, rounds[k][p].inst, late ? 0 : spinMs - into);
+      });
+      if (into <= 400) sfx.open();
+      revealed = false;
+    }
+    if (!revealed && into >= spinMs + 250) {
+      revealed = true;
+      b.players.forEach((_, p) => showResult(el.querySelector(`[data-reel="${p}"]`), rounds[k][p].inst, rounds[k][p].price));
+      b.players.forEach((_, p) => { el.querySelector(`[data-tot="${p}"]`).textContent = money(totalsAt(k + 1)[p]); });
+      const mi = myIdx();
+      const best = Math.max(...rounds[k].map((d) => getItem(d.inst.id).r));
+      sfx.reveal(mi >= 0 ? getItem(rounds[k][mi].inst.id).r : best);
+    }
+  }
+
+  const dropTile = (d) => {
+    const it = getItem(d.inst.id);
+    return `<div class="bd" style="--rc:${RARITIES[it.r].color}"><img src="${esc(imgUrl(it.img, 128))}" alt="" loading="lazy"><b>${money(d.price)}</b></div>`;
+  };
+
+  function finish() {
+    finished = true;
+    const { rounds, totals, winner, pot } = b.result;
+    el.querySelectorAll('.bcase').forEach((c) => { c.classList.remove('on'); c.classList.add('past'); });
+    el.querySelector('#bround').textContent = 'итог';
+    el.querySelector('#bpot').textContent = money(pot);
+    b.players.forEach((_, p) => {
+      el.querySelector(`[data-drops="${p}"]`).innerHTML = rounds.map((r) => dropTile(r[p])).reverse().join('');
+      el.querySelector(`[data-tot="${p}"]`).textContent = money(totals[p]);
+      const reel = el.querySelector(`[data-reel="${p}"]`);
+      reel.innerHTML = p === winner ? `<div class="reelwin">Победа<b>${money(pot)}</b></div>` : `<div class="reelwait lost">${money(totals[p])}</div>`;
+      el.querySelector(`[data-p="${p}"]`).classList.add(p === winner ? 'won' : 'lost');
+    });
+    const w = b.players[winner];
+    const res = settleBattle(b);
+    const mi = myIdx();
+    const banner = $('#bwin', el);
+    banner.hidden = false;
+    if (res?.won || (mi >= 0 && mi === winner)) {
+      sfx.coins();
+      banner.className = 'bwin me';
+      banner.innerHTML = `<b>Ты победил!</b><span>${rounds.flat().length} предметов на ${money(pot)} уже в инвентаре</span><a class="btn" href="#inventory">В инвентарь</a>`;
+    } else {
+      banner.className = 'bwin';
+      banner.innerHTML = `<b>Победил ${esc(w.name)}</b><span>Забирает всё: ${money(pot)}</span>${mi >= 0 ? '<a class="btn" href="#battles/new">Ещё батл</a>' : ''}`;
+    }
+    if (res?.won) {
+      // Показать, что пришло
+      $('#bwin', el).insertAdjacentHTML('beforeend', `<div class="items small">${res.items.slice(0, 12).map((x) => itemCard(x)).join('')}</div>`);
+    }
+  }
+
+  el.addEventListener('click', async (e) => {
+    if (e.target.closest('#bjoin')) {
+      e.target.disabled = true;
+      const nb = await run(() => battleJoin(id));
+      if (nb) { sfx.coin(); b = nb; built = false; render(); if (b.status !== 'open') clearInterval(poll); } else e.target.disabled = false;
+    }
+    if (e.target.closest('#bbots')) {
+      const nb = await run(() => battleBots(id));
+      if (nb) { b = nb; built = false; render(); clearInterval(poll); }
+    }
+    if (e.target.closest('#binvite')) {
+      const r = await shareLink(`https://t.me/${TELEGRAM_BOT}?startapp=b_${id}`, `Залетай ко мне в батл на ${money(b.cost)}`);
+      if (r === 'copied') toast('Ссылка скопирована');
+    }
+    if (e.target.closest('#bleave')) {
+      if (!(await confirmModal(b.creator === me ? 'Отменить батл? Деньги вернутся.' : 'Выйти из комнаты? Деньги вернутся.', 'Да'))) return;
+      const nb = await run(() => battleLeave(id));
+      if (nb) { toast(`Вернули ${money(nb.cost)}`); location.hash = 'battles'; }
+    }
+  });
+
+  load();
+  poll = setInterval(load, BATTLE.pollMs);
+  raf = requestAnimationFrame(tick);
+  return () => { alive = false; clearInterval(poll); cancelAnimationFrame(raf); };
+}

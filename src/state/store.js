@@ -6,7 +6,7 @@ import { getItem } from '../core/catalog.js';
 import { rollPattern } from '../core/drop.js';
 import { rankOf } from '../core/progress.js';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 const fresh = () => ({
   v: SAVE_VERSION,
@@ -22,6 +22,7 @@ const fresh = () => ({
     games: { bets: 0, wagered: 0, won: 0 },
     drops: { classified: 0, covert: 0, knives: 0 }, // выбито из кейсов: «Засекреченное»+, «Тайное»+, ★ (без наклеек)
     stickers: 0, marketBuys: 0,
+    battles: { played: 0, won: 0, wonSum: 0 }, // батлы (этап 7)
   },
   // Прогрессия (этап 5): опыт, ранг (уже выданный), ачивки, задания дня, недельный дроп, сезон, промокоды
   progress: {
@@ -39,6 +40,7 @@ const fresh = () => ({
   lots: [],         // свои лоты на рынке { uid, inst, price, t }
   orders: [],       // ордера на покупку { uid, id, w, price, t } — деньги зарезервированы
   trades: [],       // последние сделки { t, type, id, price }
+  battles: {},      // батлы, за которые заплачено и которые ещё не рассчитаны { id: { cost, t } }
   market: { lastTick: 0 }, // до какого тика обработаны лоты и ордера
   settings: { fast: false, sound: true, vibro: true, openCount: 1 },
   createdAt: Date.now(),
@@ -85,6 +87,8 @@ function migrate(s) {
     s.progress.rank = rankOf(s.progress.xp).rank;
   }
   s.stats.drops = { ...base.stats.drops, ...s.stats.drops };
+  s.stats.battles = { ...base.stats.battles, ...s.stats.battles };
+  // v5 → v6: батлы (этап 7) — хватает пустого списка по умолчанию
   s.v = SAVE_VERSION;
   return s;
 }
