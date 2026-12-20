@@ -1,0 +1,249 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Макет F: как caser</title>
+<link rel="preconnect" href="https://fonts.gstatic.com"><link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@300;400;500;600;700;800&family=Fira+Sans+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;min-width:0} img{display:block;max-width:100%} button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}
+:root{--r0:#4b69ff;--r1:#8847ff;--r2:#d32ce6;--r3:#eb4b4b;--r4:#e4ae39;--teal:#3fd3e6;--grn:#2fd66e}
+body{background:#3b4250;color:#fff;font:400 16px/1.3 "Fira Sans",system-ui,sans-serif;min-height:100vh}
+/* размытый «сценический» фон страницы, как у caser (свой, без чужих картинок) */
+.bg{position:fixed;inset:-60px;z-index:-1;filter:blur(38px);background:
+  radial-gradient(40% 30% at 15% 20%,#c9a089 0%,transparent 70%),
+  radial-gradient(45% 35% at 85% 35%,#8a3b3b 0%,transparent 70%),
+  radial-gradient(60% 40% at 50% 80%,#6f7f99 0%,transparent 70%),
+  radial-gradient(50% 40% at 20% 75%,#4d5a70 0%,transparent 70%),
+  linear-gradient(180deg,#7d8aa0 0%,#596379 45%,#3a4252 100%)}
+.bg::after{content:"";position:absolute;inset:0;background:rgba(20,24,32,.25)}
+
+.mk{display:flex;gap:6px;align-items:center;padding:8px 12px;background:#000;font-size:12px;color:#999;overflow-x:auto}
+.mk b{color:#fff;white-space:nowrap}.mk button{padding:5px 10px;border-radius:6px;background:#222;white-space:nowrap;font-weight:600}.mk button.on{background:#fff;color:#000}
+
+/* шапка: тёмно-серая с точечным узором */
+header{position:sticky;top:0;z-index:20}
+.top{height:72px;display:flex;align-items:center;gap:10px;padding:0 12px;background-color:#33363b;
+  background-image:radial-gradient(#45494f 1.6px,transparent 1.8px);background-size:9px 9px;border-bottom:2px solid #55595f}
+.logo{display:flex;align-items:center;gap:8px;margin-right:auto;font:italic 800 26px/1 "Fira Sans Condensed";letter-spacing:.02em;text-transform:uppercase}
+.logo i{width:26px;height:26px;background:linear-gradient(135deg,#f3b13a,#d0811b);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.wal{display:flex;flex-direction:column;align-items:center;justify-content:center;height:46px;padding:0 12px;border:2px solid var(--grn);background:#1f4a30;color:var(--grn);font:700 13px/1.05 "Fira Sans Condensed";text-transform:uppercase}
+.wal b{font-size:18px;color:#fff}
+.burger{width:44px;height:44px;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:0 6px}
+.burger i{height:3px;background:#fff;border-radius:1px}
+.tabs{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#2c2f34}
+.tabs .srch{width:40px;height:40px;display:flex;align-items:center;justify-content:center}
+.tabs .srch svg{width:28px;height:28px}
+.tab{flex:1;height:42px;display:flex;align-items:center;justify-content:center;font:600 19px "Fira Sans Condensed";text-transform:uppercase;letter-spacing:.02em;background:#4a4f57;border:2px solid #60656d;color:#fff}
+.tab.on{background:#2f6f78;border-color:#4b8d96;color:var(--teal)}
+
+/* баннер ивента */
+.ban{position:relative;height:60px;display:flex;align-items:center;padding:0 16px;overflow:hidden;background:#111;font:400 24px "Fira Sans";text-transform:uppercase}
+.ban em{font-style:normal;color:#f04a4a;margin-left:8px}
+.ban img{position:absolute;right:-10px;top:-40px;height:150px;opacity:.75;filter:blur(1px)}
+.ban::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#111 40%,transparent)}
+.ban span{position:relative;z-index:1}
+
+/* лента */
+.live{display:flex;height:106px;background:#2a2d32}
+.lv1{flex:0 0 92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#3a3e45;font:600 20px "Fira Sans"}
+.lv1 svg{width:34px;height:34px;color:var(--teal)}
+.lv2{flex:0 0 62px;display:flex;flex-direction:column;background:#2f3338}
+.lv2 div{flex:1;display:flex;align-items:center;justify-content:center}
+.lv2 div.on{background:#2f6f78}
+.lv2 svg{width:24px;height:24px}
+.lfeed{flex:1;display:flex;overflow:hidden}
+.ft{flex:0 0 108px;position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#5c5e61,#3e4044);border-right:1px solid #2a2d32}
+.ft img{width:86px;height:64px;object-fit:contain}
+.ft::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--rc)}
+
+main{padding:0 15px 40px;max-width:1200px;margin:0 auto}
+.h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:34px 0 16px}
+.h h2{font:300 31px/1.05 "Fira Sans";text-transform:uppercase;letter-spacing:.01em}
+.h .sub{font:500 14px "Fira Sans";color:#e6e6e6;text-align:right}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+
+/* плитка кейса */
+.cc{position:relative;display:block;background:rgba(40,44,54,.85);overflow:hidden}
+.cc .art{position:relative;aspect-ratio:1/0.78;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#5f6062 0%,#4a4b4e 60%,#3f4043 100%);border:1px solid #6a6b6e;border-bottom:0}
+.cc .art img{width:86%;filter:drop-shadow(0 10px 10px rgba(0,0,0,.45))}
+.cc .info{padding:12px 15px 14px;border-top:2px solid #2a2d33}
+.cc .nm{font:400 17px "Fira Sans";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc .pr{display:flex;align-items:center;gap:7px;margin-top:6px;font:400 21px "Fira Sans"}
+.cc .pr s{font-size:14px;color:#b9bcc2}
+.coin{width:19px;height:19px}
+.lim{position:absolute;left:0;top:6px;z-index:2;padding:4px 9px;background:#ef4b4b;font:600 16px "Fira Sans Condensed";text-transform:uppercase;letter-spacing:.02em;
+  box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+.lim.sale{background:var(--grn);color:#0d2716}
+.lim.new{background:#e8862a}
+.tm{position:absolute;right:8px;top:9px;z-index:2;display:flex;align-items:center;gap:4px;font:500 15px "Fira Sans";font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.tm svg{width:16px;height:16px}
+.more{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:60px;margin-top:18px;background:rgba(40,44,54,.85);font:600 20px "Fira Sans Condensed";text-transform:uppercase;letter-spacing:.03em}
+
+/* зелёная секция, как ARMORY */
+.green{margin:34px -15px 0;padding:0 15px 24px;background:linear-gradient(180deg,#17663f,#0f4d2f);border-top:3px solid var(--grn)}
+.green .h{padding-top:26px}
+.flag{padding:8px 26px 8px 34px;background:var(--grn);color:#0d2716;font:500 28px "Fira Sans";text-transform:uppercase;clip-path:polygon(18px 0,100% 0,100% 100%,18px 100%,0 50%)}
+
+/* недельный дроп */
+.weekly{margin-top:34px;background:#c97a1f;padding:0 0 24px;position:relative;overflow:hidden;border-top:8px solid #f39a2a}
+.weekly::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 120px,rgba(255,160,40,.25) 120px 190px,transparent 190px 320px)}
+.weekly > *{position:relative}
+.weekly h3{text-align:center;font:500 40px "Fira Sans";text-transform:uppercase;padding:34px 10px 20px}
+.weekly .rib{margin:0 26px;padding:12px;background:#f39a2a;color:#3a1b05;text-align:center;font:700 24px "Fira Sans Condensed";text-transform:uppercase;clip-path:polygon(0 0,100% 0,94% 100%,6% 100%)}
+.weekly p{text-align:center;padding:16px 24px 20px;font-size:17px}
+.wq{display:flex;gap:14px;overflow-x:auto;padding:0 24px 8px;scrollbar-width:none}
+.wq div{flex:0 0 140px;height:200px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#4a2a0c,#6b3a10);border:6px solid #4d4d4d;font:800 96px "Fira Sans";color:#e06a1e;text-shadow:0 6px 10px rgba(0,0,0,.4)}
+.weekly .bar{margin:14px 24px 0;height:10px;background:rgba(0,0,0,.25)}.weekly .bar i{display:block;height:100%;width:62%;background:#ffd08a}
+.weekly .bt{display:block;margin:22px auto 0;width:70%;height:58px;border:2px solid var(--grn);background:#1f4a30;color:var(--grn);font:600 26px "Fira Sans Condensed";text-transform:uppercase}
+
+/* страница кейса */
+.cpage{position:relative;overflow:hidden;min-height:100vh}
+.cbg{position:absolute;inset:-80px;z-index:0;background-size:cover;background-position:center;filter:blur(40px) saturate(1.1) brightness(.75);transform:scale(1.2)}
+.cpage::before{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,rgba(60,30,25,.35),rgba(40,30,30,.55) 60%,rgba(30,28,32,.7))}
+.cin{position:relative;z-index:1;padding:14px 15px 40px;max-width:1200px;margin:0 auto}
+.ctop{display:flex;justify-content:space-between}
+.backb{display:flex;align-items:center;gap:12px;height:48px;padding:0 18px;background:rgba(30,20,20,.65);font:400 19px "Fira Sans";text-transform:uppercase}
+.backb svg,.snd svg{width:22px;height:22px}
+.snd{width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:rgba(30,20,20,.65)}
+.cimg{display:flex;justify-content:center;padding:40px 0 30px}
+.cimg img{width:78%;max-width:440px;filter:drop-shadow(0 24px 22px rgba(0,0,0,.5))}
+.limbar{position:relative;display:flex;justify-content:center;margin-top:4px}
+.limbar::before{content:"";position:absolute;left:-15px;right:-15px;top:50%;height:3px;background:#ef4b4b;opacity:.8}
+.limbar div{position:relative;display:flex;align-items:center;gap:10px;padding:8px 18px;background:#ef4b4b;font:600 20px "Fira Sans Condensed";text-transform:uppercase;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.limbar svg{width:20px;height:20px}
+.cname{text-align:center;font:600 34px "Fira Sans Condensed";text-transform:uppercase;padding:18px 0 14px;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+.mult{display:flex;justify-content:center;gap:8px;margin-bottom:12px}
+.mult button{width:48px;height:40px;background:rgba(30,30,36,.6);border:2px solid rgba(255,255,255,.15);font:600 17px "Fira Sans Condensed"}
+.mult button.on{border-color:var(--grn);color:var(--grn);background:#1f4a30}
+.open{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto;width:min(100%,460px);height:62px;border:2px solid var(--grn);background:linear-gradient(180deg,#1f5a39,#174a2e);color:var(--grn);
+  font:600 26px "Fira Sans Condensed";text-transform:uppercase;letter-spacing:.02em;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.open b{color:#fff;font-weight:600}
+.cgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 15px;margin-top:30px}
+.ci .t{position:relative;aspect-ratio:1/0.75;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#77787b 0%,#5a5b5e 55%,#4a4b4e 100%)}
+.ci .t img{width:84%;max-height:78%;object-fit:contain;filter:drop-shadow(0 6px 6px rgba(0,0,0,.35))}
+.ci .t::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:var(--rc)}
+.ci .i{position:absolute;left:8px;top:8px;width:20px;height:20px;border-radius:50%;border:1.6px solid rgba(255,255,255,.35);font:600 12px/16px "Fira Sans";text-align:center;color:rgba(255,255,255,.45)}
+.ci .ch{position:absolute;right:8px;top:8px;font:500 15px "Fira Sans";font-variant-numeric:tabular-nums}
+.ci .w{margin-top:8px;font:600 17px "Fira Sans";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci .s{font:400 16px "Fira Sans";color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci.gold .t{font:800 60px "Fira Sans";color:var(--r4)}
+
+@media(min-width:760px){
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cgrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .green{margin:34px 0 0}
+}
+@media(max-width:440px){.lim{font-size:14px;padding:3px 7px}.tm{font-size:13px;right:6px;top:8px}.tm svg{width:14px;height:14px}.ci .w{font-size:15px}.ci .s{font-size:14px}.ci .ch{font-size:13px}.cc .nm{font-size:15px}.cc .pr{font-size:19px}}
+.cc.snow::before{content:"";position:absolute;left:-4px;top:-7px;width:58%;height:12px;z-index:3;border-radius:8px 14px 2px 2px;
+  background:linear-gradient(180deg,#fff,#dfe6ee);box-shadow:0 2px 2px rgba(0,0,0,.2)}
+.cc.snow{overflow:visible}
+.flakes{position:fixed;inset:0;z-index:0;pointer-events:none;background-image:
+  radial-gradient(2px 2px at 20px 30px,rgba(255,255,255,.7),transparent),radial-gradient(3px 3px at 120px 80px,rgba(255,255,255,.5),transparent),
+  radial-gradient(2px 2px at 220px 150px,rgba(255,255,255,.6),transparent),radial-gradient(3px 3px at 300px 40px,rgba(255,255,255,.4),transparent),
+  radial-gradient(2px 2px at 80px 200px,rgba(255,255,255,.5),transparent);background-size:340px 240px;animation:fl 18s linear infinite}
+@keyframes fl{to{background-position:60px 240px}}
+@media (prefers-reduced-motion:reduce){.flakes{animation:none}}
+main,.live,.tabs,.ban,.weekly{position:relative;z-index:1}
+.scr[hidden]{display:none}
+</style></head><body>
+<div class="bg"></div><div class="flakes"></div>
+<div class="mk"><b>Макет F · как caser</b><button class="on" data-s="home">Главная</button><button data-s="case">Страница кейса</button></div>
+<header>
+  <div class="top">
+    <div class="logo"><i></i>Case Sim</div>
+    <div class="wal"><span>Баланс</span><b>$110.58</b></div>
+    <div class="burger"><i></i><i></i><i></i></div>
+  </div>
+</header>
+
+<section class="scr" id="home">
+  <div class="tabs">
+    <div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></div>
+    <div class="tab on">Все кейсы</div><div class="tab">Капсулы</div>
+  </div>
+  <div class="ban" id="ban"></div>
+  <div class="live">
+    <div class="lv1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="10" r="2"/><path d="M12 12v9M8 14a6 6 0 1 1 8 0M5.5 16.5a9.5 9.5 0 1 1 13 0"/></svg>3 830</div>
+    <div class="lv2"><div class="on"><svg viewBox="0 0 24 24" fill="var(--teal)"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg></div><div><svg viewBox="0 0 24 24" fill="#8b8f96"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 3 2 4 3 4-1-4 0-7 0-10z"/></svg></div></div>
+    <div class="lfeed" id="feed"></div>
+  </div>
+  <main>
+    <div class="h"><h2>Новогодний ивент</h2></div>
+    <div class="grid" id="evg"></div>
+
+    <div class="green">
+      <div class="h"><h2>Дроп недели</h2><span class="flag">−15%</span></div>
+      <div class="grid" id="hot"></div>
+    </div>
+
+    <div class="h"><h2>Все кейсы</h2></div>
+    <div class="grid" id="all"></div>
+    <button class="more">Показать ещё <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 9l7 7 7-7"/></svg></button>
+
+    <div class="h"><h2>Капсулы</h2></div>
+    <div class="grid" id="caps"></div>
+  </main>
+  <div class="weekly">
+    <h3>Недельный дроп</h3>
+    <div class="rib">Открой награды</div>
+    <p>Набери 200 опыта за неделю: открывай кейсы, делай контракты и апгрейды. Обновляется каждые 7 дней.</p>
+    <div class="wq"><div>?</div><div>?</div><div>?</div><div>?</div></div>
+    <div class="bar"><i></i></div>
+    <button class="bt">124 / 200 XP</button>
+  </div>
+</section>
+
+<section class="scr cpage" id="case" hidden>
+  <div class="cbg" id="cbg"></div>
+  <div class="cin">
+    <div class="ctop">
+      <button class="backb"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M15 5l-7 7 7 7"/></svg>К кейсам</button>
+      <button class="snd"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" stroke="#fff" stroke-width="2" fill="none"/></svg></button>
+    </div>
+    <div class="cimg"><img id="cimg" alt=""></div>
+    <div class="limbar"><div id="climt"></div></div>
+    <div class="cname" id="cname"></div>
+    <div class="mult"><button class="on">x1</button><button>x2</button><button>x3</button><button>x4</button><button>x5</button></div>
+    <button class="open" id="open"></button>
+    <div class="cgrid" id="cgrid"></div>
+  </div>
+</section>
+<script>
+const D={"p": "https://community.akamai.steamstatic.com/economy/image/", "ev": {"id": "event-newyear-2027", "n": "Зимний кейс", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjx-UnoUwniocSwrHFkvqbgafw-JKHKWTGSw7wmtOMxTX2yw0ki5DyGm4ugcirGPQ4nC5B3EbNetw74zIMdBc4CJw", "cost": 3.81, "s": "out"}, "evTo": "2027-01-14", "cases": [{"id": "crate-7007", "n": "Fever Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frncVtqv7MPE8JaHHCj_Dl-wk4-NtFirikURy4jiGwo2udHqVaAEjDZp3EflK7EeSMnMs4w", "cost": 6.44, "s": "out"}, {"id": "crate-7003", "n": "Gallery Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frnYVuPD5baE6IfTFCmSRme0j5eU5SXrjkRwmt2rWnoqhdnjEPQQiDpRxTflK7EePRV2-Kg", "cost": 2.77, "s": "out"}, {"id": "crate-4904", "n": "Kilowatt Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frnEVvqf_a6VoIfGSXz7Hlbwg57QwSS_mxhl15jiGyN37c3_GZw91W8BwRflK7EfKsa2sfw", "cost": 3.37, "s": "new"}, {"id": "crate-4880", "n": "Revolution Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frnAVvfb6aqduc_TFVjTCxbx05OU4S3jilE9w4DzRnImtIy2Sa1JzDJEhRPlK7EcO4U8gfA", "cost": 2.95, "s": "drop"}, {"id": "crate-4846", "n": "Recoil Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frnMVu6b-avA-JqSSCjSWwuhz47U9TCzlxh9yt2WGnNqgIi-fbgUkWMNxFPlK7EdIJF6a2Q", "cost": 2.81, "s": "out"}, {"id": "crate-4818", "n": "Dreams & Nightmares Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frnIV7Kb5OaU-JqfHDzXFle0u4LY8Gy_kkRgisGzcm4v4J3vDOAQmDMdyRvlK7EcmeCU3yw", "cost": 7.97, "s": "out"}, {"id": "crate-4790", "n": "Operation Riptide Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3sVtvD2O_Q9dqfEXTWSlepz4bA5THnikx915z6BytmuIHiXaAdyDpEhTflK7EdW-TaRMg", "cost": 6.31, "s": "drop"}, {"id": "crate-4747", "n": "Snakebite Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3oVvvT4bfI4dvTLCGTCmLl16ec7TX_mk08k42iHwtqscy-WPVUmCZJ4R_lK7Ed8Q6OYtw", "cost": 3.47, "s": "out"}, {"id": "crate-4717", "n": "Operation Broken Fang Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3UVu6P-MPQ0dKbCVzLGx7wgtbM6S3jhw0V25m-EnNj7JS7GaQ4nD8QiRflK7EfH0YGFHg", "cost": 2.52, "s": "out"}, {"id": "crate-4698", "n": "Fracture Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3QV7aD7OP01IfbGDzPCmbsm4LU5GnvkzUsi4WvUmIqtci_CPQNyApsjE_lK7EfrhW545A", "cost": 3.42, "s": "drop"}, {"id": "crate-4695", "n": "Prisma 2 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3cV6vT9avBvefWWDDGTxbZ14rhsTX7qkE90sDiHwt2pdC-TblJ2DsB1QPlK7Ee9riHKAA", "cost": 6.16, "s": "out"}, {"id": "crate-4669", "n": "CS20 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3YVvfD9aqVveKaQDDKSl7134bg_HH3hlBty6z7Vn9v6eXmeZgBxWJd0EflK7Efs4hZiKQ", "cost": 2.79, "s": "out"}, {"id": "crate-4620", "n": "Shattered Web Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3EVvKD6MKU_cKPKXWHFxLkls7FsSnDqwUl_sWTczoqheHifbwMmD5F1RvlK7Ec_KL6Q_A", "cost": 3.92, "s": "out"}, {"id": "crate-4598", "n": "Prisma Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3AV6aD8O6BpdKKQVmPEwr1zs-c8Tnngl09w52zTmY2sc3jBag8jXpohE_lK7Ede7E2Kfw", "cost": 6.44, "s": "out"}, {"id": "crate-4548", "n": "Danger Zone Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3MVv_H4a6FucPPBWjDIkbdz4rg4Syyyxxsi5mzRntuvJCqVbwAgDZBwRPlK7EcZJ5GkQA", "cost": 2.68, "s": "out"}, {"id": "crate-4482", "n": "Horizon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr3IV6vSrbfw8eaiWCjWVkewgseM9TXyxl0wi6mSHn9-tIHqUbg5yDpEmEPlK7EcXFmSLsw", "cost": 3.28, "s": "out"}, {"id": "crate-4471", "n": "Clutch Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHsVtqr8a_dsdKTAWDWVxLgjsrAwHSvgwEQk4m-ByYuqIC2eO1VyD5QiR_lK7EcxQQPYQA", "cost": 2.53, "s": "out"}, {"id": "crate-4403", "n": "Spectrum 2 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHoVu6D7PaA0JaDACjKUwOom47VrTSzrw0Vx4W_Sydz9JC7FZgckCZYjRPlK7EcPuDAQzw", "cost": 7.86, "s": "out"}, {"id": "crate-4352", "n": "Operation Hydra Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHUVt_b6PfY1JfOSXDXJxbgjtLFqHnDqx0Qmtm_Vzdf4ICmUZlJ2C5F2TPlK7EdjN0FcPg", "cost": 4.32, "s": "out"}, {"id": "crate-4351", "n": "Spectrum Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHQV7qCra_JscqPGCzLCl78ktuAxHSzmzUh_sjvWzdqoI33CaQF2DscjR_lK7EeF3oM7TA", "cost": 7.85, "s": "out"}, {"id": "crate-4288", "n": "Glove Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHcVuPaoafU1JqiVWWSVkux15OQ8Giiylk0k5mvTnIqpd3PCaQIhWMYkE_lK7EcNeCKW-w", "cost": 3.7, "s": "out"}, {"id": "crate-4281", "n": "Gamma 2 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjz61TqQCKj0JfipHMN7aX2bfM9eaPDXT7Glbx1s7Y8HHHnw0sltWXSmYmqcH-UaAU-Sswn_16VNj0", "cost": 6.27, "s": "drop"}, {"id": "crate-4236", "n": "Gamma Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHEVtvP5bPZrd6XECmOSxe0v4bRoTnnjwBkitWrRm4yoeX3GagMnCZZ2FPlK7EcEv22BnQ", "cost": 7.61, "s": "out"}, {"id": "crate-4233", "n": "Chroma 3 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHAVuKf7PaJucPLHW2TExb9z4OdvHirixEomtW7cyduvci2VZ1AiCsR2Q_lK7EdW_VBhrw", "cost": 6.52, "s": "drop"}, {"id": "crate-4187", "n": "Operation Wildfire Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHMVu6r9MaA6ePPAWjbGwrwm47dtTnu2kUl14mzUnomudnqQaQ4iApF5TPlK7Ee3MsZV-w", "cost": 4.67, "s": "out"}, {"id": "crate-4138", "n": "Shadow Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fpGxet6H-O_Q6dfXCDzfJl7ci6bZoG3zjx0xz4ziEztj8IiiRa1QkWZdwW6dU5RegDbP-", "cost": 4.51, "s": "out"}, {"id": "crate-4089", "n": "Chroma 2 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fqmwOuKD2PqI6caDBWDeUkO8uteM9SnDglklw6miEn9j6IHKfblNxA5pxW6dU5UH4LtBe", "cost": 6.93, "s": "out"}, {"id": "crate-4091", "n": "Falchion Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fpWwI7Pb-P6Y5dvPEDGSSlrsh57U8HHHiwx5yt2-Dwo7_JSnCOw8oCJF0W6dU5dgrLNA1", "cost": 4.01, "s": "drop"}, {"id": "crate-4061", "n": "Chroma Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fq2wP7qr6bqI5cvHDCzfBlbcv57JqF3zrxRkj4W6Dwo34dy6QPQAoC5ZyW6dU5cxvklfG", "cost": 6.55, "s": "out"}, {"id": "crate-4186", "n": "Revolver Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frHIV7qWvOqE9IqSVWGKVlu8v6eM7Girmxkwl4TnWmIv8J36WagEiCpImQvlK7EclOzxxiQ", "cost": 4.17, "s": "out"}, {"id": "crate-4011", "n": "Operation Phoenix Weapon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fr2wPtqP5PKVvJPSQDWSSl7sn6eMxHC3hwhl3sDuDztivJHrEagJzWZd3W6dU5fXcT7oM", "cost": 3.5, "s": "out"}, {"id": "crate-4029", "n": "Operation Vanguard Weapon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fqGwPtvP9MKA_JKOSCGGWmL8useQ6TXywwB8k4T-EyImgeCmXbA4oAsRzW6dU5QwRm5UL", "cost": 4.8, "s": "out"}, {"id": "crate-4002", "n": "eSports 2013 Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjx-UnoUwniocSwrHEV7KaobPdud6HEWjXGmbYl6LIwHn2ywhgh5GzXzdmsc3yRalAkD5R3FvlK7Ed7JoXDRQ", "cost": 4.98, "s": "out"}, {"id": "crate-4005", "n": "eSports 2013 Winter Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjx-UnoUwniocSwrHFkvqbgafw-JKHKWTGSw7wmtOMxTX2yw0ki5DyGm4ugcirGPQ4nC5B3EbNetw74zIMdBc4CJw", "cost": 4.33, "s": "out"}, {"id": "crate-4019", "n": "eSports 2014 Summer Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjx-UnoUwniocSwrHZk_OejZaF_bvXGWT6Vkughs-A5H321kUQl5myEm9__dHKQaw8gWZtzQ7VYu0a-lYf5d7S1qrUfUsY", "cost": 3.98, "s": "out"}, {"id": "crate-4018", "n": "Operation Breakout Weapon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_fqWxdv_b8O_w5eKXBWWXHw-smtrBvTHDmwEsl4jvWn4z_I3qWZwV1X5ZwW6dU5RcRF1o0", "cost": 4.48, "s": "out"}, {"id": "crate-4017", "n": "Huntsman Weapon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frmxY6qr9OqU0cvbKCGTDk7dys7k-S36yzU114GrRmNaoeSmXaVV0WJp0W6dU5Q_KKWwm", "cost": 3.52, "s": "out"}, {"id": "crate-4009", "n": "Winter Offensive Weapon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj35VTqVBP4io_frGxZvqX4avxuIabDXDPJxb534uQ-TH-3wk8isGqByIuoIHKRbQRyXpJ2W6dU5a9fuS_R", "cost": 4.3, "s": "drop"}, {"id": "crate-4001", "n": "CS:GO Weapon Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bji61XxRCKg0MSz_nUDvPb-OPFvdKTFDzbAkbp16bY5Gn6wkx9ysj7Xntf9IC6WZgA-Sswnnj45WXo", "cost": 9.55, "s": "out"}, {"id": "crate-4003", "n": "Operation Bravo Case", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bj7-lz1QAn4kZjf9CsVuvf7OfQ5IabBVzbHlb915bcwHCjikEp_sTnTn4z6eH6RblQlC8RwFPlK7EdXSP0Ibg", "cost": 4.92, "s": "out"}, {"id": "crate-4004", "n": "CS:GO Weapon Case 2", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bji61XxRCKj0M-xr3IIvqP5PqI_c6LDCjWUkrdw5LUwTivgkE9wsGnUnNr8InzBP1c-SswnzDatg2g", "cost": 3.73, "s": "drop"}, {"id": "crate-4010", "n": "CS:GO Weapon Case 3", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bji61XxRCKi0JS0pCZYvaCvOPI0eaHKWjGVmbovs7ZrHH_nl0oj5mXSzNqqdS7BaAc-SswnOWLoN2Y", "cost": 5.77, "s": "out"}], "caps": [{"id": "crate-7041", "n": "Jackass Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk5fOtY6V-M8-QD3eD1OJz_uJoF3jkwxwh4mvTwoqhIHyfbwMpApBwF-ZfsRK-mtflNb-3tVaIit1bjXKpPFbCV_A", "cost": 1.79, "s": null}, {"id": "crate-4905", "n": "Ambush Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk7P2jZbFjKeSKMTXAk7pJs-B5XDy_kFN14mXVz4r4JHuXOAAoXJR2E7UIt0HqwdTuYuKw5gLYjYNAxCn7hi1O8G81tG_FJxt9", "cost": 1.28, "s": null}, {"id": "crate-4879", "n": "Espionage Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk7P2jZbFjKeSKXDfCk9F1sfF6WiW22x5z5W-DmIr9IC6QagAkXJR2Q-9Zs0W6xNLnMeq3tQKKjY9EzCv82ihXrnE8ooX0clM", "cost": 0.8, "s": null}, {"id": "crate-4847", "n": "10 Year Birthday Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk7OGpZ_U9H_OSHnSFzes447E8THznxk50tj7dyY6sIC_GPQ8iW8d1FLQLtRnsk9znNOPg5gbdg5UFk3v_toYpgw", "cost": 0.94, "s": null}, {"id": "crate-4784", "n": "The Boardroom Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk_OK8YapqcqDBXFiTwP5lpe1sAXHqkEwh52XXntytcnOVPwUmXsR3FO8KtRm6kNG1Mry27lCI2YxNnizgznQeLmU2Ky4", "cost": 0.69, "s": null}, {"id": "crate-4782", "n": "2021 Community Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk7P2jZbFjKeSKXDfCkNF1sfF6WiW22xsjtm7XmImsJHzFPw8gXpMhRbVfs0Lrx9blNO-07wzbi4IXyHqqjCpXrnE8kTJtUHk", "cost": 1.02, "s": null}, {"id": "crate-4616", "n": "Warhammer 40,000 Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk-PO8YKVgLfWBMWSR0f1jvOQnHirgl0504WvWnt-gInOebwZyW8EkE-cCsRDqltezZuPj51PdjYsQmDK-0H0BzIakdQ", "cost": 1.25, "s": null}, {"id": "crate-4694", "n": "Half-Life: Alyx Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk5_6vZL11H_OSHnSFzes44rk-FyrrkRtw6jvdy9apdHmUOFR0CJdzTOENshi9kNHhZO3mtVbc3ZUFk3spQgh-tw", "cost": 0.89, "s": null}, {"id": "crate-4597", "n": "Halo Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk5_OiZ5tuIeCAG2uVj-wjtrBtHn7rwER1sD7RyYv7dnufOlUgA5VzQLMMsUPsltK0N7_n4lbAy9USMaDJrr4", "cost": 0.76, "s": null}, {"id": "crate-4670", "n": "CS20 Sticker Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk7OH8OJtuIeCAG2uVj-9w6eM-GCrglEol4TjWzdz6cCrBPFRzA5RwTLJYtBW_koa1Yunj5QbAy9USZj0d9Kg", "cost": 1.39, "s": null}, {"id": "crate-4477", "n": "Chicken Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk7Pqna69oLs-QD3eD1OJz_rc5Sy3qzRskt2_QntuvdHOTaAAnXJdzR7IK5EKxxNzvYbjn4lTfio1bjXKptyRlJg0", "cost": 0.92, "s": null}, {"id": "crate-4599", "n": "Feral Predators Capsule", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XsnXwtmkJjSU91dh8bjn_lDkShjjoYbh_ilk6fe8aahSMOKWCmaEzvxlj-JoXzqmmRhpsDjXn9eqd3jCO1UoDpYmFLYM4xi-ltDjZL_nswaIidgTxSqrjn8auzErvbjuFFEefw", "cost": 0.65, "s": null}], "evItems": [{"n": "P250 | Epicenter", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLhzMOwwjIJuqKRYal9IfOHMWuZxuZi_rg5TnvmzB916m_dm92pdH6eOwJ2DpVyQ7JftUXtwIK2MLiz7wTXjYtbjXKpkd0OdLY", "r": 2, "ch": 0.4571}, {"n": "AK-47 | Ice Coaled", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLwlcK3wiFO0POlPPNSI_-UGm-Zz-llj-1gSCGn2x4l5z_RyNj6JXnEbgFzXMYjEOUIsBe5m9exP-zg4leMj4pGxXn7jCJXrnE84asPq_0", "r": 2, "ch": 0.4571}, {"n": "MAG-7 | Justice", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL8n5G3wiVI0P-vb_NSKuWAGm6TxNF6ueZhW2fikUt36znWyNz_dn2ROgMhD5EiR7EO5BKxl4DlMLyx7gyNi4hAniz5kGoXuQ9OXJLa", "r": 2, "ch": 0.4571}, {"n": "M4A1-S | Nightmare", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL8ypexwjFS4_ega6F_H_OGMWrEwL9lj-9gSCGnmBw1tgKJk4jxNWXCbAUpXpp0FrYPthC7k4fnZOm04laMjYxHn3r52HxJ6i065e0FVKV05OSJ2IHiKyzQ", "r": 2, "ch": 0.4571}, {"n": "AWP | Corticera", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLwiYbf_jdk6fO4bahsH_GEHlicyOl-pK8xTSzqwU1-5jjWno6hJHyeOg91A5R2TOEOtRS-kIG2ZeO25lDYg90U02yg2USK57Qn", "r": 2, "ch": 0.4571}, {"n": "P2000 | Corticera", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL5lYayrXIL0PG7V6JsNvWfD1iAk74m4N5lRi67gVNzt2TTyo6gdH6XPwEiCcZ2RucC5BG9kdTvZe-24QSIidhHyimoiC0b8G81tLsWWhFO", "r": 2, "ch": 0.4571}, {"n": "P90 | Cold Blooded", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLhx8bf_C9k_P6nfKxoMs-DVzevzedxuPUnSivqkBt_5m7Rw9v8cXmTZ1UjX5Z5EOEIuhK8koHuNe7r51fYjt4XyDK-0H2E4aJrDg", "r": 2, "ch": 0.4571}, {"n": "AK-47 | Nightwish", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLwlcK3wiFO0POlPPNSLvmUBnOHyP1-j-1gSCGn20glt2nXnt78cnKUbwN2XJp2R-ZbuxHqlNXlMLiw5AHc3toWnCur23hXrnE8p0T2bx4", "r": 3, "ch": 0.64}, {"n": "M4A1-S | Night Terror", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL8ypexwjFS4_ega6F_H_eAMWrEwL9lj-hnXCa-mxQmjDGMnYftby3FPFVxA5ZwRecOtUXuxtPiNL_jsQLc2NkTzS38jC5L7ydj5u8EUKo7uvqAgGSM4LM", "r": 1, "ch": 3.995}, {"n": "AUG | Arctic Wolf", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLwi5Hf_jdk7uepV7NlKeSWCGaextF6ueZhW2frxxtxsGrTw46sI33BOAUiXMElFO4L50O9xNLvNOyz4lDd3olMzX6skGoXude_sLiC", "r": 1, "ch": 3.995}, {"n": "UMP-45 | Arctic Wolf", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLkk4a0qB1Y-s27ZbQ5dc-EBm6ExNFwse9ucCW6khUz_WiGzY6pJyjCZwN1A5p5Q-MCuxa7ldW0Ne3ntQHW2YpFmSv63S1B73t1o7FVFkKgM50", "r": 1, "ch": 3.995}, {"n": "Galil AR | Stone Cold", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL2n5rp8SNJ0PW9V6NsLPmfMWmZxuZip-hnSBa_nBovp3PSnI2heXqXOwQjDpcmQ-UN5BjrmtexP-rgswDajotBxCz5iyhMui5u_a9cBuYTcBV8", "r": 1, "ch": 3.995}, {"n": "Glock-18 | Winterized", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL2kpnj9h1c_M2pZKtuK8-WAm6ExNF1sexmcCW6khUz_W6Azdn6eCrBalcjXJpzE7EO5xa_l4DuNu6ws1Hb2IgUn32si39B5y11o7FVC5qcAFg", "r": 0, "ch": 15.984}, {"n": "Glock-18 | Sacrifice", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL2kpnj9h1Y-s2pZKtuK8-bC3Wf_uJ_t-l9AXHixRlytW7Ty4queH_DZlMlX5UjF-dZsUPqk9LhY-Lk5waMjdlCmSzgznQeEFBQhB0", "r": 0, "ch": 15.984}, {"n": "PP-Bizon | Night Riot", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLzl4zv8x1Y-s2sYb5iLs-BB2iE_uJ_t-l9AXqxzUQisWTWz9egc3KWbAJ0XJt5Q7YN5xnuxNDiN7iz4waLgtkWzS7gznQeDJdgNeg", "r": 0, "ch": 15.984}, {"n": "Tec-9 | Ice Cap", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLlm5W5wiNW0Oara5s0H-OWD1iDwOJij-1gSCGn2xtz5TjdyNquJX-XaVV0CMd3EOUP5Bjsw93uP77jsVHejohEyH6t339XrnE8zMglqPs", "r": 0, "ch": 15.984}, {"n": "Five-SeveN | Nightshade", "img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL3l4Dl7idN6vyRYL1SJvycGWKC0tF6ueZhW2frl08m5mrXyd-seSmVOgUkX5MhReRcsRHsm9LjZe_htACI3oJEzHj6kGoXucu6NwSL", "r": 0, "ch": 15.984}], "feed": [{"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL0kp_0-B1f-vOiV6ZoMvWHGmaD_uJzpOloQxa0hxQpjDGMnYftb3-WbQ92WcZ4EeFZs0TtxIfvZr_m7wXW2I0TySv93ywd5yxu5-0FAPE7uvqA-FxXgtE", "r": 0}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL8n5WxrR1W7vH_OJtkLPyGHW6fz9F6ueZhW2e2lBsk4WvXw974diiSblV1DMBxRrEJu0PrwNy1Mruw4gKK3d0TynmskGoXuUBgCcQQ", "r": 0}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL_kYDhwixU-fORbLZsK_uSHFicyOl-pK8xG3q1lk0l4m2HmI6odXiRbwF1CJchQbEI4RK8kNPiMb-24A3W3YoX02yg2YjfpjSA", "r": 0}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLijZGwpR1I_PX-MJtpJeqSHXOCxNF6ueZhW2exwEp2tmmEw9epdCjCalQhX5ImQOZbtRixxNTgN-u24AHb2okTmX2vkGoXuacR7BX3", "r": 0}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLlm5W5wjZe7KuRYrFjK-mSHGOvxOBxue9sSju6mxoYvzSCkpu3eHPFZwMkWZBzR-cDsEbpm9DvY-yx51fajd8WyXn4hntBvX465OkBVL1lpPMDDuBGag", "r": 0}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLkk4a0qB1O4uL6PZtsM-OWA2WcxOpJte9uRie2qhEutDWR1N2gcy7DalAhCMd3QucO5EPukN2yN-iw5QyN2IkRzSr6iXtO6StrsL0cEf1y62CUsqE", "r": 0}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLpk8ewrHZk9___OPU5H_mBC32FzOdJvOhuRz39k0h14juBztapc3-fPVIjWZomFucMtxe9m9zmNOjltQ2N2dgTnCr_3zQJsHjkNdtnHQ", "r": 0}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL2kpnj9h1c4_2tY5tvMvmQBVidzuByouhoQRa_nBovp3PXzov9cyjDbwckXMMkF7IIthOwwNDmY-rq4AzfjItMyH_9iC0YuC04_a9cBk5_kH3q", "r": 1}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL8ypexwi8P7qaRe6psK_WRB3OV_uJ_t-l9AXjnw0Qh5GqGn9b_dH3Cbg4nCcAhRLIM4BW7mtXmM7jjtAXai40WmHngznQeK6EUrpc", "r": 1}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL3l4Dl7idN6vyRbq17JeOWGGKe_uZvsvNgSxa_nBovp3OBmd6oJXyeaQ9yCsZxEOICsUO7kdK0Y-qxtFCN2YsQnCv7i39N7ixp_a9cBsh2vVQD", "r": 1}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL8jsHf8DIM0Pi7e7BSM_2aAmKvzedxuPUnHXrkzU4i4z-Dno6sci3BaQApDpN4R-cCthnqx4W2MunhtgCI3d0QmzK-0H0MYFOvtA", "r": 1}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLin4Hl-S1d6c29abNoJP-VCFiXwONzot5lRi67gVN3tWTdyNipdCiQPwdxCJV2RuBY4xa_wILgMLu37leK3otMzHmo3H5J8G81tFoL-ETi", "r": 1}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyL8ypexwjFS4_ega6F_H_3HDzaD_ux6seJicCW8gQg0jDGMnYftb3-eOgEpDcFyQuMMtRG8kIbhMuK051ba2IMQyH6r3yof5ilv4bwLWfU7uvqA7qRNHGA", "r": 2}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLln4Xl7x1B6ue9V7BlNf6XC3WvxuFyj-1gSCGn2xl2sm7XnI6hdC-XPAcmXsF2RLIP4xbslty2NLvqswePjYlEySn33S9XrnE8cYTqlUY", "r": 2}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLkjYbf7itX6vytbbZSNeODHViUzulxqd5lRi67gVMl62nUyd2scnOVPAcgA5J2TOFY5xLrlN22YbzgsQaI2IlHyiWojnwa8G81tErOD-_J", "r": 2}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLwiYbf_DVL0OarZbRoMvWXMWuZxuZi_uM6SXngxR5-smTXw4ugIi6RbVcpXsN1ELUDtxPrktOyNL7h4g2P2tpbjXKpKIbjbD4", "r": 3}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGIGz3UqlXOLrxM-vMGmW8VNxu5Dx60noTyLwlcK3wiNQ0OKheqdoLPGaAFicyOl-pK8xGH_nwUt1sGrSz9ivcHKQOAcjXMYkRu5Yuxe4lYCyZOq25VSM2oMT02yg2UxBSEgA", "r": 3}, {"img": "i0CoZ81Ui0m-9KwlBY1L_18myuGuq1wfhWSaZgMttyVfPaERSR0Wqmu7LAocGJKz2lu_XuWbwcuyMESA4Fdl-4nnpU7iQA3-kKnr8ytd6s2lfa9_Kb6VXmPGwuogsbNvSyi3zR4jsTnQztyqdS6QP1IoXpoiEeAC5Be5l9CxKaq8sIvgdE5J", "r": 4}]};
+const RC = ['#4b69ff', '#8847ff', '#d32ce6', '#eb4b4b', '#e4ae39'];
+const img = (p, s = 360) => `${D.p}${p}/${s}fx${s}f`;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const CLK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/><path d="M12 8v4l3 2"/></svg>';
+const COIN = '<svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#fff"/><text x="12" y="17" text-anchor="middle" font-family="Fira Sans" font-weight="800" font-size="14" fill="#3b4250">$</text></svg>';
+const money = (x) => x.toFixed(2);
+function left(ms) { const m = Math.max(0, Math.floor(ms / 60000)); const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60; return `${d}д:${h}ч:${mm}м`; }
+const evEnd = new Date(D.evTo + 'T23:59:59');
+const mon = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d; })();
+const tm = (end) => `<span class="tm" data-end="${+end}">${CLK}<span>${left(end - Date.now())}</span></span>`;
+const card = (c, { lab = '', cls = '', end = null, old = null, name = null } = {}) => `<div class="cc ${end ? 'snow' : ''}">
+  <div class="art">${lab ? `<span class="lim ${cls}">${lab}</span>` : ''}${end ? tm(end) : ''}<img src="${img(c.img)}" alt="" loading="lazy"></div>
+  <div class="info"><div class="nm">${esc(name || c.n.replace(/ Case$/, ''))}</div><div class="pr">${money(c.cost)} ${COIN}${old ? `<s>${money(old)}</s>` : ''}</div></div></div>`;
+
+$('#ban').innerHTML = `<span>Новогодний <em>ивент</em></span><img src="${img(D.ev.img, 256)}" alt="">`;
+$('#feed').innerHTML = Array.from({ length: 14 }, (_, i) => D.feed[(i * 7 + 3) % D.feed.length]).map((f) => `<div class="ft" style="--rc:${RC[f.r]}"><img src="${img(f.img, 128)}" alt=""></div>`).join('');
+const ev = D.ev;
+$('#evg').innerHTML = [card(ev, { lab: 'Limited', end: evEnd }), card({ ...ev, cost: 0 }, { lab: 'Подарок', cls: 'sale', end: evEnd, name: 'Подарок дня' })].join('');
+const drop = D.cases.filter((c) => c.s === 'drop' || c.s === 'new').sort((a) => (a.s === 'new' ? -1 : 1));
+$('#hot').innerHTML = drop.slice(0, 8).map((c) => c.s === 'new' ? card(c, { lab: 'Новинка', cls: 'new' }) : card(c, { lab: '−15%', cls: 'sale', end: mon, old: c.cost / 0.85 })).join('');
+$('#all').innerHTML = D.cases.slice(0, 12).map((c) => card(c)).join('');
+$('#caps').innerHTML = D.caps.slice(0, 4).map((c) => card(c)).join('');
+
+$('#cbg').style.backgroundImage = `url("${img(ev.img, 512)}")`;
+$('#cimg').src = img(ev.img, 512);
+$('#climt').innerHTML = `Limited ${CLK}<span data-end="${+evEnd}">${left(evEnd - Date.now())}</span>`;
+$('#cname').textContent = ev.n;
+$('#open').innerHTML = `Открыть за <b>$${money(ev.cost)}</b>`;
+$('#cgrid').innerHTML = D.evItems.map((it) => { const [w, s] = it.n.split(' | '); return `<div class="ci" style="--rc:${RC[it.r]}"><div class="t"><span class="i">i</span><span class="ch">${it.ch}%</span><img src="${img(it.img, 256)}" alt="" loading="lazy"></div><div class="w">${esc(w)}</div><div class="s">${esc(s || '')}</div></div>`; }).join('')
+  + `<div class="ci gold" style="--rc:${RC[4]}"><div class="t"><span class="ch">0.26%</span>★</div><div class="w">Нож или перчатки</div><div class="s">Редкий особый предмет</div></div>`;
+
+document.querySelector('.mk').addEventListener('click', (e) => {
+  const s = e.target.closest('[data-s]')?.dataset.s; if (!s) return;
+  document.querySelectorAll('.mk [data-s]').forEach((b) => b.classList.toggle('on', b.dataset.s === s));
+  document.querySelectorAll('.scr').forEach((x) => { x.hidden = x.id !== s; }); scrollTo(0, 0);
+});
+setInterval(() => document.querySelectorAll('[data-end]').forEach((el) => { const t = left(+el.dataset.end - Date.now()); (el.querySelector('span') || el).textContent = t; }), 30000);
+</script></body></html>
