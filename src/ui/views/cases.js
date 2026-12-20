@@ -1,6 +1,6 @@
 // Главная: ивент-баннер, кликер, список кейсов с поиском и сортировкой.
 
-import { CASES, imgUrl } from '../../core/catalog.js';
+import { CAPSULES, CASES, imgUrl } from '../../core/catalog.js';
 import { activeEvent, eventCase } from '../../core/events.js';
 import { bonusStatus, caseCost, caseHistory, click } from '../../state/api.js';
 import { change } from '../components/chart.js';
@@ -8,7 +8,7 @@ import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { esc, money } from '../dom.js';
 
-let sortMode = 'new', query = '';
+let sortMode = 'new', query = '', kind = 'cases';
 
 export function renderCases(root) {
   const ev = activeEvent();
@@ -30,9 +30,11 @@ export function renderCases(root) {
     </div>
   </section>
   <div class="row spread" style="margin:22px 0 12px">
-    <h2 style="margin:0">Кейсы</h2>
+    <div class="tabs" id="kind" style="margin:0;border:0">
+      <button data-k="cases">Кейсы</button><button data-k="capsules">Капсулы</button>
+    </div>
     <div class="row">
-      <input id="q" placeholder="Поиск кейса" value="${esc(query)}">
+      <input id="q" placeholder="Поиск" value="${esc(query)}">
       <select id="sort">
         <option value="new">Сначала новые</option><option value="old">Сначала старые</option>
         <option value="cheap">Сначала дешёвые</option><option value="exp">Сначала дорогие</option><option value="up">Растут на рынке</option>
@@ -45,7 +47,8 @@ export function renderCases(root) {
   sortSel.value = sortMode;
 
   const draw = () => {
-    let list = CASES.filter((c) => c.n.toLowerCase().includes(query.toLowerCase()));
+    root.querySelectorAll('#kind button').forEach((b) => b.classList.toggle('on', b.dataset.k === kind));
+    let list = (kind === 'cases' ? CASES : CAPSULES).filter((c) => c.n.toLowerCase().includes(query.toLowerCase()));
     if (sortMode === 'old') list = list.slice().reverse();
     if (sortMode === 'cheap') list = list.slice().sort((a, b) => caseCost(a) - caseCost(b));
     if (sortMode === 'exp') list = list.slice().sort((a, b) => caseCost(b) - caseCost(a));
@@ -63,6 +66,10 @@ export function renderCases(root) {
 
   root.querySelector('#q').addEventListener('input', (e) => { query = e.target.value; draw(); });
   sortSel.addEventListener('change', (e) => { sortMode = e.target.value; draw(); });
+  root.querySelector('#kind').addEventListener('click', (e) => {
+    const k = e.target.closest('[data-k]')?.dataset.k;
+    if (k && k !== kind) { kind = k; sfx.click(); draw(); }
+  });
 
   const stat = root.querySelector('#clickStat');
   const showStat = () => (stat.textContent = `Накликано: ${money(getState().stats.clickEarned)}`);

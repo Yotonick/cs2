@@ -3,8 +3,8 @@
 // Базовая цена детерминирована по id скина (у всех игроков одинаковая).
 // Множитель рынка пока 1 — живой рынок появится на этапе 3 (src/core/market.js).
 
-import { ECONOMY } from '../config.js';
-import { CASES, ITEMS, getItem, wearIndex } from './catalog.js';
+import { ECONOMY, STICKERS, TRADEUP } from '../config.js';
+import { CASES, ITEMS, getCase, getItem, itemCapsule, itemCase, wearIndex } from './catalog.js';
 import { hash01 } from './rng.js';
 import { avgPatternMult, patternMult } from './patterns.js';
 
@@ -38,14 +38,33 @@ export function basePrice(id) {
   const u = hash01('price:' + id);
   const weapon = it.n.split(' | ')[0];
   let p;
-  if (it.r < 4) p = logRange(RANGE[it.r], u);
+  if (it.k === 3) p = logRange(STICKERS.priceRange[it.r], u); // наклейка
+  else if (it.r < 4) p = logRange(RANGE[it.r], u) * (HYPE[weapon] || 1);
   else {
     p = logRange(it.k === 2 ? GLOVE_RANGE : KNIFE_RANGE, u);
     if (it.fmin < 0) p *= 0.75; // ванильный нож без раскраски
     p *= PHASE[it.ph] || 1;
+    p *= HYPE[weapon] || 1;
   }
-  p *= HYPE[weapon] || 1;
-  return (baseCache[id] = p);
+  return (baseCache[id] = Math.max(p, craftFloor(id, it)));
+}
+
+// «Спрос со стороны контрактов», как на настоящем рынке: дешёвый скин не может стоить меньше,
+// чем доля средней цены следующей редкости его коллекции / число входов. Иначе контракты из самых
+// дешёвых скинов давали бы гарантированный плюс. Наклейки — то же для крафта 5 → 1.
+const floorCache = {};
+function craftFloor(id, it) {
+  const sticker = it.k === 3;
+  if (it.k !== 0 && !sticker) return 0;
+  const c = getCase(sticker ? itemCapsule[id] : itemCase[id]);
+  if (!c || c.event || it.r >= (sticker ? 3 : 4)) return 0;
+  const key = c.id + ':' + it.r;
+  if (floorCache[key] === undefined) {
+    const next = c.pool[it.r + 1] || [];
+    const need = sticker ? STICKERS.craftCount : it.r === 3 ? TRADEUP.covertCount : TRADEUP.count;
+    floorCache[key] = next.length ? (next.reduce((a, x) => a + basePrice(x), 0) / next.length) * (it.r === 3 && !sticker ? TRADEUP.covertFloorShare : TRADEUP.floorShare) / need : 0;
+  }
+  return floorCache[key];
 }
 
 export function stattrakMult(it) {
@@ -60,8 +79,19 @@ export function itemPrice(inst, market = null) {
   if (w > 0) p *= WEAR_MULT[w];
   if (inst.st) p *= stattrakMult(it);
   p *= patternMult(inst);
+  if (inst.stickers?.length) p += stickersValue(inst);
   if (market) p *= market.mult(inst.id);
   return round2(Math.max(0.03, p));
+}
+
+// Наклейки на оружии добавляют долю своей цены (config.js → STICKERS.applyShare)
+export function stickersValue(inst) {
+  let v = 0;
+  for (const s of inst.stickers) {
+    const st = getItem(s.id);
+    if (st) v += basePrice(s.id) * STICKERS.applyShare[st.r];
+  }
+  return v;
 }
 
 export const round2 = (x) => Math.round(x * 100) / 100;
@@ -103,7 +133,7 @@ const casePriceCache = {};
 // Цена кейса без рынка и без округления
 export function casePriceRaw(c) {
   if (casePriceCache[c.id] === undefined) {
-    const raw = caseEV(c) / ECONOMY.targetRTP - ECONOMY.keyPrice;
+    const raw = caseEV(c) / ECONOMY.targetRTP - (c.capsule ? 0 : ECONOMY.keyPrice); // капсулы без ключа
     const jitter = 0.9 + 0.2 * hash01('case:' + c.id);
     casePriceCache[c.id] = Math.max(ECONOMY.minCasePrice, raw * jitter);
   }
@@ -116,7 +146,7 @@ export function casePrice(c, market = null) {
   return round2(p);
 }
 
-export const openCost = (c, market) => round2(casePrice(c, market) + ECONOMY.keyPrice);
+export const openCost = (c, market) => round2(casePrice(c, market) + (c.capsule ? 0 : ECONOMY.keyPrice));
 
 export const allCasePrices = () => CASES.map((c) => [c.n, casePrice(c), caseEV(c)]);
 

@@ -40,11 +40,13 @@ src/
     events.js      сезонные ивенты и ивентовые кейсы
     feed.js        лента live-дропов (пока боты, детерминированно по времени)
     market.js      живой рынок: серии цен, события, ротация кейсов — детерминированно по времени
+    craft.js       контракты 10→1 и 5 «Тайных» → нож, апгрейд (шанс), крафт наклеек
+    games.js       мини-игры: краш, монетка, рулетка цветов
   state/
     store.js       состояние игрока + localStorage + миграции сохранений
     api.js         ЕДИНСТВЕННЫЙ вход для действий игрока (open, sell, бонусы...). Все функции async.
   ui/              интерфейс; зовёт только state/api.js и читает store
-    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>)
+    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>)
     components/    itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), roulette, snow
     dom.js         esc(), money(), toast, модалки
   audio/sfx.js     звуки: сэмплы из public/sounds (Kenney, CC0), раскладка в config.js → SOUND, см. docs/SOUNDS.md

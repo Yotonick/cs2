@@ -164,3 +164,46 @@ export const FEED = {
   nicks: ['s1mple_fan', 'kenny', 'flick', 'ez4ence', 'awper', 'rush_b', 'nade_king', 'clutch', 'lurker', 'eco_round',
     'deagle_only', 'mid_or_feed', 'sprayer', 'baiter', 'igl', 'tapper', 'boost', 'retake', 'ninja_def', 'peek'],
 };
+
+// --- Этап 4: крафт и риск ---
+
+// Наклейки
+export const STICKERS = {
+  priceRange: [[0.03, 0.6], [0.15, 3], [0.8, 14], [3, 90]], // базовые цены по редкости (High Grade … Extraordinary)
+  slots: 5,                 // сколько наклеек влезает на оружие (как в CS2)
+  applyShare: [0.03, 0.05, 0.1, 0.2], // какая доля цены наклейки добавляется к цене оружия
+  craftCount: 5,            // крафт наклеек: 5 одной редкости → 1 следующей редкости
+};
+
+export const NAME_TAG = { price: 1.99, maxLength: 20 }; // именная бирка, цена как в CS2
+
+// Контракты обмена (канон CS2): 10 предметов одной редкости → 1 следующей редкости из коллекций входящих.
+// Флоат результата = среднее нормализованных флоатов входящих, растянутое на диапазон результата.
+export const TRADEUP = {
+  count: 10,
+  covertCount: 5,           // 5 «Тайных» → нож или перчатки из тех же кейсов (обновление CS2 2025)
+  floorShare: 0.85,         // рынок держит цену входов: скин стоит не меньше 85% / N средней цены следующей редкости
+  covertFloorShare: 1.15,   // то же для «Тайных»; доля выше, потому что у ножей ещё паттерны и узкие флоаты
+};
+
+// Апгрейд: ставишь предметы на более дорогой скин. Шанс = стоимость ставки / цена цели × (1 − комиссия)
+export const UPGRADE = {
+  houseEdge: 0.1,
+  maxChance: 0.8,
+  minChance: 0.01,
+  maxItems: 6,
+  multipliers: [1.5, 2, 3, 5, 10],
+  spinMs: 4200,
+};
+
+// Мини-игры на виртуальную валюту
+export const GAMES = {
+  minBet: 0.1,
+  crash: { edge: 0.04, growth: 0.07, maxMult: 1000, tickMs: 60 }, // множитель = e^(growth·секунды)
+  coinflip: { payout: 1.95 },                                    // угадал сторону — ставка × 1.95
+  roulette: {
+    slots: ['ct', 't', 'ct', 't', 'ct', 't', 'ct', 'gold', 't', 'ct', 't', 'ct', 't', 'ct', 't'], // 15 ячеек
+    payout: { ct: 2, t: 2, gold: 14 },
+    spinMs: 5000,
+  },
+};

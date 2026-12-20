@@ -5,15 +5,23 @@ import items from '../data/items.json' with { type: 'json' };
 
 export const IMG_PREFIX = casesData.imgPrefix;
 export const CASES = casesData.cases;
+export const CAPSULES = casesData.capsules || []; // капсулы с наклейками: открываются без ключа
 export const ITEMS = items;
 
-const caseById = new Map(CASES.map((c) => [c.id, c]));
+const caseById = new Map([...CASES, ...CAPSULES].map((c) => [c.id, c]));
 export const getCase = (id) => caseById.get(id);
 export const getItem = (id) => ITEMS[id];
 
 // В каком кейсе впервые встречается предмет (для обычных скинов он один)
 export const itemCase = {};
 for (const c of CASES) for (const tier of c.pool) for (const id of tier) itemCase[id] ??= c.id;
+// Капсула, из которой наклейка (отдельно, чтобы наклейки не попадали в рынок кейсов и коллекции)
+export const itemCapsule = {};
+for (const c of CAPSULES) for (const tier of c.pool) for (const id of tier) itemCapsule[id] ??= c.id;
+
+// У наклеек свои названия редкостей (цвета те же)
+export const STICKER_RARITIES = ['Высшего класса', 'Примечательная', 'Экзотичная', 'Необычайная'];
+export const rarityName = (it) => (it.k === 3 ? STICKER_RARITIES[it.r] : RARITIES[it.r].name);
 
 export const RARITIES = [
   { name: 'Армейское', en: 'Mil-Spec', color: '#4b69ff' },

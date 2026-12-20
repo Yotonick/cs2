@@ -19,7 +19,7 @@ export function itemCard(inst, { price = null, priceText = '', cls = '', showFlo
   const it = getItem(inst.id);
   const { weapon, skin } = splitName(it);
   const w = inst.fl !== undefined ? wearIndex(inst.fl) : -2;
-  const wear = w >= 0 ? WEARS[w].short : w === -1 ? 'Ванильный' : '';
+  const wear = it.k === 3 ? 'Наклейка' : w >= 0 ? WEARS[w].short : w === -1 ? 'Ванильный' : '';
   const pi = patternInfo(inst);
   return `<div class="it ${cls}" style="--rc:${RARITIES[it.r].color}" ${attrs}>
     ${inst.st ? '<span class="st">StatTrak™</span>' : ''}
@@ -27,7 +27,8 @@ export function itemCard(inst, { price = null, priceText = '', cls = '', showFlo
     ${badges(inst)}
     <img src="${esc(imgUrl(it.img))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
     <div class="n">${esc(weapon)}</div>
-    <div class="s">${esc(skin || '★')}</div>
+    <div class="s">${inst.name ? `<i class="tagname">«${esc(inst.name)}»</i>` : esc(skin || '★')}</div>
+    ${inst.stickers?.length ? `<span class="stk">${inst.stickers.map((s) => `<img src="${esc(imgUrl(getItem(s.id)?.img || '', 64))}" alt="" loading="lazy">`).join('')}</span>` : ''}
     ${wear ? `<div class="w">${esc(wear)}${pi?.cls ? ` · <span class="pt ${pi.cls}">${esc(pi.label)}</span>` : ''}</div>` : ''}
     ${price !== null ? `<div class="p">${money(price)}</div>` : priceText ? `<div class="p sm">${esc(priceText)}</div>` : ''}
   </div>`;
