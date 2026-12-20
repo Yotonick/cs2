@@ -6,7 +6,7 @@
 // 5) паттерн — равномерный сид 0–999 (у ванильных ножей сида нет)
 
 import { ECONOMY } from '../config.js';
-import { getItem } from './catalog.js';
+import { getItem, wearRange } from './catalog.js';
 import { rand, randInt, pick, uid } from './rng.js';
 import { PATTERN_MAX } from './patterns.js';
 
@@ -40,6 +40,24 @@ export function makeInstance(id, { st = null, fl = null, pat = null, source = nu
     t: Date.now(),
     src: source, // откуда пришёл: { type: 'case', id } и т.п.
   };
+}
+
+// Предмет с рынка по детерминированному сиду из market.listingSeeds
+export function instanceFromSeed(id, seed, source) {
+  const it = getItem(id);
+  return makeInstance(id, {
+    fl: it.fmin < 0 ? -1 : it.fmin + seed.fl01 * (it.fmax - it.fmin),
+    pat: it.fmin < 0 ? -1 : Math.floor(seed.pat01 * (PATTERN_MAX + 1)),
+    st: seed.st,
+    source,
+  });
+}
+
+// Предмет по ордеру: флоат случайный внутри выбранного износа, без StatTrak
+export function instanceInWear(id, w, source) {
+  const it = getItem(id);
+  const r = wearRange(it, w);
+  return makeInstance(id, { fl: r ? r[0] + rand() * (r[1] - r[0]) : -1, st: false, source });
 }
 
 export function rollCase(c) {

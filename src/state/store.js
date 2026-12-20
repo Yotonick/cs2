@@ -5,7 +5,7 @@ import { ECONOMY, SAVE_KEY } from '../config.js';
 import { getItem } from '../core/catalog.js';
 import { rollPattern } from '../core/drop.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 const fresh = () => ({
   v: SAVE_VERSION,
@@ -21,6 +21,10 @@ const fresh = () => ({
   dex: {},          // какие скины хоть раз были у игрока { itemId: время } — для коллекций
   collections: {},  // забранные награды { caseId: время }
   loadout: { ct: {}, t: {} }, // слот → uid экземпляра
+  lots: [],         // свои лоты на рынке { uid, inst, price, t }
+  orders: [],       // ордера на покупку { uid, id, w, price, t } — деньги зарезервированы
+  trades: [],       // последние сделки { t, type, id, price }
+  market: { lastTick: 0 }, // до какого тика обработаны лоты и ордера
   settings: { fast: false, sound: true, openCount: 1 },
   createdAt: Date.now(),
 });
@@ -35,6 +39,7 @@ function migrate(s) {
     bonus: { ...base.bonus, ...s.bonus },
     settings: { ...base.settings, ...s.settings },
     loadout: { ...base.loadout, ...s.loadout },
+    market: { ...base.market, ...s.market },
   };
   // v1 → v2: паттерны, коллекции, лоадаут
   if (v < 2) {
@@ -52,6 +57,7 @@ function migrate(s) {
     give(s.stats.best);
     for (const x of [...s.inv, ...s.history]) if (known(x)) s.dex[x.id] ??= x.t || Date.now();
   }
+  // v2 → v3: рынок (лоты, ордера, сделки) — хватает значений по умолчанию
   s.v = SAVE_VERSION;
   return s;
 }

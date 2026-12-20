@@ -32,6 +32,13 @@ export const WEARS = [
   { max: 1.0, name: 'Закалённое в боях', short: 'BS', en: 'Battle-Scarred' },
 ];
 
+// Пересечение диапазона износа w с диапазоном флоата скина: [a, b] или null, если такого износа у скина нет
+export function wearRange(it, w) {
+  if (it.fmin < 0) return null;
+  const a = Math.max(w ? WEARS[w - 1].max : 0, it.fmin), b = Math.min(WEARS[w].max, it.fmax);
+  return b > a ? [a, b] : null;
+}
+
 export const wearIndex = (fl) => (fl < 0 ? -1 : WEARS.findIndex((w) => fl < w.max || w.max === 1));
 
 export const imgUrl = (path, size = 256) =>

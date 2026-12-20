@@ -2,7 +2,7 @@
 // Заблокированные предметы не продаются; осмотр предмета — components/inspect.js.
 
 import { RARITIES, getItem } from '../../core/catalog.js';
-import { priceOf, sell } from '../../state/api.js';
+import { priceOf, sell, sellPrice } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
@@ -67,7 +67,8 @@ export function renderInventory(root) {
     $('#more', root).hidden = l.length <= shown;
     const locked = new Set(s.inv.filter((x) => x.lock).map((x) => x.uid));
     for (const u of locked) selected.delete(u);
-    const selSum = [...selected].reduce((a, u) => a + (pr.get(u) || 0), 0);
+    const byUid = new Map(s.inv.map((x) => [x.uid, x]));
+    const selSum = [...selected].reduce((a, u) => a + (byUid.has(u) ? sellPrice(byUid.get(u)) : 0), 0);
     $('#selBtn', root).textContent = selectMode ? 'Отмена' : 'Выбрать';
     $('#sellSel', root).hidden = !selectMode;
     $('#sellSel', root).textContent = `Продать выбранное (${selected.size}) · ${money(selSum)}`;
@@ -88,7 +89,7 @@ export function renderInventory(root) {
     const got = await sell([...selected]);
     selected.clear();
     selectMode = false;
-    sfx.coin();
+    sfx.coin(got);
     toast(`Продано за ${money(got)}`);
   });
 
@@ -96,11 +97,12 @@ export function renderInventory(root) {
     const all = list().l;
     const l = all.filter((x) => !x.lock);
     const skipped = all.length - l.length;
-    const label = (query || rarity >= 0 || favOnly ? `Продать все показанные предметы (${l.length})?` : `Продать весь инвентарь (${l.length})?`)
+    const net = l.reduce((a, x) => a + sellPrice(x), 0);
+    const label = (query || rarity >= 0 || favOnly ? `Продать все показанные предметы (${l.length}) за ${money(net)}?` : `Продать весь инвентарь (${l.length}) за ${money(net)}?`)
       + (skipped ? ` Заблокированные (${skipped}) останутся.` : '');
     if (!(await confirmModal(label, 'Продать'))) return;
     const got = await sell(l.map((x) => x.uid));
-    sfx.coin();
+    sfx.coin(got);
     toast(`Продано за ${money(got)}`);
   });
 

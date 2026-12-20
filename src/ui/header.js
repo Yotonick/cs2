@@ -10,6 +10,7 @@ import { $, duration, esc, money, openModal, toast } from './dom.js';
 export const NAV = [
   { hash: 'cases', label: 'Кейсы' },
   { hash: 'inventory', label: 'Инвентарь' },
+  { hash: 'market', label: 'Рынок' },
   { hash: 'collections', label: 'Коллекции' },
   { hash: 'loadout', label: 'Лоадаут' },
 ];

@@ -1,60 +1,80 @@
-// Звуки, синтезированные через WebAudio (без файлов). Позже можно заменить на сэмплы в public/sounds.
+// Звуки игры: сэмплы из public/sounds (Kenney, CC0), раскладка по событиям — config.js → SOUND.
+// Файлы грузятся один раз при первом действии игрока (браузеры не дают играть звук до клика).
 
+import { SOUND } from '../config.js';
 import { getState } from '../state/store.js';
 
-let ctx = null;
+const BASE = `${import.meta.env.BASE_URL}sounds/`;
+const FILES = [...new Set(Object.values(SOUND.events).flat(2).filter((x) => typeof x === 'string'))];
+
+let ctx = null, master = null, loading = null, gesture = false;
+const buffers = {};
+
 function ac() {
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain();
+    master.gain.value = SOUND.master;
+    master.connect(ctx.destination);
+  }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
 
-const on = () => getState().settings.sound;
-
-function tone(freq, dur, { type = 'sine', vol = 0.15, at = 0, slide = 0 } = {}) {
+function load() {
+  if (loading) return loading;
   const a = ac();
-  const t = a.currentTime + at;
-  const o = a.createOscillator(), g = a.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
-  g.gain.setValueAtTime(vol, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(a.destination);
-  o.start(t);
-  o.stop(t + dur + 0.02);
+  loading = Promise.all(FILES.map(async (f) => {
+    try {
+      const res = await fetch(`${BASE}${f}.mp3`);
+      buffers[f] = await a.decodeAudioData(await res.arrayBuffer());
+    } catch (e) {
+      console.warn('Звук не загрузился:', f, e);
+    }
+  }));
+  return loading;
 }
 
+const on = () => getState().settings.sound;
+
+function play(layers, { rate = 1 } = {}) {
+  if (!on() || !layers || !gesture) return; // до первого действия игрока браузер всё равно не даст играть
+  const a = ac();
+  load();
+  for (const [file, vol = 1, delay = 0] of layers) {
+    const buf = buffers[file];
+    if (!buf) continue; // ещё грузится — пропускаем, ждать нельзя
+    const src = a.createBufferSource(), g = a.createGain();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    g.gain.value = vol;
+    src.connect(g).connect(master);
+    src.start(a.currentTime + delay / 1000);
+  }
+}
+
+const E = SOUND.events;
 let lastTick = 0;
+
 export const sfx = {
-  unlock() { if (on()) ac(); },
+  unlock() { gesture = true; if (on()) load(); },
   tick() {
-    if (!on()) return;
     const now = performance.now();
-    if (now - lastTick < 28) return; // на быстрой ленте не превращаем в треск
+    if (now - lastTick < SOUND.tickMinGapMs) return;
     lastTick = now;
-    tone(1800, 0.025, { type: 'square', vol: 0.05 });
+    play(E.tick, { rate: 1 + (Math.random() * 2 - 1) * SOUND.tickRateJitter });
   },
-  open() {
-    if (!on()) return;
-    tone(220, 0.25, { type: 'sawtooth', vol: 0.06, slide: 500 });
-  },
-  reveal(r) {
-    if (!on()) return;
-    const chords = [[392, 494], [440, 554, 659], [523, 659, 784], [587, 740, 880, 1175], [523, 659, 784, 1047, 1319]];
-    chords[r].forEach((f, i) => tone(f, 0.5 + r * 0.15, { type: 'triangle', vol: 0.09, at: i * 0.06 }));
-  },
-  coin() {
-    if (!on()) return;
-    tone(1320, 0.08, { type: 'square', vol: 0.05 });
-    tone(1760, 0.12, { type: 'square', vol: 0.05, at: 0.07 });
-  },
-  click() {
-    if (!on()) return;
-    tone(900 + Math.random() * 300, 0.04, { type: 'triangle', vol: 0.05 });
-  },
-  error() {
-    if (!on()) return;
-    tone(160, 0.2, { type: 'square', vol: 0.06 });
-  },
+  open: () => play(E.open),
+  reveal: (r) => play(E.reveal[r] || E.reveal[0]),
+  gem: () => play(E.gem),
+  coin: (amount = 0) => play(amount >= 50 ? E.coins : E.coin),
+  coins: () => play(E.coins),
+  click: () => play(E.click, { rate: 0.95 + Math.random() * 0.1 }),
+  toggle: () => play(E.toggle),
+  error: () => play(E.error),
+  news: () => play(E.news),
 };
+
+// Первый клик/тап где угодно — разрешаем звук и начинаем загрузку
+addEventListener('pointerdown', () => sfx.unlock(), { once: true });
+addEventListener('keydown', () => sfx.unlock(), { once: true });

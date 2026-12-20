@@ -100,13 +100,18 @@ export function caseEV(c) {
 // Цена самого кейса подбирается так, чтобы окупаемость (EV / (кейс + ключ)) была около targetRTP.
 // Если EV слишком мал — кейс стоит минимум, а окупаемость выходит ниже (как у дешёвых кейсов в реальной CS).
 const casePriceCache = {};
-export function casePrice(c, market = null) {
+// Цена кейса без рынка и без округления
+export function casePriceRaw(c) {
   if (casePriceCache[c.id] === undefined) {
     const raw = caseEV(c) / ECONOMY.targetRTP - ECONOMY.keyPrice;
     const jitter = 0.9 + 0.2 * hash01('case:' + c.id);
     casePriceCache[c.id] = Math.max(ECONOMY.minCasePrice, raw * jitter);
   }
-  let p = casePriceCache[c.id];
+  return casePriceCache[c.id];
+}
+
+export function casePrice(c, market = null) {
+  let p = casePriceRaw(c);
   if (market) p *= market.caseMult(c.id);
   return round2(p);
 }
