@@ -6,7 +6,7 @@ import { getItem } from '../core/catalog.js';
 import { rollPattern } from '../core/drop.js';
 import { rankOf } from '../core/progress.js';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 const fresh = () => ({
   v: SAVE_VERSION,
@@ -43,6 +43,13 @@ const fresh = () => ({
   battles: {},      // батлы, за которые заплачено и которые ещё не рассчитаны { id: { cost, t } }
   market: { lastTick: 0 }, // до какого тика обработаны лоты и ордера
   settings: { fast: false, sound: true, vibro: true, openCount: 1 },
+  // Косметика (этап 9): свой ник, открытое (купленное/выбитое/выданное), надетое, теги от владельца
+  cosmo: {
+    nick: '', nickAt: 0,
+    owned: { frame: [], color: [], badge: [] },
+    eq: { frame: '', color: '', badge: '', tag: null },
+    tags: [],         // [{ text, color }] — выдаёт владелец; tag в eq — индекс
+  },
   createdAt: Date.now(),
 });
 
@@ -58,7 +65,10 @@ function migrate(s) {
     loadout: { ...base.loadout, ...s.loadout },
     market: { ...base.market, ...s.market },
     progress: { ...base.progress, ...s.progress },
+    cosmo: { ...base.cosmo, ...s.cosmo },
   };
+  s.cosmo.owned = { ...base.cosmo.owned, ...s.cosmo.owned };
+  s.cosmo.eq = { ...base.cosmo.eq, ...s.cosmo.eq };
   // v1 → v2: паттерны, коллекции, лоадаут
   if (v < 2) {
     const known = (x) => getItem(x.id);
@@ -89,6 +99,7 @@ function migrate(s) {
   s.stats.drops = { ...base.stats.drops, ...s.stats.drops };
   s.stats.battles = { ...base.stats.battles, ...s.stats.battles };
   // v5 → v6: батлы (этап 7) — хватает пустого списка по умолчанию
+  // v6 → v7: косметика (этап 9) — хватает значений по умолчанию
   s.v = SAVE_VERSION;
   return s;
 }

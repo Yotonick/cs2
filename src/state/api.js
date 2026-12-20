@@ -15,9 +15,11 @@ import { getState, mutate, setServerState } from './store.js';
 
 export * from './actions.js';
 
-let server = false;
+let server = false, owner = false;
 export const isOnline = () => online;
 export const serverMode = () => server;
+// Владелец игры (сервер говорит по OWNER_ID): ему видна админка
+export const isOwner = () => owner;
 
 // ---------- связь с сервером ----------
 
@@ -28,6 +30,7 @@ export const onNotices = (fn) => { noticeFn = fn; };
 let rev = -1;
 
 function apply(r) {
+  if (typeof r.owner === 'boolean') owner = r.owner;
   if (r.state) { rev = r.rev; setServerState(r.state); }
   if (r.events?.length) A.pushProgressEvents(r.events);
   if (r.notices?.length) { notices.push(...r.notices); noticeFn?.(); }
@@ -88,6 +91,9 @@ export const claimDailyBonus = wrap('claimDailyBonus');
 export const revealWeekly = wrap('revealWeekly');
 export const pickWeekly = wrap('pickWeekly');
 export const claimSeasonLevel = wrap('claimSeasonLevel');
+export const buyCosmo = wrap('buyCosmo');
+export const equipCosmo = wrap('equipCosmo');
+export const setNick = wrap('setNick');
 const redeemLocal = wrap('redeemPromo');
 // Онлайн промокод проверяет сервер: и коды из config.js, и созданные владельцем в игре
 export const redeemPromo = async (code) => (server ? apply(await req('/api/promo', { method: 'POST', body: { code } })).result : redeemLocal(code));
@@ -95,6 +101,17 @@ export const redeemPromo = async (code) => (server ? apply(await req('/api/promo
 export const promoList = () => req('/api/promos');
 export const promoCreate = (p) => req('/api/promos', { method: 'POST', body: p });
 export const promoDelete = (hash) => req('/api/promos/' + encodeURIComponent(hash), { method: 'DELETE' });
+
+// Админка владельца: статистика, поиск игроков, выдача денег/косметики/тегов, ник, бан.
+// act: money {amount} | grant/revoke {kind,id} | tag {text,color} | untag {text} | nick {nick} | ban | unban
+export const adminStats = () => req('/api/admin/stats');
+export const adminUsers = (q = '') => req('/api/admin/users?q=' + encodeURIComponent(q));
+export const adminUser = (id) => req('/api/admin/user/' + Number(id));
+export async function adminAct(id, body) {
+  const r = await req('/api/admin/user/' + Number(id), { method: 'POST', body });
+  if (String(id) === String(tgUser?.id)) await refreshState(); // поменял себе — подтягиваем своё состояние
+  return r.user || r;
+}
 
 // ---------- кликер: онлайн клики копятся и уходят пачкой раз в секунду ----------
 

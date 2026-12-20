@@ -23,7 +23,8 @@ import { getState, mutate, resetState } from './store.js';
 import { ACHIEVEMENT_STARS, PROMO, SEASON, WEEKLY, XP } from '../config.js';
 import { RANK_COUNT, achievementList, dailyStatus, dayKey, metrics, newAchievements, rankOf, rankReward, seasonActive, seasonStatus, weekKey, weeklyStatus } from '../core/progress.js';
 import { makeInstance } from '../core/drop.js';
-import { TRADE } from '../config.js';
+import { COSMO, TRADE } from '../config.js';
+import { checkNick, findCosmo, isOwned, listOf, lookOf } from '../core/cosmo.js';
 
 const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD по местному времени
 
@@ -138,6 +139,7 @@ export async function openCase(caseId, count = 1, { free = false } = {}) {
     }
     s.history.length = Math.min(s.history.length, 100);
   });
+  if (!free) dropCosmo(count);
   return { drops, cost, caseId: c.id };
 }
 
@@ -973,6 +975,7 @@ export function account() {
 // Публичная статистика для лидербордов и карточки игрока (сервер пишет её в users при каждом сохранении)
 export function publicProfile() {
   const s = getState();
+  const nick = s.cosmo.nick, look = lookOf(s);
   const priced = s.inv.filter((x) => getItem(x.id)).map((x) => ({ x, p: priceOf(x) })).sort((a, b) => b.p - a.p);
   return {
     rank: s.progress.rank,
@@ -982,6 +985,7 @@ export function publicProfile() {
     knives: s.stats.drops.knives,
     opened: s.stats.opened,
     showcase: priced.slice(0, 5).map((v) => v.x),
+    nick, look,
   };
 }
 
@@ -1078,3 +1082,114 @@ export function applyInbox(entries) {
 }
 
 const giftText = (p) => [p.items.length ? `${p.items.length} ${p.items.length === 1 ? 'предмет' : p.items.length < 5 ? 'предмета' : 'предметов'}` : '', p.money ? `$${(+p.money).toFixed(2)}` : ''].filter(Boolean).join(' и ');
+
+// ---------- косметика (этап 9) ----------
+
+const KIND_LIST = ['frame', 'color', 'badge'];
+const cosmoKind = (kind) => { if (!KIND_LIST.includes(kind)) throw new Error('Неизвестный вид'); return kind; };
+
+// Редкий бонус к открытию кейса: рамка, цвет или значок, который «только выпадает»
+function dropCosmo(count) {
+  if (rand() >= Math.min(1, COSMO.dropChance * count)) return;
+  const s = getState();
+  const pool = KIND_LIST.flatMap((k) => listOf(k).filter((x) => x.how === 'drop' && !isOwned(s, k, x.id)).map((x) => [k, x]));
+  if (!pool.length) return;
+  const [kind, it] = pool[Math.floor(rand() * pool.length)];
+  act((st) => { st.cosmo.owned[kind].push(it.id); });
+  progressEvents.push({ type: 'cosmo', kind, id: it.id, name: it.n });
+}
+
+export async function buyCosmo(kind, id) {
+  cosmoKind(kind);
+  const it = findCosmo(kind, id);
+  if (!it || it.how !== 'buy') throw new Error('Это нельзя купить');
+  if (isOwned(getState(), kind, id)) throw new Error('Уже есть');
+  if (getState().balance + 1e-9 < it.price) throw new Error('Недостаточно средств');
+  act((s) => {
+    s.balance = round2(s.balance - it.price);
+    s.cosmo.owned[kind].push(id);
+    s.cosmo.eq[kind] = id;
+  });
+  return it.n;
+}
+
+// Надеть (id = '' — снять). Для тега id — индекс в cosmo.tags или null.
+export async function equipCosmo(kind, id) {
+  const s0 = getState();
+  if (kind === 'tag') {
+    const i = id === null || id === '' ? null : Number(id);
+    if (i !== null && !s0.cosmo.tags[i]) throw new Error('Нет такого тега');
+    act((s) => { s.cosmo.eq.tag = i; });
+    return true;
+  }
+  cosmoKind(kind);
+  if (id && !isOwned(s0, kind, id)) throw new Error('Сначала открой это');
+  act((s) => { s.cosmo.eq[kind] = id || ''; });
+  return true;
+}
+
+export async function setNick(nick) {
+  const s0 = getState();
+  const left = s0.cosmo.nickAt + COSMO.nickCooldownMs - Date.now();
+  if (s0.cosmo.nick && left > 0) throw new Error(`Ник можно сменить через ${Math.ceil(left / 86400000)} дн.`);
+  nick = nick === '' ? '' : checkNick(nick);
+  act((s) => { s.cosmo.nick = nick; s.cosmo.nickAt = Date.now(); });
+  return nick;
+}
+
+// --- только сервер (админка владельца); клиенту эти действия не открыты ---
+
+export function adminMoney(amount) {
+  amount = round2(+amount || 0);
+  if (!amount || Math.abs(amount) > 100000) throw new Error('Сумма от -100000 до 100000');
+  act((s) => { s.balance = round2(Math.max(0, s.balance + amount)); });
+  return getState().balance;
+}
+
+export function adminGrant(kind, id, on = true) {
+  cosmoKind(kind);
+  if (!findCosmo(kind, id)) throw new Error('Нет такого');
+  act((s) => {
+    const l = s.cosmo.owned[kind];
+    if (on && !l.includes(id)) l.push(id);
+    if (!on) { s.cosmo.owned[kind] = l.filter((x) => x !== id); if (s.cosmo.eq[kind] === id) s.cosmo.eq[kind] = ''; }
+  });
+  return true;
+}
+
+export function adminTag(text, color, { reserved = false, remove = false } = {}) {
+  text = String(text || '').trim().toUpperCase().slice(0, 8);
+  if (!text) throw new Error('Введи текст тега');
+  if (!reserved && COSMO.reservedTags.includes(text)) throw new Error('Этот тег только у владельца');
+  color = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#2fd66e';
+  act((s) => {
+    const i = s.cosmo.tags.findIndex((t) => t.text === text);
+    if (remove) {
+      if (i < 0) return;
+      s.cosmo.tags.splice(i, 1);
+      if (s.cosmo.eq.tag === i) s.cosmo.eq.tag = null; else if (s.cosmo.eq.tag > i) s.cosmo.eq.tag--;
+      return;
+    }
+    if (i >= 0) s.cosmo.tags[i].color = color;
+    else { s.cosmo.tags.push({ text, color }); if (s.cosmo.eq.tag == null) s.cosmo.eq.tag = s.cosmo.tags.length - 1; }
+  });
+  return true;
+}
+
+export function adminNick(nick) {
+  nick = nick === '' ? '' : checkNick(nick);
+  act((s) => { s.cosmo.nick = nick; s.cosmo.nickAt = Date.now(); });
+  return nick;
+}
+
+// Владельцу — тег DEV и рамка «Разработчик» (сервер вызывает при каждом его действии)
+export function ensureOwnerPerks() {
+  const s = getState();
+  const hasTag = s.cosmo.tags.some((t) => t.text === 'DEV');
+  const hasFrame = s.cosmo.owned.frame.includes('dev');
+  if (hasTag && hasFrame) return;
+  act((st) => {
+    if (!hasTag) { st.cosmo.tags.unshift({ text: 'DEV', color: '#ff4655' }); if (st.cosmo.eq.tag != null) st.cosmo.eq.tag++; else st.cosmo.eq.tag = 0; }
+    if (!hasFrame) { st.cosmo.owned.frame.push('dev'); st.cosmo.eq.frame ||= 'dev'; }
+  });
+}

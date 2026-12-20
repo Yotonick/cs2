@@ -1,6 +1,7 @@
 // Батлы: #battles (комнаты), #battles/new (создать), #battle/<id> (комната и анимация).
 // Батл разыгрывает сервер; клиент только показывает раунды по времени startAt, чтобы у всех игроков всё совпадало.
 
+import { avatar as playerAvatar, nameHtml } from '../components/player.js';
 import { BATTLE, TELEGRAM_BOT } from '../../config.js';
 import { CASES, RARITIES, getItem, imgUrl } from '../../core/catalog.js';
 import { activeEvent, eventCase } from '../../core/events.js';
@@ -23,9 +24,7 @@ async function run(fn, ok) {
   try { const r = await fn(); ok?.(r); return r; } catch (err) { sfx.error(); toast(err.message, 'bad'); return null; }
 }
 
-const avatar = (p) => p?.photo
-  ? `<img class="av" src="${esc(p.photo)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'av',textContent:'${esc((p.name || '?')[0])}'}))">`
-  : `<i class="av ${p?.bot ? 'bot' : ''}">${p ? (p.bot ? 'BOT' : esc((p.name || '?')[0])) : '+'}</i>`;
+const avatar = (p) => (p ? playerAvatar(p) : '<i class="av">+</i>');
 
 function offline(root) {
   root.innerHTML = `<div class="sec"><h2>Батлы</h2></div>
@@ -201,7 +200,7 @@ export function renderBattle(root, [id]) {
     <div class="bcols" style="--n:${b.size}">${Array.from({ length: b.size }, (_, i) => {
       const p = b.players[i];
       return `<div class="bcol ${p && p.id === me ? 'me' : ''}" data-p="${i}">
-        <div class="bph">${avatar(p)}<span class="bname">${p ? esc(p.name) : 'Свободно'}</span><b class="btot" data-tot="${i}">${p && b.status !== 'open' ? '$0.00' : ''}</b></div>
+        <div class="bph">${avatar(p)}<span class="bname">${p ? nameHtml(p, 'span') : 'Свободно'}</span><b class="btot" data-tot="${i}">${p && b.status !== 'open' ? '$0.00' : ''}</b></div>
         <div class="reel" data-reel="${i}">${p ? '' : '<div class="reelwait">?</div>'}</div>
         <div class="bdrops" data-drops="${i}"></div>
       </div>`;

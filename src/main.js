@@ -16,6 +16,7 @@ import { renderGames } from './ui/views/games.js';
 import { renderProfile } from './ui/views/profile.js';
 import { renderBattle, renderBattles } from './ui/views/battles.js';
 import { renderTop } from './ui/views/top.js';
+import { renderAdmin } from './ui/views/admin.js';
 import { renderTrade } from './ui/views/trade.js';
 import { startProgressToasts } from './ui/components/progressToasts.js';
 import { connectServer, isOnline, onNotices, processMarket, refreshLiveDrops, refreshState, takeNotices } from './state/api.js';
@@ -40,6 +41,7 @@ const ROUTES = {
   battles: renderBattles,
   battle: renderBattle,
   top: renderTop,
+  admin: renderAdmin,
   trade: renderTrade,
 };
 

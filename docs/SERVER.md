@@ -38,6 +38,9 @@
 | GET | `/api/user/<id>` | карточка игрока |
 | POST | `/api/promo` | активировать промокод (из таблицы `promos` или `config.js → PROMO`) |
 | GET/POST | `/api/promos`, DELETE `/api/promos/<hash>` | свои промокоды владельца; только для Telegram id из переменной `OWNER_ID` (plain_text в настройках воркера) |
+| GET | `/api/admin/stats` | админка владельца: игроки, онлайн, деньги, батлы и обмены за сутки |
+| GET | `/api/admin/users?q=`, `/api/admin/user/<id>` | поиск игроков (ник, имя, @username, id) и карточка с балансом и косметикой |
+| POST | `/api/admin/user/<id>` | `{ act: money\|grant\|revoke\|tag\|untag\|nick\|ban\|unban }` — выдать деньги, рамку/цвет/значок, тег, сменить ник, бан. Только владелец |
 | GET | `/api/feed` | последние 30 настоящих дропов и `online` (заходили за 5 минут + боты) |
 | GET/POST | `/api/battles` | список комнат / создать комнату |
 | GET | `/api/battles/<id>` | комната |
@@ -72,3 +75,13 @@ VITE_SERVER_URL=http://localhost:8787 npm run dev
 2. Загрузить как модуль в Worker `cs2-sim` с binding D1 `DB` (через `wrangler deploy` с настоящим `database_id` или через API Cloudflare: `PUT /accounts/<id>/workers/scripts/cs2-sim`, multipart, `main_module: worker.js`, `compatibility_date: 2025-09-01`).
 3. Новые таблицы/индексы — дописать в `schema.sql` и применить к D1 (`wrangler d1 execute cs2-sim --remote --file schema.sql` или через API `/d1/database/<id>/query`).
 4. Проверить `GET /api/health`.
+
+## Этап 9 (косметика и админка): миграция базы
+
+Один раз для уже созданной базы (в новой колонки уже есть в `schema.sql`):
+```sql
+ALTER TABLE users ADD COLUMN nick TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN look TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0;
+```
+Имя игрока для других = ник из игры (`users.nick`) или имя в Telegram. `look` — что надето (рамка, цвет ника, значок, тег), пишется при каждом сохранении. Владельцу (`OWNER_ID`) сервер сам выдаёт тег DEV и рамку «Разработчик».

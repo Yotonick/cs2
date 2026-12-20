@@ -9,7 +9,7 @@ import {
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
-import { rankBadge } from './profile.js';
+import { avatar, nameHtml, rankBadge } from '../components/player.js';
 import { $, confirmModal, esc, money, toast } from '../dom.js';
 
 const TABS = [
@@ -18,7 +18,6 @@ const TABS = [
   { id: 'new', name: 'Создать' },
 ];
 
-const avatar = (p) => (p?.photo ? `<img class="av" src="${esc(p.photo)}" alt="" loading="lazy">` : `<i class="av">${esc((p?.name || '?')[0])}</i>`);
 
 async function run(fn, ok) {
   try { const r = await fn(); ok?.(r); return r; } catch (err) { sfx.error(); toast(err.message, 'bad'); return null; }
@@ -120,7 +119,7 @@ function searchView(el) {
       try {
         const rows = await findPlayers(q);
         $('#xres', el).innerHTML = rows.length ? `<div class="tlist">${rows.map((r) => `<a class="trow" href="#trade/new/${r.id}">${avatar(r)}
-          <span class="tnm"><b>${esc(r.name)}</b>${r.username ? `<small class="mute">@${esc(r.username)}</small>` : ''}${rankBadge(r.rank)}</span><span class="btn sm">Выбрать</span></a>`).join('')}</div>`
+          <span class="tnm">${nameHtml(r)}${r.username ? `<small class="mute">@${esc(r.username)}</small>` : ''}${rankBadge(r.rank)}</span><span class="btn sm">Выбрать</span></a>`).join('')}</div>`
           : '<div class="empty">Никого не нашли</div>';
       } catch (err) { $('#xres', el).innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
     }, 300);
@@ -150,7 +149,7 @@ function composeView(el, partnerId) {
     const mine = tradable().sort((a, b) => priceOf(b) - priceOf(a));
     const gift = !want.size && !wantMoney;
     const empty = !give.size && !giveMoney;
-    el.innerHTML = `<div class="panel xwho">${avatar(who)}<div><b>${esc(who.name)}</b><div>${rankBadge(who.rank)}</div></div><a class="btn sm ghost" href="#trade/new">Другой игрок</a></div>
+    el.innerHTML = `<div class="panel xwho">${avatar(who)}<div><span class="tnm">${nameHtml(who)}</span><div>${rankBadge(who.rank)}</div></div><a class="btn sm ghost" href="#trade/new">Другой игрок</a></div>
     <div class="xcompose">
       <div class="panel">
         <div class="row spread"><h3 style="margin:0">Ты отдаёшь</h3><span class="mute">${give.size}/${TRADE.maxItems} · ${money(total(mine, give, giveMoney))}</span></div>

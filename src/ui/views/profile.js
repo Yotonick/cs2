@@ -1,28 +1,29 @@
 // Профиль и прогрессия: #profile (ранг и статистика), #profile/tasks (задания дня и недельный дроп),
 // #profile/pass (пропуск сезона), #profile/ach (ачивки). Вся логика — в state/api.js.
 
-import { RANKS, SEASON, TELEGRAM_BOT, WEEKLY, XP } from '../../config.js';
+import { COSMO, RANKS, SEASON, TELEGRAM_BOT, WEEKLY, XP } from '../../config.js';
 import { RARITIES, getItem } from '../../core/catalog.js';
 import {
-  account, achievements, claimDailyBonus, setSetting, claimDailyTask, claimSeasonLevel, pickWeekly, profileStats, progressStatus, promoCreate, promoDelete, promoList, rankStatus, redeemPromo, revealWeekly, serverMode,
+  account, achievements, buyCosmo, equipCosmo, setNick, isOwner, claimDailyBonus, setSetting, claimDailyTask, claimSeasonLevel, pickWeekly, profileStats, progressStatus, rankStatus, redeemPromo, revealWeekly,
 } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
+import { avatar, nameHtml, rankBadge, tagHtml } from '../components/player.js';
+import { KIND_NAMES, howText, isOwned, listOf, lookOf } from '../../core/cosmo.js';
 import { showItem } from '../components/inspect.js';
 import { $, duration, esc, money, toast } from '../dom.js';
 
 const TABS = [
-  { id: 'stats', name: 'Профиль' },
+  { id: 'stats', name: 'Обзор' },
   { id: 'tasks', name: 'Задания' },
   { id: 'pass', name: 'Пропуск' },
   { id: 'ach', name: 'Ачивки' },
+  { id: 'look', name: 'Стиль' },
 ];
 
-// Значок ранга: своя простая плашка (без картинок Valve), цвет — по группе рангов
-export function rankBadge(rank, cls = '') {
-  return `<span class="rk t${RANKS.tier[rank]} ${cls}" title="${esc(RANKS.names[rank])}"><b>${esc(RANKS.short[rank])}</b></span>`;
-}
+// Значок ранга — эмблема из components/player.js (тут реэкспорт, чтобы старые импорты работали)
+export { rankBadge };
 
 const fmt = (n) => Math.floor(n).toLocaleString('ru-RU');
 const bar = (k) => `<div class="prog"><i style="width:${Math.max(0, Math.min(1, k)) * 100}%"></i></div>`;
@@ -36,14 +37,14 @@ export function renderProfile(root, [tab = 'stats']) {
   if (!TABS.some((t) => t.id === tab)) tab = 'stats';
   root.innerHTML = `
   <div class="row spread" style="margin-bottom:14px"><h2 style="margin:0">Профиль</h2></div>
-  <div class="tabs" id="ptabs">${TABS.map((t) => `<button class="${t.id === tab ? 'on' : ''}" data-tab="${t.id}">${t.name}<i class="dot"></i></button>`).join('')}</div>
+  <div class="tabs seg4" id="ptabs">${TABS.map((t) => `<button class="${t.id === tab ? 'on' : ''}" data-tab="${t.id}">${t.name}<i class="dot"></i></button>`).join('')}</div>
   <div id="pv"></div>`;
   $('#ptabs', root).addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
     if (b) location.hash = 'profile/' + b.dataset.tab;
   });
   const el = $('#pv', root);
-  const views = { stats: statsView, tasks: tasksView, pass: passView, ach: achView };
+  const views = { stats: statsView, tasks: tasksView, pass: passView, ach: achView, look: lookView };
   const draw = views[tab](el);
   const marks = () => {
     const p = progressStatus();
@@ -62,8 +63,8 @@ export function renderProfile(root, [tab = 'stats']) {
 function statsView(el) {
   const a = account();
   el.innerHTML = `<div class="panel acc" style="margin-bottom:12px">${a.telegram
-    ? `${a.photo ? `<img src="${esc(a.photo)}" alt="">` : `<span class="ava">${esc(a.name.slice(0, 1))}</span>`}
-      <div><div class="nm">${esc(a.name)}</div><div class="mute">${a.username ? '@' + esc(a.username) + ' · ' : ''}${a.cloud ? 'прогресс сохраняется в облаке Telegram' : 'обнови Telegram, чтобы прогресс сохранялся в облаке'}</div></div>
+    ? `${avatar(me())}
+      <div><div class="nm">${nameHtml(me(), 'span')}</div><div class="mute">${a.username ? '@' + esc(a.username) + ' · ' : ''}${a.cloud ? 'прогресс сохраняется в облаке Telegram' : 'обнови Telegram, чтобы прогресс сохранялся в облаке'}</div></div>
       <button class="btn ghost sm" id="vibro"></button>`
     : `<span class="ava">?</span><div><div class="nm">Гость</div><div class="mute">Прогресс сохраняется только в этом браузере. В Telegram он будет в облаке, на всех твоих устройствах.</div></div>
       <a class="btn sm" href="https://t.me/${esc(TELEGRAM_BOT)}?startapp" target="_blank" rel="noopener">Играть в Telegram</a>`}</div>
@@ -74,7 +75,7 @@ function statsView(el) {
       <div class="mute" style="font-size:13px;margin-top:8px">Коды раздаёт владелец игры. Каждый код можно активировать один раз.</div>
     </div>
   </div>
-  <div class="panel" id="promoAdmin" hidden style="margin-top:12px"></div>
+  ${isOwner() ? '<a class="panel adminlink" href="#admin"><b>Админка</b><span class="mute">Игроки, выдача денег, рамок и тегов, промокоды</span></a>' : ''}
   <div class="panel" style="margin-top:12px"><h3>Статистика</h3><div class="stats" id="st"></div></div>
   <div class="panel" style="margin-top:12px"><h3>Что выпадало из кейсов</h3><div id="rar"></div></div>`;
 
@@ -88,7 +89,6 @@ function statsView(el) {
     await run(() => redeemPromo($('#code', el).value), (m) => { sfx.coins(); toast(`Промокод активирован · +${money(m)}`, 'gold'); $('#code', el).value = ''; });
   });
 
-  if (serverMode()) promoAdmin($('#promoAdmin', el));
 
   const draw = () => {
     const r = rankStatus();
@@ -255,38 +255,69 @@ function achView(el) {
   return draw;
 }
 
-// Владелец игры создаёт промокоды прямо здесь (сервер пускает только его, остальным панель не видна)
-async function promoAdmin(box) {
-  let rows;
-  try { rows = (await promoList()).rows; } catch { return; }
-  const list = () => (rows.length ? rows.map((p) => `<div class="prow">
-      <b>${esc(p.code)}</b><span>${money(p.money)}</span>
-      <span class="mute">${p.max_uses ? `${p.uses}/${p.max_uses}` : `${p.uses} акт.`}${p.until ? ` · до ${new Date(p.until).toLocaleDateString('ru', { day: 'numeric', month: 'short' })}` : ''}</span>
-      <button class="btn ghost sm" data-del="${esc(p.hash)}" aria-label="Удалить">×</button></div>`).join('') : '<div class="mute">Пока нет своих промокодов</div>');
-  box.hidden = false;
-  box.innerHTML = `<h3>Создать промокод</h3>
-    <div class="mute" style="font-size:13px;margin-bottom:10px">Видно только тебе как владельцу. Придумай код и раздай его друзьям.</div>
-    <form class="pform" id="pnew" autocomplete="off">
-      <label>Код<input name="code" maxlength="24" placeholder="NEWYEAR" style="text-transform:uppercase" required></label>
-      <label>Сумма, $<input name="money" type="number" inputmode="decimal" min="0.01" max="1000" step="0.01" value="5" required></label>
-      <label>Сколько раз<input name="uses" type="number" inputmode="numeric" min="0" value="0" placeholder="0 — без лимита"></label>
-      <label>Дней<input name="days" type="number" inputmode="numeric" min="0" max="365" value="0" placeholder="0 — бессрочно"></label>
-      <button class="btn">Создать</button>
-    </form>
-    <div class="mute" style="font-size:12px;margin:6px 0 12px">0 в «Сколько раз» — без лимита, 0 в «Дней» — бессрочно.</div>
-    <div id="plist">${list()}</div>`;
-  const refresh = async () => { rows = (await promoList()).rows; $('#plist', box).innerHTML = list(); };
-  $('#pnew', box).addEventListener('submit', async (e) => {
+// ---------- Стиль: ник, рамка, цвет ника, значок, тег ----------
+
+// Я глазами других: ник из игры (или имя в Telegram), фото, надетое
+function me() {
+  const s = getState(), a = account();
+  return { name: s.cosmo.nick || a.name || 'Гость', photo: a.photo || '', look: lookOf(s) };
+}
+
+function preview(kind, it) {
+  if (kind === 'frame') return avatar({ ...me(), look: { f: it.id } });
+  if (kind === 'color') return `<span class="pnm ${it.c === 'shine' ? 'shine' : ''}" ${it.c === 'shine' ? '' : `style="color:${it.c}"`}>Ник</span>`;
+  return `<span class="cbig">${it.icon}</span>`;
+}
+
+function lookView(el) {
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-a]');
+    if (!b) return;
+    const { a, k, id } = b.dataset;
+    if (a === 'buy') return run(() => buyCosmo(k, id), (n) => { sfx.coins(); toast(`«${n}» твоё и уже надето`, 'gold'); });
+    if (a === 'on') return run(() => equipCosmo(k, k === 'tag' ? Number(id) : id), () => sfx.toggle());
+    if (a === 'off') return run(() => equipCosmo(k, k === 'tag' ? null : ''), () => sfx.toggle());
+  });
+  el.innerHTML = `<div class="panel lookme" id="lme"></div>
+    <div class="panel" style="margin-top:12px"><h3>Ник</h3>
+      <form class="row" id="nickf" autocomplete="off"><input id="nick" maxlength="${COSMO.nickMax}" style="flex:1;min-width:0"><button class="btn">Сохранить</button></form>
+      <div class="mute" id="nickh" style="font-size:13px;margin-top:8px"></div>
+    </div>
+    <div id="lgrid"></div>`;
+  $('#nickf', el).addEventListener('submit', async (e) => {
     e.preventDefault();
-    const f = new FormData(e.target);
-    try {
-      await promoCreate({ code: f.get('code'), money: +f.get('money'), uses: +f.get('uses') || 0, days: +f.get('days') || 0 });
-      toast('Промокод создан', 'gold'); e.target.code.value = ''; await refresh();
-    } catch (err) { toast(err.message, 'bad'); }
+    await run(() => setNick($('#nick', el).value.trim()), (n) => { sfx.coin(); toast(n ? `Теперь ты ${n}` : 'Вернули имя из Telegram'); });
   });
-  $('#plist', box).addEventListener('click', async (e) => {
-    const h = e.target.closest('[data-del]')?.dataset.del;
-    if (!h) return;
-    try { await promoDelete(h); await refresh(); } catch (err) { toast(err.message, 'bad'); }
-  });
+
+  const draw = () => {
+    const s = getState(), c = s.cosmo;
+    $('#lme', el).innerHTML = `${avatar(me(), 'big')}<div><div class="nm">${nameHtml(me(), 'span')}</div>${rankBadge(s.progress.rank)}
+      <div class="mute" style="font-size:13px;margin-top:6px">Так тебя видят в топе, батлах и обмене</div></div>`;
+    const inp = $('#nick', el);
+    if (document.activeElement !== inp) { inp.value = c.nick; inp.placeholder = account().name || 'Твой ник'; }
+    const left = c.nickAt + COSMO.nickCooldownMs - Date.now();
+    $('#nickh', el).textContent = c.nick && left > 0
+      ? `Сменить можно через ${Math.ceil(left / 86400000)} дн.`
+      : `${COSMO.nickMin}–${COSMO.nickMax} символов: буквы, цифры, пробел, _ . -. Менять можно раз в неделю. Пустой ник — имя из Telegram.`;
+
+    const tile = (kind, it) => {
+      const own = isOwned(s, kind, it.id), on = c.eq[kind] === it.id;
+      const btn = on ? `<button class="btn sm ghost" data-a="off" data-k="${kind}">Снять</button>`
+        : own ? `<button class="btn sm" data-a="on" data-k="${kind}" data-id="${it.id}">Надеть</button>`
+          : it.how === 'buy' ? `<button class="btn sm gold" data-a="buy" data-k="${kind}" data-id="${it.id}" ${s.balance + 1e-9 < it.price ? 'disabled' : ''}>${money(it.price)}</button>`
+            : `<span class="mute lk">${esc(howText(it))}</span>`;
+      return `<div class="ctile ${on ? 'on' : ''} ${own ? '' : 'locked'}"><div class="cpv">${preview(kind, it)}</div><b>${esc(it.n)}</b>${btn}</div>`;
+    };
+    const sec = (kind, title) => `<div class="panel" style="margin-top:12px"><h3>${title}</h3><div class="cgrid">${listOf(kind)
+      .filter((it) => it.how !== 'admin' || isOwned(s, kind, it.id)).map((it) => tile(kind, it)).join('')}</div></div>`;
+    const tags = c.tags.length
+      ? `<div class="cgrid">${c.tags.map((t, i) => `<div class="ctile ${c.eq.tag === i ? 'on' : ''}"><div class="cpv">${tagHtml(t)}</div><b>${esc(t.text)}</b>${c.eq.tag === i
+        ? '<button class="btn sm ghost" data-a="off" data-k="tag">Снять</button>' : `<button class="btn sm" data-a="on" data-k="tag" data-id="${i}">Надеть</button>`}</div>`).join('')}</div>`
+      : '<div class="mute">Теги (клантеги) выдаёт владелец игры: за турниры, помощь, просто за то, что ты свой.</div>';
+    $('#lgrid', el).innerHTML = sec('frame', 'Рамки') + sec('color', 'Цвет ника') + sec('badge', 'Значки')
+      + `<div class="panel" style="margin-top:12px"><h3>${KIND_NAMES.tag}</h3>${tags}</div>`
+      + `<p class="mute" style="font-size:12px;margin:12px 2px 0">Редкие рамки, цвета и значки иногда выпадают при открытии кейсов. Другие открываются за ранг или ножи, часть можно купить.</p>`;
+  };
+  draw();
+  return draw;
 }

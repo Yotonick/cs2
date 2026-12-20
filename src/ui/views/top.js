@@ -4,7 +4,7 @@ import { TELEGRAM_BOT } from '../../config.js';
 import { getItem, imgUrl } from '../../core/catalog.js';
 import { isOnline, myBattleId, playerCard, topList } from '../../state/api.js';
 import { itemCard } from '../components/itemCard.js';
-import { rankBadge } from './profile.js';
+import { avatar, nameHtml, rankBadge } from '../components/player.js';
 import { $, esc, money, openModal, toast } from '../dom.js';
 
 const TABS = [
@@ -14,7 +14,6 @@ const TABS = [
   { id: 'battles', name: 'Батлы', col: 'battles_won', fmt: (n) => `${n} побед` },
 ];
 
-const avatar = (p) => (p.photo ? `<img class="av" src="${esc(p.photo)}" alt="" loading="lazy">` : `<i class="av">${esc((p.name || '?')[0])}</i>`);
 
 export function renderTop(root, [tab = 'inv']) {
   const t = TABS.find((x) => x.id === tab) || TABS[0];
@@ -37,7 +36,7 @@ export function renderTop(root, [tab = 'inv']) {
     if (!alive) return;
     el.innerHTML = rows.length ? `<div class="tlist">${rows.map((r, i) => `<button class="trow ${i < 3 ? 'p' + (i + 1) : ''}" data-u="${r.id}">
       <span class="tpl">${i + 1}</span>${avatar(r)}
-      <span class="tnm"><b>${esc(r.name)}</b>${rankBadge(r.rank)}</span>
+      <span class="tnm">${nameHtml(r)}${rankBadge(r.rank)}</span>
       ${t.id === 'best' && r.best_item && getItem(r.best_item.id) ? `<img class="tbest" src="${esc(imgUrl(getItem(r.best_item.id).img, 128))}" alt="">` : ''}
       <span class="tv">${t.fmt(r[t.col])}</span>
     </button>`).join('')}</div>` : '<div class="empty">Тут пока пусто. Будь первым!</div>';
@@ -49,7 +48,7 @@ export function renderTop(root, [tab = 'inv']) {
     if (!b) return;
     try {
       const p = await playerCard(b.dataset.u);
-      openModal(`<div class="pcard">${avatar(p)}<div><h3>${esc(p.name)}</h3>${rankBadge(p.rank)}</div></div>
+      openModal(`<div class="pcard">${avatar(p)}<div><h3 class="pname">${nameHtml(p, 'span')}</h3>${rankBadge(p.rank)}</div></div>
         <div class="pstats">
           <div><small class="mute">Инвентарь</small><b>${money(p.inv_value)}</b></div>
           <div><small class="mute">Открыто кейсов</small><b>${p.opened}</b></div>

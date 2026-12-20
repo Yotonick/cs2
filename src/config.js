@@ -431,6 +431,53 @@ export const ACHIEVEMENTS = [
 ];
 export const ACHIEVEMENT_STARS = 1;
 
+// --- Этап 9: косметика профиля (рамка аватарки, цвет ника, значок у ника, тег) ---
+// how: buy — купить за игровые деньги (price); rank — открывается с ранга (rank — индекс в RANKS.names);
+// knives — после N выбитых ножей; drop — только выпадает из кейсов (шанс COSMO.dropChance за открытие); admin — выдаёт владелец.
+export const COSMO = {
+  nickMin: 2, nickMax: 16,
+  nickCooldownMs: 7 * 24 * 3600 * 1000,   // ник можно менять раз в неделю
+  dropChance: 0.004,                       // шанс выбить косметику за одно открытие кейса
+  reservedTags: ['DEV', 'ADMIN', 'АДМИН', 'MOD'],
+  frames: [
+    { id: 'silver', n: 'Серебро', how: 'rank', rank: 2 },
+    { id: 'gold', n: 'Золото', how: 'rank', rank: 6 },
+    { id: 'emerald', n: 'Изумруд', how: 'buy', price: 15 },
+    { id: 'ruby', n: 'Рубин', how: 'buy', price: 15 },
+    { id: 'ice', n: 'Лёд', how: 'buy', price: 30 },
+    { id: 'fire', n: 'Огонь', how: 'buy', price: 50 },
+    { id: 'blade', n: 'Клинок', how: 'knives', knives: 1 },
+    { id: 'eagle', n: 'Орёл', how: 'rank', rank: 14 },
+    { id: 'galaxy', n: 'Космос', how: 'drop' },
+    { id: 'toxic', n: 'Токсик', how: 'drop' },
+    { id: 'diamond', n: 'Бриллиант', how: 'buy', price: 150 },
+    { id: 'global', n: 'Глобал', how: 'rank', rank: 17 },
+    { id: 'dev', n: 'Разработчик', how: 'admin' },
+  ],
+  colors: [
+    { id: 'green', n: 'Зелёный', c: '#2fd66e', how: 'buy', price: 5 },
+    { id: 'teal', n: 'Бирюзовый', c: '#3fd3e6', how: 'buy', price: 5 },
+    { id: 'orange', n: 'Оранжевый', c: '#f0a040', how: 'buy', price: 8 },
+    { id: 'red', n: 'Красный', c: '#eb4b4b', how: 'buy', price: 8 },
+    { id: 'pink', n: 'Розовый', c: '#e86ac8', how: 'buy', price: 10 },
+    { id: 'gold', n: 'Золотой', c: '#e4ae39', how: 'rank', rank: 10 },
+    { id: 'ice', n: 'Ледяной', c: '#a8dcff', how: 'drop' },
+    { id: 'shine', n: 'Переливающийся', c: 'shine', how: 'buy', price: 75 },
+  ],
+  badges: [
+    { id: 'star', n: 'Звезда', icon: '★', how: 'buy', price: 3 },
+    { id: 'skull', n: 'Череп', icon: '☠', how: 'buy', price: 6 },
+    { id: 'bolt', n: 'Молния', icon: '⚡', how: 'buy', price: 6 },
+    { id: 'clover', n: 'Клевер', icon: '🍀', how: 'drop' },
+    { id: 'fire', n: 'Огонь', icon: '🔥', how: 'buy', price: 12 },
+    { id: 'snow', n: 'Снежинка', icon: '❄', how: 'drop' },
+    { id: 'knife', n: 'Нож', icon: '🔪', how: 'knives', knives: 3 },
+    { id: 'target', n: 'Прицел', icon: '🎯', how: 'rank', rank: 8 },
+    { id: 'gem', n: 'Алмаз', icon: '💎', how: 'buy', price: 40 },
+    { id: 'crown', n: 'Корона', icon: '👑', how: 'rank', rank: 16 },
+  ],
+};
+
 // Промокоды. Храним не сами коды, а SHA-256 от кода в верхнем регистре (посчитать: npm run promo -- КОД).
 // Каждый код — один раз на игрока. На этапе 6 проверка переедет на сервер.
 export const PROMO = [

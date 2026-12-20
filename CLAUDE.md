@@ -41,6 +41,7 @@ src/
     events.js      сезонные ивенты и ивентовые кейсы
     feed.js        лента live-дропов ботов (детерминированно по времени, чаще из своих кейсов)
     custom.js      свои кейсы (CUSTOM в config.js): набор по теме и шанс у каждого предмета под окупаемость; картинки — public/cases/<id>.webp
+    cosmo.js       косметика игрока: рамки, цвета ника, значки, теги, ник (COSMO в config.js)
     bots.js        боты-игроки: профили в топе (растут по дням), сколько «в сети»
     market.js      живой рынок: серии цен, события, ротация кейсов — детерминированно по времени
     craft.js       контракты 10→1 и 5 «Тайных» → нож, апгрейд (шанс), крафт наклеек
@@ -53,8 +54,8 @@ src/
     api.js         ЕДИНСТВЕННЫЙ вход для UI: в Telegram шлёт действия на сервер, в браузере зовёт actions.js локально; батлы, топ, обмен
     net.js         запросы к серверу cs2-sim с подписью Telegram
   ui/              интерфейс; зовёт только state/api.js и читает store
-    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #battles, #battles/new, #battle/<id>, #top/<вкладка>, #trade/<вкладка>[/<игрок>])
-    components/    crate (картинка своего кейса), itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), roulette, progressToasts (уведомления о ранге и ачивках)
+    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #battles, #battles/new, #battle/<id>, #top/<вкладка>, #trade/<вкладка>[/<игрок>], #admin[/<id>] — только владельцу)
+    components/    crate (картинка своего кейса), player (аватар в рамке, ник с цветом/значком/тегом, значок ранга), itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), roulette, progressToasts (уведомления о ранге и ачивках)
     dom.js         esc(), money(), toast, модалки
   platform/        telegram.js — Telegram Mini App: вход, кнопка «Назад», вибрация, облачное сохранение (см. docs/TELEGRAM.md)
   audio/sfx.js     звуки: сэмплы из public/sounds (Kenney и SoundKit, CC0), раскладка в config.js → SOUND, см. docs/SOUNDS.md

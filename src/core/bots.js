@@ -2,7 +2,7 @@
 // Всё детерминировано по дате: у всех игроков и на сервере одинаково, профили понемногу растут каждый день.
 // id ботов отрицательные (у Telegram они всегда положительные) — с ботом нельзя обменяться или подарить.
 
-import { BOTS, NICKS, RANKS } from '../config.js';
+import { BOTS, COSMO, NICKS, RANKS } from '../config.js';
 import { ITEMS } from './catalog.js';
 import { itemEV, itemPrice, round2 } from './pricing.js';
 import { hash01 } from './rng.js';
@@ -66,7 +66,18 @@ export function botProfile(i, now = Date.now()) {
     opened,
     showcase,
     battles_won: won,
+    look: botLook(i, rank, Math.max(knives, shownKnives)),
   };
+}
+
+// Внешний вид бота: примерно у половины что-то надето (как у обычных игроков), чем богаче — тем чаще
+function botLook(i, rank, knives) {
+  const look = {}, pick = (l, k) => l[Math.floor(hash01(`${k}${i}`) * l.length)];
+  const ok = (x) => x.how === 'buy' || x.how === 'drop' || (x.how === 'rank' && rank >= x.rank) || (x.how === 'knives' && knives >= x.knives);
+  if (hash01(`lf${i}`) < 0.35) look.f = pick(COSMO.frames.filter(ok), 'lf2').id;
+  if (hash01(`lc${i}`) < 0.3) look.c = pick(COSMO.colors.filter(ok), 'lc2').id;
+  if (hash01(`lb${i}`) < 0.25) look.b = pick(COSMO.badges.filter(ok), 'lb2').id;
+  return look;
 }
 
 export const botProfiles = (now = Date.now()) => Array.from({ length: BOTS.top }, (_, i) => botProfile(i, now));
