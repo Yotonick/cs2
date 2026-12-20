@@ -446,6 +446,26 @@ export function upgradeTarget(stake, mult, exclude = []) {
   return best;
 }
 
+// Список целей для апгрейда: дороже ставки, шанс не ниже минимального. Один скин — одна строка (износ по умолчанию FT).
+export function upgradeTargets(stake, query = "", limit = Infinity) {
+  const q = query.trim().toLowerCase();
+  const mk = market();
+  const seen = new Set(), out = [];
+  const maxPrice = stake * (1 - UPGRADE.houseEdge) / UPGRADE.minChance;
+  for (const [id, it] of Object.entries(ITEMS)) {
+    if (it.k === 3) continue;
+    const name = it.n + (it.ph ? ` (${it.ph})` : '');
+    if (seen.has(name) || (q && !name.toLowerCase().includes(q))) continue;
+    seen.add(name);
+    const w = it.fmin < 0 ? -1 : [2, 1, 0, 3, 4].find((x) => wearRange(it, x));
+    const r = w >= 0 ? wearRange(it, w) : null;
+    const price = itemPrice({ id, fl: r ? (r[0] + r[1]) / 2 : -1, st: false }, mk);
+    if (stake > 0 && (price <= stake || price > maxPrice)) continue;
+    out.push({ id, w, price, chance: stake > 0 ? upgradeChance(stake, price) : 0 });
+  }
+  return out.sort((a, b) => a.price - b.price).slice(0, limit);
+}
+
 export function targetPrice(id, w) {
   const it = getItem(id);
   if (it.fmin < 0) return itemPrice({ id, fl: -1, st: false }, market());

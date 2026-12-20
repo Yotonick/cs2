@@ -5,8 +5,8 @@ import { RARITIES, WEARS, getItem, imgUrl, rarityName, splitName, wearIndex, wea
 import { outcomeFloat } from '../../core/craft.js';
 import { STICKERS, TRADEUP, UPGRADE } from '../../config.js';
 import {
-  capsules, caseCost, craftStickers, priceOf, searchSkins, signTradeup, stickerCraftPreview, targetPrice,
-  tradeupEligible, tradeupPreview, upgrade, upgradeOdds, upgradeTarget,
+  capsules, caseCost, craftStickers, priceOf, signTradeup, stickerCraftPreview, targetPrice,
+  tradeupEligible, tradeupPreview, upgrade, upgradeOdds, upgradeTarget, upgradeTargets,
 } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
@@ -199,40 +199,52 @@ function tradeupView(el, covert) {
 }
 
 // ---------- Апгрейд ----------
+// Как на кейс-сайтах: слева ставка, справа цель, между ними кольцо шанса со стрелкой; ниже — «Мои предметы» и «Выбрать цель».
 
-function dialSvg(chance) {
-  const r = 46, c = 2 * Math.PI * r;
-  return `<svg viewBox="0 0 100 100">
-    <circle cx="50" cy="50" r="${r}" fill="none" stroke="#2c3136" stroke-width="7"/>
-    <circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--act)" stroke-width="7" stroke-dasharray="${(c * chance).toFixed(2)} ${c.toFixed(2)}"/>
-  </svg>`;
+const ringArc = (chance) => { const c = 2 * Math.PI * 44; return `${(c * chance).toFixed(2)} ${c.toFixed(2)}`; };
+
+function upSlot(x, label, hint, extra = '') {
+  if (!x) return `<div class="t">${label}</div><div class="hint">${hint}</div>`;
+  const it = getItem(x.id);
+  const { weapon, skin } = splitName(it);
+  return `<div class="t">${label}</div>${extra}
+    <div class="im" style="--rc:${RARITIES[it.r].color}"><img src="${esc(imgUrl(it.img, 256))}" alt="" onerror="this.style.visibility='hidden'"></div>
+    <div class="w">${esc(weapon)}</div><div class="k">${esc(skin || '★ Ванильный')}</div><div><span class="p">${money(x.price)}</span></div>`;
 }
 
 function upgradeView(el) {
-  let spinning = false, angle = 0, query = '', sortCheap = false;
+  let spinning = false, angle = 0, invQuery = '', tgQuery = '', invCheap = false, tgDesc = false, tab = 'inv', shownT = 60, lastResult = '';
 
-  el.innerHTML = `<div class="craft">
-    <div class="panel">
-      <div class="row spread"><h3 style="margin:0">Ставка</h3><button class="btn ghost sm" id="usort">Сначала дорогие</button></div>
-      <div class="mute" style="font-size:13px;margin:6px 0 10px">Выбери до ${UPGRADE.maxItems} предметов. Чем дороже цель относительно ставки, тем меньше шанс. При проигрыше предметы сгорают.</div>
-      <div class="pickgrid"><div class="items" id="pick"></div></div>
+  el.innerHTML = `<div class="up-arena">
+    <div class="duel">
+      <div class="upslot" id="mine"></div>
+      <div class="ring" id="ring">
+        <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--panel4)" stroke-width="8"/>
+          <circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="var(--act)" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 400"/></svg>
+        <div class="ptr" id="ptr"></div>
+        <div class="c"><b id="pct">0%</b><small>шанс</small></div>
+      </div>
+      <div class="upslot" id="tgt"></div>
     </div>
-    <div class="panel" style="text-align:center">
-      <div class="dial" id="dial"><div id="arc"></div><div class="needle" id="needle"></div><div class="ctr"><span id="chance">0%</span><small>шанс</small></div></div>
-      <div class="stat-row" style="justify-content:center" id="ustats"></div>
-      <div class="mults" id="mults">${UPGRADE.multipliers.map((m) => `<button data-m="${m}">×${m}</button>`).join('')}</div>
-      <div id="target"></div>
-      <details style="margin:8px 0;text-align:left"><summary class="mute">Выбрать цель вручную</summary>
-        <input id="tq" placeholder="Поиск скина" style="width:100%;margin:8px 0">
-        <div class="outcomes" id="tlist"></div>
-      </details>
-      <button class="btn big" id="go" style="width:100%;margin-top:8px">Апгрейд</button>
-    </div>
-  </div>`;
+    <div class="wears" id="wears"></div>
+    <div class="mults" id="mults">${UPGRADE.multipliers.map((m) => `<button data-m="${m}">×${m}</button>`).join('')}</div>
+    <button class="btn big upgo" id="go">Апгрейд</button>
+    <div class="upres" id="res"></div>
+  </div>
+  <div class="tabs uptabs" id="utabs"><button data-t="inv">Мои предметы</button><button data-t="tg">Выбрать цель</button></div>
+  <div class="uplists">
+    <div class="uplist" data-l="inv"><h3>Мои предметы <span class="mute" id="invcnt"></span></h3>
+      <div class="row toolbar"><input id="iq" placeholder="Поиск" style="flex:1"><button class="btn ghost sm" id="isort"></button></div>
+      <div class="items small" id="inv"></div></div>
+    <div class="uplist" data-l="tg"><h3>Выбрать цель</h3>
+      <div class="row toolbar"><input id="tq" placeholder="Поиск скина" style="flex:1"><button class="btn ghost sm" id="tsort"></button></div>
+      <div class="items small" id="tg"></div>
+      <div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" id="tmore" hidden>Показать ещё</button></div></div>
+  </div>
+  <div class="mute" style="font-size:12px;margin-top:12px;text-align:center">Шанс = ставка ÷ цена цели × ${Math.round((1 - UPGRADE.houseEdge) * 100)}%, не больше ${UPGRADE.maxChance * 100}%. При проигрыше предметы сгорают.</div>`;
 
-  const needle = $('#needle', el);
-  const setNeedle = (a) => { needle.style.transform = `rotate(${180 + a}deg)`; };
-  setNeedle(angle);
+  const ptr = $('#ptr', el);
+  const setPtr = (a) => { ptr.style.transform = `rotate(${a}deg)`; };
 
   const current = () => {
     const m = new Map(getState().inv.map((x) => [x.uid, x]));
@@ -241,107 +253,139 @@ function upgradeView(el) {
   };
   const stake = () => current().reduce((a, x) => a + priceOf(x), 0);
 
-  const draw = () => {
-    if (spinning) return;
-    const sel = new Set(picked.upgrade);
-    const list = getState().inv.filter((x) => !x.lock).map((x) => ({ x, p: priceOf(x) })).sort((a, b) => (sortCheap ? a.p - b.p : b.p - a.p));
-    $('#pick', el).innerHTML = list.length
-      ? list.slice(0, 240).map(({ x, p }) => itemCard(x, { price: p, cls: 'pick' + (sel.has(x.uid) ? ' sel' : ''), attrs: `data-uid="${esc(x.uid)}"` })).join('')
-      : '<div class="empty">Инвентарь пуст. <a href="#cases">Открой кейс</a></div>';
-    $('#usort', el).textContent = sortCheap ? 'Сначала дешёвые' : 'Сначала дорогие';
-    const s = stake();
+  const drawArena = () => {
+    const cur = current().map((x) => ({ x, p: priceOf(x) })).sort((a, b) => b.p - a.p);
+    const s = cur.reduce((a, c) => a + c.p, 0);
     if (s > 0 && (!upTarget || upTarget.auto)) {
       const t = upgradeTarget(s, upMult);
       upTarget = t ? { id: t.id, w: t.w, auto: true } : null;
     }
+    if (!s && upTarget?.auto) upTarget = null;
     const tp = upTarget ? targetPrice(upTarget.id, upTarget.w) : 0;
     const chance = s > 0 && tp > s ? upgradeOdds(s, tp) : 0;
     const ok = chance >= UPGRADE.minChance;
-    $('#arc', el).innerHTML = dialSvg(chance);
-    $('#chance', el).textContent = ok ? pct(chance) : '—';
-    $('#ustats', el).innerHTML = `<span>Ставка <b>${money(s)}</b></span>${upTarget ? `<span>Цель <b>${money(tp)}</b></span><span>×<b>${s ? (tp / s).toFixed(2) : '—'}</b></span>` : ''}`;
+    $('#mine', el).className = 'upslot' + (cur.length ? '' : ' empty');
+    $('#mine', el).innerHTML = upSlot(cur[0] && { id: cur[0].x.id, price: s }, cur.length > 1 ? `Ставка · ${cur.length} шт` : "Ваша ставка", 'Выбери предметы ниже');
+    const it = upTarget && getItem(upTarget.id);
+    const wears = it && it.fmin >= 0 ? [0, 1, 2, 3, 4].filter((w) => wearRange(it, w)) : [];
+    $('#tgt', el).className = 'upslot' + (upTarget ? '' : ' empty');
+    $('#tgt', el).innerHTML = upSlot(upTarget && { id: upTarget.id, price: tp }, 'Цель', 'Выбери цель или множитель');
+    $('#wears', el).innerHTML = wears.length > 1 ? `<span class="mute">Износ цели</span>${wears.map((w) => `<button class="${w === upTarget.w ? 'on' : ''}" data-w="${w}">${WEARS[w].short}</button>`).join('')}` : '';
+    $('#arc', el).setAttribute('stroke-dasharray', ringArc(ok ? chance : 0));
+    $('#arc', el).style.opacity = ok ? 1 : 0;
+    $('#pct', el).textContent = ok ? pct(chance) : '0%';
     $$('#mults button', el).forEach((b) => b.classList.toggle('on', !!upTarget?.auto && +b.dataset.m === upMult));
-    if (upTarget) {
-      const it = getItem(upTarget.id);
-      const { weapon, skin } = splitName(it);
-      const wears = it.fmin >= 0 ? [0, 1, 2, 3, 4].filter((w) => wearRange(it, w)) : [];
-      $('#target', el).innerHTML = `<div class="target" style="--rc:${RARITIES[it.r].color}">
-        <img src="${esc(imgUrl(it.img, 128))}" alt="">
-        <div><div class="mute" style="font-size:13px">${esc(weapon)}</div><b>${esc(skin || '★ Ванильный')}</b>
-          <div class="gold">${money(tp)}</div>
-          ${wears.length > 1 ? `<div class="mults" style="justify-content:flex-start;margin:6px 0 0">${wears.map((w) => `<button class="${w === upTarget.w ? 'on' : ''}" data-w="${w}">${WEARS[w].short}</button>`).join('')}</div>` : ''}
-        </div></div>`;
-    } else $('#target', el).innerHTML = '<div class="mute">Выбери предметы для ставки</div>';
-    $('#go', el).disabled = !ok;
-    $('#go', el).textContent = ok ? `Апгрейд · ${pct(chance)}` : !s ? 'Апгрейд' : tp <= s ? 'Цель должна быть дороже ставки' : `Шанс меньше ${UPGRADE.minChance * 100}% — выбери цель дешевле`;
+    $('#go', el).disabled = !ok || spinning;
+    $('#go', el).textContent = ok ? `Апгрейд · ${pct(chance)}` : !s ? 'Выбери предметы' : !upTarget ? 'Выбери цель' : tp <= s ? 'Цель должна быть дороже ставки' : `Шанс меньше ${UPGRADE.minChance * 100}%`;
+    $('#res', el).innerHTML = lastResult;
+  };
+
+  const drawInv = () => {
+    const sel = new Set(picked.upgrade);
+    const q = invQuery.toLowerCase();
+    const list = getState().inv.filter((x) => !x.lock && getItem(x.id).n.toLowerCase().includes(q))
+      .map((x) => ({ x, p: priceOf(x) })).sort((a, b) => (invCheap ? a.p - b.p : b.p - a.p));
+    $('#invcnt', el).textContent = picked.upgrade.length ? `${picked.upgrade.length} / ${UPGRADE.maxItems}` : '';
+    $('#isort', el).textContent = invCheap ? 'Цена ↑' : 'Цена ↓';
+    $('#inv', el).innerHTML = list.length
+      ? list.slice(0, 240).map(({ x, p }) => itemCard(x, { price: p, cls: 'pick' + (sel.has(x.uid) ? ' sel' : ''), attrs: `data-uid="${esc(x.uid)}"` })).join('')
+      : `<div class="empty">${getState().inv.length ? 'Ничего не найдено' : 'Инвентарь пуст. <a href="#cases">Открой кейс</a>'}</div>`;
   };
 
   const drawTargets = () => {
     const s = stake();
-    const l = searchSkins(query, 40).filter((r) => r.price > s && getItem(r.id).k !== 3 && (!s || upgradeOdds(s, r.price) >= UPGRADE.minChance));
-    $('#tlist', el).innerHTML = l.length ? l.map((r) => {
-      const it = getItem(r.id);
-      return `<div style="--rc:${RARITIES[it.r].color};cursor:pointer" data-t="${esc(r.id)}"><span>${esc(nameOf(r.id))}</span><span class="gold">${money(r.price)}</span><b>${s ? pct(upgradeOdds(s, r.price)) : ''}</b></div>`;
-    }).join('') : '<div class="mute">Ничего не найдено</div>';
+    const all = upgradeTargets(s, tgQuery);
+    if (tgDesc) all.reverse();
+    $('#tsort', el).textContent = tgDesc ? 'Шанс ↑' : 'Шанс ↓';
+    const list = all.slice(0, shownT);
+    $('#tg', el).innerHTML = list.length ? list.map((t) => {
+      const on = upTarget && upTarget.id === t.id;
+      return itemCard({ id: t.id, fl: t.w >= 0 ? (wearRange(getItem(t.id), t.w)[0] + wearRange(getItem(t.id), t.w)[1]) / 2 : -1 },
+        { price: t.price, showFloat: false, cls: 'pick' + (on ? ' sel' : ''), attrs: `data-t="${esc(t.id)}" data-w="${t.w}"` })
+        .replace('<img', s ? `<span class="chip">${pct(t.chance)}</span><img` : '<img');
+    }).join('') : `<div class="empty">${s ? 'Нет подходящих целей' : 'Сначала выбери предметы для ставки'}</div>`;
+    $('#tmore', el).hidden = all.length <= shownT;
   };
 
-  draw();
-  drawTargets();
+  const drawTabs = () => {
+    $$('#utabs button', el).forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
+    $$('.uplist', el).forEach((l) => l.classList.toggle('on', l.dataset.l === tab));
+  };
+
+  const draw = () => { if (spinning) return; drawArena(); drawInv(); drawTargets(); };
+  drawTabs(); draw();
   const unsub = subscribe(draw);
 
-  $('#usort', el).addEventListener('click', () => { sortCheap = !sortCheap; draw(); });
-  $('#pick', el).addEventListener('click', (e) => {
+  $('#utabs', el).addEventListener('click', (e) => { const t = e.target.closest('[data-t]')?.dataset.t; if (t) { tab = t; sfx.click(); drawTabs(); } });
+  $('#iq', el).addEventListener('input', (e) => { invQuery = e.target.value; drawInv(); });
+  $('#isort', el).addEventListener('click', () => { invCheap = !invCheap; drawInv(); });
+  $('#tq', el).addEventListener('input', (e) => { tgQuery = e.target.value; shownT = 60; drawTargets(); });
+  $('#tsort', el).addEventListener('click', () => { tgDesc = !tgDesc; shownT = 60; drawTargets(); });
+  $('#tmore', el).addEventListener('click', () => { shownT += 60; drawTargets(); });
+  $('#inv', el).addEventListener('click', (e) => {
     const u = e.target.closest('[data-uid]')?.dataset.uid;
     if (!u || spinning) return;
     if (picked.upgrade.includes(u)) picked.upgrade = picked.upgrade.filter((x) => x !== u);
     else if (picked.upgrade.length >= UPGRADE.maxItems) { sfx.error(); return toast(`Не больше ${UPGRADE.maxItems} предметов`, 'bad'); }
     else picked.upgrade.push(u);
     if (upTarget?.auto) upTarget = null;
-    sfx.click(); draw(); drawTargets();
+    lastResult = ''; $('#ring', el).className = 'ring';
+    sfx.click(); draw();
+  });
+  $('#tg', el).addEventListener('click', (e) => {
+    const c = e.target.closest('[data-t]');
+    if (!c || spinning) return;
+    upTarget = { id: c.dataset.t, w: +c.dataset.w, auto: false };
+    lastResult = ''; $('#ring', el).className = 'ring';
+    sfx.click(); draw();
+    if (matchMedia('(max-width:900px)').matches) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   $('#mults', el).addEventListener('click', (e) => {
     const m = e.target.closest('[data-m]')?.dataset.m;
     if (!m || spinning) return;
-    upMult = +m; upTarget = null; sfx.click(); draw();
+    if (!stake()) { sfx.error(); return toast('Сначала выбери предметы для ставки', 'bad'); }
+    upMult = +m; upTarget = null; lastResult = ''; sfx.click(); draw();
   });
-  $('#target', el).addEventListener('click', (e) => {
+  $('#wears', el).addEventListener('click', (e) => {
     const w = e.target.closest('[data-w]')?.dataset.w;
     if (w === undefined || spinning) return;
     upTarget = { ...upTarget, w: +w, auto: false }; sfx.click(); draw();
-  });
-  $('#tq', el).addEventListener('input', (e) => { query = e.target.value; drawTargets(); });
-  $('#tlist', el).addEventListener('click', (e) => {
-    const id = e.target.closest('[data-t]')?.dataset.t;
-    if (!id || spinning) return;
-    const it = getItem(id);
-    upTarget = { id, w: it.fmin < 0 ? -1 : [2, 1, 0, 3, 4].find((w) => wearRange(it, w)), auto: false };
-    sfx.click(); draw();
   });
 
   let raf = 0;
   $('#go', el).addEventListener('click', async () => {
     if (spinning || !upTarget) return;
     let res;
-    try { res = await upgrade(picked.upgrade, upTarget.id, upTarget.w); } catch (err) { sfx.error(); return toast(err.message, 'bad'); }
+    const target = { ...upTarget };
+    spinning = true; // до вызова api: иначе подписчик стора перерисует пустую арену посреди прокрутки
+    try { res = await upgrade(picked.upgrade, target.id, target.w); } catch (err) { spinning = false; sfx.error(); return toast(err.message, 'bad'); }
     picked.upgrade = [];
-    spinning = true;
     $('#go', el).disabled = true;
-    // Стрелка: несколько оборотов и остановка на выпавшем угле, с тиками на каждые 15°
+    $('#ring', el).className = 'ring spin';
+    lastResult = '';
+    $('#res', el).textContent = '';
+    // Стрелка: несколько оборотов по кольцу и остановка на выпавшем угле; тик на каждые 15°
     const from = angle % 360, to = 360 * 4 + res.angle, t0 = performance.now();
     let lastStep = Math.floor(from / 15);
     const step = (now) => {
       const k = Math.min(1, (now - t0) / UPGRADE.spinMs);
-      const e = 1 - Math.pow(1 - k, 3);
-      angle = from + (to - from) * e;
-      setNeedle(angle);
+      angle = from + (to - from) * (1 - Math.pow(1 - k, 3));
+      setPtr(angle);
       const st = Math.floor(angle / 15);
       if (st !== lastStep) { lastStep = st; sfx.tick(); }
       if (k < 1) { raf = requestAnimationFrame(step); return; }
       spinning = false;
-      upTarget = null;
-      if (res.win) resultModal(res.inst, res.price, `Апгрейд удался · шанс был ${pct(res.chance)}`, 'Дальше');
-      else { sfx.error(); toast(`Не повезло · шанс был ${pct(res.chance)}`, 'bad'); }
-      draw(); drawTargets();
+      $('#ring', el).className = 'ring ' + (res.win ? 'win' : 'lose');
+      if (res.win) {
+        lastResult = `<span class="up">Апгрейд удался!</span>`;
+        upTarget = null;
+        resultModal(res.inst, res.price, `Апгрейд удался · шанс был ${pct(res.chance)}`, 'Дальше');
+      } else {
+        sfx.error();
+        lastResult = `<span class="down">Не повезло · шанс был ${pct(res.chance)}</span>`;
+        upTarget = target.auto ? null : target;
+      }
+      draw();
     };
     raf = requestAnimationFrame(step);
   });
