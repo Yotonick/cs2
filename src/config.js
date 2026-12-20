@@ -75,7 +75,7 @@ export const COLLECTIONS = {
   rewardShare: 0.5,
 };
 
-// Звуки: сэмплы из public/sounds (Kenney, CC0 — см. docs/SOUNDS.md).
+// Звуки: сэмплы из public/sounds (Kenney и SoundKit, CC0 — см. docs/SOUNDS.md).
 // Событие → слои [файл, громкость, задержка мс]. Громкость 0..1, всё дополнительно идёт через master.
 export const SOUND = {
   master: 0.7,
@@ -85,15 +85,15 @@ export const SOUND = {
     tick: [['tick', 0.55]],
     open: [['open', 0.8]],
     reveal: [
-      [['reveal0', 0.5]],                                   // Mil-Spec
-      [['reveal1', 0.6]],                                   // Restricted
-      [['reveal2', 0.6], ['shine2', 0.35, 120]],            // Classified
-      [['bell3', 0.7], ['reveal3', 0.5, 80]],               // Covert
+      [['ding', 0.45]],                                     // Mil-Spec
+      [['ding', 0.6]],                                      // Restricted
+      [['riser', 0.6]],                                     // Classified
+      [['riser', 0.85]],                                    // Covert
       [['bell4', 0.8], ['shimmer', 0.55, 60], ['reveal3', 0.45, 260]], // ★ нож / перчатки
     ],
     gem: [['shimmer', 0.6], ['reveal3', 0.4, 150]],         // редкий паттерн
-    coin: [['coin', 0.7]],
-    coins: [['coins', 0.75]],                               // крупная сумма: коллекция, дорогая продажа
+    coin: [['moneybag', 0.6]],
+    coins: [['moneybag', 0.85]],                            // крупная сумма: коллекция, дорогая продажа
     click: [['click', 0.45]],
     toggle: [['toggle', 0.5]],
     error: [['error', 0.55]],
