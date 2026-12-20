@@ -121,7 +121,7 @@ const msToMidnight = () => { const d = new Date(); d.setHours(24, 0, 0, 0); retu
 function tasksView(el) {
   let pick = new Set();
   el.innerHTML = `<div class="panel"><div class="row spread"><h3 style="margin:0">Задания дня</h3><span class="mute" style="font-size:13px" id="reset"></span></div><div id="daily"></div></div>
-    <div class="panel" style="margin-top:12px" id="weekly"></div>`;
+    <div class="weekly" id="weekly"></div>`;
 
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-task]');
@@ -151,16 +151,25 @@ function tasksView(el) {
       ${p.daily.bonusClaimed ? '<span class="mute ok">Получено</span>' : `<button class="btn sm gold" id="dbonus" ${p.daily.allClaimed ? '' : 'disabled'}>Забрать</button>`}
     </div>`;
 
+    // Недельный дроп — оранжевая панель с «?»-карточками, как на кейс-сайтах
     const w = p.weekly;
-    let body;
-    if (w.picked) body = `<p class="mute" style="margin:0">Дроп этой недели забран. Новый откроется в понедельник.</p>`;
-    else if (!w.unlocked) body = `<p class="mute" style="margin:0 0 6px">Набери ${w.need} XP за неделю, и откроется выбор: 2 предмета из 4, как в CS2.</p>
-      <div class="row spread" style="font-size:13px"><span class="mute">${fmt(w.xp)} / ${w.need} XP</span><span class="star">+${WEEKLY.stars} ★</span></div>${bar(w.xp / w.need)}<div class="qcards locked">${'<div class="qc">?</div>'.repeat(WEEKLY.offers)}</div>`;
-    else if (!w.offers) body = `<p class="mute" style="margin:0 0 10px">Опыт набран. Посмотри, что выпало на этой неделе, и забери ${WEEKLY.pick} предмета из ${WEEKLY.offers}.</p><div class="qcards">${'<div class="qc">?</div>'.repeat(WEEKLY.offers)}</div><button class="btn" id="wopen">Открыть недельный дроп</button>`;
-    else body = `<p class="mute" style="margin:0 0 10px">Выбери ${WEEKLY.pick} из ${WEEKLY.offers}. Остальные сгорят.</p>
+    const q = (cls = '') => `<div class="wq ${cls}">${'<div>?</div>'.repeat(WEEKLY.offers)}</div>`;
+    let rib, body;
+    if (w.picked) { rib = 'Забрано'; body = `<p>Дроп этой недели уже у тебя. Новый откроется в понедельник.</p>`; }
+    else if (!w.unlocked) {
+      rib = 'Набери опыт';
+      body = `<p>Набери ${w.need} XP за неделю: открывай кейсы, подписывай контракты, делай апгрейды. Потом выберешь ${WEEKLY.pick} предмета из ${WEEKLY.offers}, как в CS2. Бонус: +${WEEKLY.stars} ★.</p>
+      ${q('locked')}<div class="wbar"><i style="width:${Math.min(1, w.xp / w.need) * 100}%"></i></div><div class="wbt">${fmt(w.xp)} / ${w.need} XP</div>`;
+    } else if (!w.offers) {
+      rib = 'Открой награды';
+      body = `<p>Опыт набран. Посмотри, что выпало на этой неделе, и забери ${WEEKLY.pick} предмета из ${WEEKLY.offers}.</p>${q()}<button class="btn wbt" id="wopen">Открыть</button>`;
+    } else {
+      rib = `Выбери ${WEEKLY.pick} из ${WEEKLY.offers}`;
+      body = `<p>Остальные сгорят.</p>
       <div class="items small wk">${w.offers.map((inst) => itemCard(inst, { cls: pick.has(inst.uid) ? 'sel' : '', attrs: `data-offer="${esc(inst.uid)}"` })).join('')}</div>
-      <button class="btn" id="wpick" ${pick.size === WEEKLY.pick ? '' : 'disabled'}>Забрать ${pick.size} из ${WEEKLY.pick}</button>`;
-    $('#weekly', el).innerHTML = `<h3>Недельный дроп</h3>${body}`;
+      <button class="btn wbt" id="wpick" ${pick.size === WEEKLY.pick ? '' : 'disabled'}>Забрать ${pick.size} из ${WEEKLY.pick}</button>`;
+    }
+    $('#weekly', el).innerHTML = `<h3>Недельный дроп</h3><div class="rib">${rib}</div>${body}`;
   };
   draw();
   const timer = setInterval(() => { if (el.isConnected) $('#reset', el).textContent = `Новые через ${duration(msToMidnight())}`; else clearInterval(timer); }, 30000);

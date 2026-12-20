@@ -20,8 +20,11 @@ const ICON = {
   games: '<rect x="3" y="7" width="18" height="11" rx="3"/><path d="M8 11v3M6.5 12.5h3M15 12h.01M17 14h.01"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+  gift: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.5S10 7 12 7zM12 7c1.5-3 5-3.5 5-1.5S14 7 12 7z"/>',
+  sndOn: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
+  sndOff: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>',
 };
-const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
+export const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
 
 // more: true — на телефоне пункт уезжает в меню «Ещё», чтобы нижняя панель не была тесной
 export const NAV = [
@@ -42,7 +45,7 @@ export function renderHeader() {
     <div class="wallet">
       <button class="iconbtn" id="soundBtn" title="Звук"></button>
       <button class="rankbtn" id="rankBtn" title="Ранг и задания"></button>
-      <button class="btn ghost bonusbtn" id="bonusBtn">Бонусы<i class="dot"></i></button>
+      <button class="iconbtn bonusbtn" id="bonusBtn" title="Бонусы" aria-label="Бонусы">${svg('gift')}<i class="dot"></i></button>
       <div class="bal"><small>Баланс</small><span class="money" id="balance"></span></div>
     </div>
   </div>`;
@@ -59,7 +62,8 @@ export function renderHeader() {
   const update = () => {
     const s = getState();
     if (heldBalance === null) $('#balance').textContent = money(s.balance);
-    $('#soundBtn').textContent = s.settings.sound ? 'Звук: вкл' : 'Звук: выкл';
+    $('#soundBtn').innerHTML = svg(s.settings.sound ? 'sndOn' : 'sndOff');
+    $('#soundBtn').setAttribute('aria-label', s.settings.sound ? 'Выключить звук' : 'Включить звук');
     const b = bonusStatus();
     $('#bonusBtn').classList.toggle('ready', b.hourlyIn === 0 || b.dailyIn === 0 || b.giftReady);
     const p = progressStatus();
