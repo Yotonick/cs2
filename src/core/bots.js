@@ -14,7 +14,7 @@ const botId = (i) => -(1001 + i);
 // Скины по цене (для «лучшего дропа» и витрины ботов)
 let byPrice = null;
 const priced = () => byPrice || (byPrice = Object.keys(ITEMS)
-  .filter((id) => ITEMS[id].k <= 2 && ITEMS[id].fmin >= 0)
+  .filter((id) => ITEMS[id].k <= 2 && !ITEMS[id].sv && ITEMS[id].fmin >= 0)
   .map((id) => ({ id, v: itemEV(id) }))
   .sort((a, b) => a.v - b.v));
 

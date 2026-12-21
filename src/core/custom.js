@@ -7,13 +7,14 @@
 import { CUSTOM, HAPPY, LIMITED } from '../config.js';
 import { ITEMS } from './catalog.js';
 import { itemEV } from './pricing.js';
+import { packById } from './packs.js';
 import { hash01 } from './rng.js';
 
 const weaponOf = (it) => it.n.split(' | ')[0];
 const skinOf = (it) => it.n.split(' | ')[1] || '';
 
 function matches(it, f) {
-  if (!(f.k || [0]).includes(it.k)) return false;
+  if (it.sv || !(f.k || [0]).includes(it.k)) return false; // сувениры — только в своих наборах
   if (f.r && !f.r.includes(it.r)) return false;
   if (f.w && !f.w.includes(weaponOf(it))) return false;
   if (f.kw && !new RegExp(f.kw, 'i').test(skinOf(it))) return false;
@@ -143,7 +144,7 @@ export function customCases() {
   return cache;
 }
 
-export const customCase = (id) => customCases().find((c) => c.id === id) || null;
+export const customCase = (id) => customCases().find((c) => c.id === id) || packById(id); // и сувенирные наборы с брелоками
 
 // Тот же кейс с повышенными шансами (счастливый час и ивент «удача»): набор прежний, вероятности — под HAPPY.rtp
 const lucky = new Map();

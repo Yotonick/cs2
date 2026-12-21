@@ -2,7 +2,7 @@
 // #market/<вкладка>: cases | skins | lots | orders | portfolio
 
 import { MARKET } from '../../config.js';
-import { CASES, RARITIES, WEARS, getItem, imgUrl, splitName, wearRange } from '../../core/catalog.js';
+import { CASES, rarityName, WEARS, getItem, imgUrl, splitName, wearRange, rarityColor } from '../../core/catalog.js';
 import {
   boxPrice, buyListing, cancelLot, cancelOrder, caseHistory, caseMarketStatus, itemHistory, listings, market,
   marketNews, placeOrder, portfolioHistory, priceOf, profitOf, searchSkins, wearPrice,
@@ -110,9 +110,9 @@ function drawSkins(main) {
     const res = searchSkins(skinQuery, 60);
     $('#sres', main).innerHTML = res.length ? res.map(({ id, price }) => {
       const it = getItem(id), h = itemHistory({ id, fl: it.fmin < 0 ? -1 : (it.fmin + it.fmax) / 2 });
-      return `<div class="series" data-id="${esc(id)}" style="--rc:${RARITIES[it.r].color}">
+      return `<div class="series" data-id="${esc(id)}" style="--rc:${rarityColor(it)}">
         <img src="${esc(imgUrl(it.img, 64))}" alt="" loading="lazy">
-        <div><div>${esc(nameOf(id))}</div><small style="color:var(--rc)">${esc(RARITIES[it.r].name)}</small></div>
+        <div><div>${esc(nameOf(id))}</div><small style="color:var(--rc)">${esc(rarityName(it))}</small></div>
         ${sparkline(h)}
         <div style="text-align:right"><b class="money">${money(price)}</b><br><small>${changeHtml(h)}</small></div>
       </div>`;

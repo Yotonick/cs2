@@ -2,7 +2,9 @@
 // (raw.githubusercontent.com, тот же src/data, что у клиента), кладём в globalThis.__CS2_DATA и только потом
 // загружаем приложение — модули каталога читают данные при импорте (см. server/data-shim.js).
 
-const DATA = 'https://raw.githubusercontent.com/Yotonick/cs2/main/src/data/';
+// Данные берём из конкретного коммита, а не из main: сервер и его данные всегда одной версии.
+// Поменялся src/data — запушь его и впиши сюда новый хэш (docs/SERVER.md).
+const DATA = 'https://raw.githubusercontent.com/Yotonick/cs2/7297c09892db55116a12936f70106d77d837713d/src/data/';
 let app = null;
 
 async function load() {

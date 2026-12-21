@@ -1243,3 +1243,11 @@ a.trow,.plinks a{color:var(--ink)}
 @media(max-width:480px){.gnow .btn{padding-left:10px;padding-right:10px;font-size:15px}}
 @media (prefers-reduced-motion:reduce){.fr-laurel{animation:none!important}}
 @media(max-width:340px){.cc .lim+.tm{display:none}}
+
+/* ---------- этап 10.8: сувениры и брелоки ---------- */
+.it .st.sv,.stt.sv{color:#ffd700}
+.it .chm{position:absolute!important;right:6px;bottom:44px;width:30px!important;height:30px!important;margin:0!important;object-fit:contain;z-index:2;filter:drop-shadow(0 2px 2px rgba(0,0,0,.7))}
+.stkcell.gold{box-shadow:inset 0 0 0 1px #8a7420}
+.pagetabs button{padding-left:4px;padding-right:4px}
+[hidden]{display:none!important}
+@media(max-width:340px){.pagetabs button{font-size:14px}}

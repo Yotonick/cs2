@@ -214,7 +214,7 @@ const reply = (req, out, extra = {}) => json(req, {
 const ACTS = new Set([
   'openCase', 'toggleFavCase', 'saveBattleSet', 'deleteBattleSet', 'sell', 'toggleFav', 'toggleLock', 'equip', 'unequip', 'claimCollection',
   'buyListing', 'listItem', 'cancelLot', 'placeOrder', 'cancelOrder', 'processMarket',
-  'signTradeup', 'upgrade', 'applySticker', 'scrapeSticker', 'craftStickers', 'setNameTag', 'removeNameTag',
+  'signTradeup', 'upgrade', 'applySticker', 'attachCharm', 'detachCharm', 'scrapeSticker', 'craftStickers', 'setNameTag', 'removeNameTag',
   'playCoinflip', 'playRoulette', 'playScratch', 'playPlinko', 'minesStart', 'minesOpen', 'minesCashout', 'towerStart', 'towerPick', 'towerCashout',
   'buyClicker', 'claimAuto', 'crashStart', 'crashPoll', 'crashCashout',
   'claimHourly', 'claimDaily', 'clickBatch', 'setSetting',
@@ -382,7 +382,7 @@ function adminNote(b) {
   }
 }
 
-const itemName = (inst) => { const it = getItem(inst.id); return `${inst.st ? 'StatTrak™ ' : ''}${it.n}${it.ph ? ` (${it.ph})` : ''}`; };
+const itemName = (inst) => { const it = getItem(inst.id); return `${it.sv ? 'Сувенирный ' : inst.st ? 'StatTrak™ ' : ''}${it.n}${it.ph ? ` (${it.ph})` : ''}`; };
 
 // Кому уходит рассылка
 const GROUPS = {
@@ -462,7 +462,7 @@ async function handle(req, env) {
       // Редкие дропы — в общую ленту (от «Засекреченного», без наклеек)
       extra: (G, o) => {
         if (fn !== 'openCase' || !o.result?.drops) return [];
-        const rare = o.result.drops.filter(({ inst }) => { const it = getItem(inst.id); return it && it.r >= 2 && it.k !== 3; });
+        const rare = o.result.drops.filter(({ inst }) => { const it = getItem(inst.id); return it && it.r >= 2 && it.k < 3; });
         const take = [countStmt(env, goalKey(), o.result.drops.length, G), ...(lim ? [countStmt(env, lim.key, lim.n, G)] : [])];
         if (!rare.length) return take;
         const now = Date.now();

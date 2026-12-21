@@ -201,9 +201,9 @@ export async function openCase(caseId, count = 1, { free = false, ticket = false
       s.dex[inst.id] ??= inst.t;
       const it = getItem(inst.id);
       s.stats.byRarity[it.r]++;
-      if (it.k !== 3 && it.r >= 2) s.stats.drops.classified++;
-      if (it.k !== 3 && it.r >= 3) s.stats.drops.covert++;
-      if (it.k !== 3 && it.r >= 4) s.stats.drops.knives++;
+      if (it.k < 3 && it.r >= 2) s.stats.drops.classified++;
+      if (it.k < 3 && it.r >= 3) s.stats.drops.covert++;
+      if (it.k < 3 && it.r >= 4) s.stats.drops.knives++;
       s.history.unshift({ ...inst, price, caseId: c.id });
       addDay(s, today(), { ...inst, price });
       if (!s.stats.best || price > s.stats.best.price) s.stats.best = { ...inst, price };
@@ -282,6 +282,7 @@ function unequipMissing(s) {
 
 export async function equip(uid, side) {
   const inst = findInst(uid);
+  if (getItem(inst.id).k >= 3) throw new Error('Это нельзя взять в руки');
   const slot = slotOf(inst.id);
   if (!slotSides(slot).includes(side)) throw new Error(`Это оружие нельзя взять за ${side.toUpperCase()}`);
   act((s) => { s.loadout[side][slot] = uid; });
@@ -391,7 +392,7 @@ export function searchSkins(query, limit = 60) {
   for (const [id, it] of Object.entries(ITEMS)) {
     const name = it.n + (it.ph ? ` (${it.ph})` : '');
     if (q && !name.toLowerCase().includes(q)) continue;
-    if (seen.has(name)) continue; // один и тот же скин встречается в нескольких кейсах
+    if (seen.has(name) || it.tour) continue; // один и тот же скин встречается в нескольких кейсах
     seen.add(name);
     out.push({ id, price: itemPrice({ id, fl: it.fmin < 0 ? -1 : (it.fmin + it.fmax) / 2 }, mk) });
     if (!q && out.length >= limit * 4) break;
@@ -561,6 +562,7 @@ const pickInsts = (uids) => {
 // Убрать предметы из инвентаря и положить новый (общая часть крафта)
 function swapItems(s, uids, inst, kind) {
   const set = new Set(uids);
+  for (const x of [...s.inv]) if (set.has(x.uid) && x.charm) takeCharm(s, x); // брелок в крафте не сгорает
   s.inv = s.inv.filter((x) => !set.has(x.uid));
   unequipMissing(s);
   s.inv.push(inst);
@@ -577,14 +579,15 @@ export const tradeupPreview = (uids, covert = false) => {
 };
 
 // Какие контракты можно собрать из инвентаря: без избранного, замков и надетого
-export const tradeupIdeas = (covert = false) => suggestTradeups(getState().inv.filter((x) => tradeupEligible(x, covert) && !x.fav && !equippedSides(x.uid).length), priceOf, { covert });
+export const tradeupIdeas = (covert = false) => suggestTradeups(getState().inv.filter((x) => tradeupEligible(x, covert) && !x.fav && !equippedSides(x.uid).length), bare, { covert });
+const bare = (x) => priceOf(x.charm ? { ...x, charm: undefined } : x); // цена без брелока: он вернётся в инвентарь
 
 export async function signTradeup(uids, covert = false) {
   const insts = pickInsts(uids);
   const check = tradeupCheck(insts, { covert });
   if (!check.ok) throw new Error(check.error);
   const inst = tradeupRoll(check);
-  const value = insts.reduce((a, x) => a + priceOf(x), 0);
+  const value = insts.reduce((a, x) => a + bare(x), 0);
   act((s) => { swapItems(s, uids, inst, covert ? 'covert' : 'tradeup'); addXp(s, 'tradeup', value); lose(s, 'craft', value - priceOf(inst)); });
   return { inst, price: priceOf(inst) };
 }
@@ -606,7 +609,7 @@ export function upgradeTarget(stake, mult, exclude = []) {
   const mk = market();
   let best = null;
   for (const [id, it] of Object.entries(ITEMS)) {
-    if (it.k === 3 || exclude.includes(id)) continue;
+    if (it.k >= 3 || exclude.includes(id)) continue;
     for (let w = 0; w < 5; w++) {
       const r = wearRange(it, w);
       if (!r && !(it.fmin < 0 && w === 0)) continue;
@@ -626,7 +629,7 @@ export function upgradeTargets(stake, query = "", limit = Infinity) {
   const seen = new Set(), out = [];
   const maxPrice = stake * (1 - UPGRADE.houseEdge) / UPGRADE.minChance;
   for (const [id, it] of Object.entries(ITEMS)) {
-    if (it.k === 3) continue;
+    if (it.k >= 3) continue;
     const name = it.n + (it.ph ? ` (${it.ph})` : '');
     if (seen.has(name) || (q && !name.toLowerCase().includes(q))) continue;
     seen.add(name);
@@ -682,6 +685,7 @@ export async function applySticker(weaponUid, stickerUid) {
   const w = findInst(weaponUid), st = findInst(stickerUid);
   if (getItem(w.id).k !== 0) throw new Error('Наклейки клеятся только на оружие');
   if (getItem(st.id).k !== 3) throw new Error('Это не наклейка');
+  if (getItem(w.id).sv) throw new Error('На сувенире уже золотые наклейки турнира');
   if ((w.stickers?.length || 0) >= STICKERS.slots) throw new Error(`Не больше ${STICKERS.slots} наклеек`);
   if (st.lock) throw new Error('Наклейка заблокирована');
   act((s) => {
@@ -695,8 +699,33 @@ export async function applySticker(weaponUid, stickerUid) {
 }
 
 // Соскоблить наклейку — она пропадает, как в CS2
+// Брелок: один на оружие, снимается обратно в инвентарь целым
+export async function attachCharm(weaponUid, charmUid) {
+  const w = findInst(weaponUid), c = findInst(charmUid);
+  if (getItem(w.id).k !== 0) throw new Error('Брелок вешается только на оружие');
+  if (getItem(c.id).k !== 4) throw new Error('Это не брелок');
+  if (w.charm) throw new Error('Сначала сними старый брелок');
+  if (c.lock) throw new Error('Брелок заблокирован');
+  act((s) => {
+    const x = s.inv.find((i) => i.uid === weaponUid);
+    x.charm = { id: c.id };
+    if (x.b != null) x.b = round2(x.b + (c.b ?? priceOf(c)));
+    s.inv = s.inv.filter((i) => i.uid !== charmUid);
+  });
+}
+function takeCharm(s, x) {
+  const c = makeInstance(x.charm.id, { source: { type: 'charm' } });
+  delete x.charm;
+  if (x.b != null) x.b = round2(Math.max(0, x.b - priceOf(c)));
+  s.inv.push(c);
+}
+export async function detachCharm(weaponUid) {
+  if (!findInst(weaponUid).charm) throw new Error('Брелка нет');
+  act((s) => takeCharm(s, s.inv.find((i) => i.uid === weaponUid)));
+}
+
 export async function scrapeSticker(weaponUid, index) {
-  findInst(weaponUid);
+  if (getItem(findInst(weaponUid).id).sv) throw new Error('Золотые наклейки с сувенира не снимаются');
   act((s) => {
     const x = s.inv.find((i) => i.uid === weaponUid);
     x.stickers = (x.stickers || []).filter((_, i) => i !== index);
@@ -722,7 +751,7 @@ export async function setNameTag(uid, name) {
   const inst = findInst(uid);
   name = String(name || '').trim().slice(0, NAME_TAG.maxLength);
   if (!name) throw new Error('Напиши название');
-  if (getItem(inst.id).k === 3) throw new Error('Бирку можно повесить только на оружие, нож или перчатки');
+  if (getItem(inst.id).k >= 3) throw new Error('Бирку можно повесить только на оружие, нож или перчатки');
   if (getState().balance + 1e-9 < NAME_TAG.price) throw new Error('Недостаточно средств');
   act((s) => {
     const x = s.inv.find((i) => i.uid === uid);
@@ -1389,9 +1418,9 @@ export function applyInbox(entries) {
           const it = getItem(inst.id);
           if (!it) continue;
           s.stats.byRarity[it.r]++;
-          if (it.k !== 3 && it.r >= 2) s.stats.drops.classified++;
-          if (it.k !== 3 && it.r >= 3) s.stats.drops.covert++;
-          if (it.k !== 3 && it.r >= 4) s.stats.drops.knives++;
+          if (it.k < 3 && it.r >= 2) s.stats.drops.classified++;
+          if (it.k < 3 && it.r >= 3) s.stats.drops.covert++;
+          if (it.k < 3 && it.r >= 4) s.stats.drops.knives++;
         }
         if (p.won) {
           s.stats.battles.won++;
@@ -1514,7 +1543,7 @@ export function adminMoney(amount) {
 // Выдать скин: id из каталога, флоат внутри диапазона скина, паттерн 0–999, StatTrak — если бывает
 export function adminItem({ id, fl, pat, st } = {}) {
   const it = getItem(String(id));
-  if (!it) throw new Error('Скин не найден');
+  if (!it || it.tour) throw new Error('Скин не найден');
   const plain = it.fmin < 0;
   fl = plain ? -1 : fl === '' || fl == null ? null : +fl;
   if (!plain && fl !== null && !(fl >= it.fmin && fl <= it.fmax)) throw new Error(`Флоат этого скина от ${it.fmin} до ${it.fmax}`);

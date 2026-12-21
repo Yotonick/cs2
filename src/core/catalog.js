@@ -7,6 +7,10 @@ export const IMG_PREFIX = casesData.imgPrefix;
 export const CASES = casesData.cases;
 export const CAPSULES = casesData.capsules || []; // капсулы с наклейками: открываются без ключа
 export const ITEMS = items;
+// Сырые данные наборов — собирает core/packs.js. Пустые, пока сервер читает старые данные
+export const RAW_SOUVENIRS = casesData.souvenirs || [];
+export const RAW_CHARMS = casesData.charms || [];
+export const MAJORS = casesData.majors || {};
 
 const caseById = new Map([...CASES, ...CAPSULES].map((c) => [c.id, c]));
 export const getCase = (id) => caseById.get(id);
@@ -21,7 +25,10 @@ for (const c of CAPSULES) for (const tier of c.pool) for (const id of tier) item
 
 // У наклеек свои названия редкостей (цвета те же)
 export const STICKER_RARITIES = ['Высшего класса', 'Примечательная', 'Экзотичная', 'Необычайная'];
-export const rarityName = (it) => (it.k === 3 ? STICKER_RARITIES[it.r] : RARITIES[it.r].name);
+// Две младшие редкости бывают только у сувениров; в расчётах они идут как r = 0
+const LOW = [null, { name: 'Ширпотреб', color: '#b0c3d9' }, { name: 'Промышленное', color: '#5e98d9' }];
+export const rarityName = (it) => (it.lo ? LOW[it.lo].name : it.k >= 3 ? STICKER_RARITIES[it.r] : RARITIES[it.r].name);
+export const rarityColor = (it) => (it.tour ? '#ffd700' : it.lo ? LOW[it.lo].color : RARITIES[it.r].color);
 
 export const RARITIES = [
   { name: 'Армейское', en: 'Mil-Spec', color: '#4b69ff' },

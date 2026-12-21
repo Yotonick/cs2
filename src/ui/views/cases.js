@@ -5,7 +5,7 @@ import { CUSTOM, LIMITED, MARKET } from '../../config.js';
 import { msToNextDay } from '../../core/time.js';
 import { CAPSULES, CASES, imgUrl } from '../../core/catalog.js';
 import { activeEvent, eventCase } from '../../core/events.js';
-import { bonusStatus, activeBoosts, caseCost, caseFullCost, caseHistory, caseMarketStatus, customCases, favCases, limitedLeft, todayLimited, freeCases, market } from '../../state/api.js';
+import { bonusStatus, activeBoosts, caseCost, caseFullCost, caseHistory, caseMarketStatus, charmPacks, customCases, souvenirPacks, favCases, limitedLeft, todayLimited, freeCases, market } from '../../state/api.js';
 import { freeTile } from './daily.js';
 import { crateArt } from '../components/crate.js';
 import { startGuide } from '../components/guide.js';
@@ -88,7 +88,9 @@ export function renderCases(root) {
 
   root.innerHTML = `
   <div id="guide"></div>
-  <div class="tabs pagetabs" id="kind"><button data-k="cases">Кейсы</button><button data-k="capsules">Капсулы</button></div>
+  <div class="tabs pagetabs" id="kind"><button data-k="cases">Кейсы</button><button data-k="souvenirs">Сувениры</button><button data-k="capsules">Капсулы</button></div>
+  <div id="kindSouvenirs" hidden></div>
+  <div id="kindCharms" hidden></div>
   <div id="kindCases">
     ${freeCases().length ? `<div class="sec"><h2>Твои бесплатные кейсы</h2><a class="sub" href="#daily">Бонусы</a></div><div class="grid" style="margin-bottom:16px">${freeCases().map(freeTile).join('')}</div>` : ''}
     ${limitedLeft() !== null || favCases().length ? `<div class="sec"><h2>${limitedLeft() !== null ? 'Лимитка' : 'Избранные'}${limitedLeft() !== null && favCases().length ? ' и избранные' : ''}</h2><span class="sub">${limitedLeft() !== null ? `${LIMITED.perDay} в день на всех` : ''}</span></div>
@@ -107,7 +109,7 @@ export function renderCases(root) {
         : tile(c, { lim: `−${Math.round((1 - R.dropMult) * 100)}%`, limCls: 'sale', timer: weekLeft })).join('')}</div>
     </div>
   </div>
-  <div class="sec"><h2 id="listTitle"></h2></div>
+  <div class="listpart"><div class="sec"><h2 id="listTitle"></h2></div>
   <div class="findrow toolbar">
     <input id="q" placeholder="Поиск" value="${esc(query)}" aria-label="Поиск">
     <select id="sort" aria-label="Сортировка">
@@ -116,7 +118,7 @@ export function renderCases(root) {
     </select>
   </div>
   <div class="grid" id="caseGrid"></div>
-  <button class="more" id="more">Показать ещё ${DOWN}</button>`;
+  <button class="more" id="more">Показать ещё ${DOWN}</button></div>`;
 
   startGuide(root.querySelector('#guide'));
   const sortSel = root.querySelector('#sort');
@@ -125,8 +127,18 @@ export function renderCases(root) {
   const draw = () => {
     root.querySelectorAll('#kind button').forEach((x) => x.classList.toggle('on', x.dataset.k === kind));
     root.querySelector('#kindCases').hidden = kind !== 'cases' || !!query;
-    root.querySelector('#listTitle').textContent = kind === 'capsules' ? 'Капсулы' : query ? 'Найдено' : 'Кейсы CS2';
-    const list = sorted(kind === 'cases' ? (query ? customCases().concat(CASES) : CASES) : CAPSULES);
+    const sv = root.querySelector('#kindSouvenirs'), ch = root.querySelector('#kindCharms');
+    sv.hidden = kind !== 'souvenirs'; ch.hidden = kind !== 'capsules' || !!query;
+    if (!sv.hidden && !sv.innerHTML) {
+      const packs = souvenirPacks();
+      sv.innerHTML = `<p class="mute" style="font-size:14px;margin:14px 2px 0">Наборы с мейджоров CS2: скины карт с золотыми наклейками турнира и двух команд. StatTrak и ножей в них нет.</p>`
+        + [...new Set(packs.map((c) => c.major))].map((m) => `<div class="sec"><h2>${esc(m)}</h2></div><div class="grid">${packs.filter((c) => c.major === m).map(ownTile).join('')}</div>`).join('');
+    }
+    if (!ch.hidden && !ch.innerHTML) ch.innerHTML = `<div class="sec"><h2>Брелоки</h2><span class="sub">Вешаются на оружие</span></div><div class="grid">${charmPacks().map(ownTile).join('')}</div>`;
+    root.querySelectorAll('.listpart').forEach((x) => { x.hidden = kind === 'souvenirs'; });
+    if (kind === 'souvenirs') return;
+    root.querySelector('#listTitle').textContent = kind === 'capsules' ? 'Капсулы с наклейками' : query ? 'Найдено' : 'Кейсы CS2';
+    const list = sorted(kind === 'cases' ? (query ? customCases().concat(souvenirPacks(), CASES) : CASES) : CAPSULES);
     root.querySelector('#caseGrid').innerHTML = list.length ? list.slice(0, shown).map((c) => tile(c)).join('') : '<div class="empty">Ничего не нашлось</div>';
     root.querySelector('#more').hidden = list.length <= shown;
   };

@@ -10,6 +10,8 @@ export const casePic = (c) => (c.pic ? import.meta.env.BASE_URL + c.pic : '');
 export function crateArt(c, { size = 256 } = {}) {
   // Лимитка дня: своей картинки нет, показываем главный нож набора
   if (c.limited) return `<div class="crate pic knife"><img src="${esc(imgUrl(c.img, size))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></div>`;
+  // Сувенирный набор — настоящая картинка из CS2, у брелоков — самый редкий брелок набора
+  if (c.pack) return `<div class="crate pic"><img src="${esc(imgUrl(c.img, size))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></div>`;
   if (c.pic) return `<div class="crate pic"><img src="${esc(casePic(c))}" alt="" loading="lazy"></div>`;
   const id = 'g' + c.id.replace(/[^\w]/g, '');
   const col = esc(c.color || '#55606e');

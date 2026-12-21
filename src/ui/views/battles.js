@@ -3,13 +3,13 @@
 
 import { avatar as playerAvatar, nameHtml } from '../components/player.js';
 import { BATTLE, ELO, TELEGRAM_BOT } from '../../config.js';
-import { CASES, RARITIES, getItem, imgUrl } from '../../core/catalog.js';
+import { CASES, getItem, imgUrl, rarityColor } from '../../core/catalog.js';
 import { activeEvent, eventCase } from '../../core/events.js';
 import { battleCase, leagueOf } from '../../core/battle.js';
 import { fillerItem } from '../../core/drop.js';
 import {
   battleEmote, battleHistory, battleLive, battleRating, battleRematch, deleteBattleSet, saveBattleSet,
-  battleBots, battleCost, battleCreate, battleGet, battleJoin, battleLeave, battleList, caseCost, customCases, isOnline, myBattleId, settleBattle,
+  battleBots, battleCost, battleCreate, battleGet, battleJoin, battleLeave, battleList, caseCost, customCases, souvenirPacks, isOnline, myBattleId, settleBattle,
 } from '../../state/api.js';
 import { getState } from '../../state/store.js';
 import { casePic } from '../components/crate.js';
@@ -122,7 +122,7 @@ let draft = { cases: [], size: 2, mode: 'classic' };
 
 function createView(el) {
   const ec = eventCase(activeEvent());
-  const pool = [...(ec ? [ec] : []), ...customCases(), ...CASES];
+  const pool = [...(ec ? [ec] : []), ...customCases(), ...souvenirPacks(), ...CASES];
   let query = '';
   el.innerHTML = `<div class="panel bnew">
     <div class="bnrow"><span class="mute">Игроков</span><div class="seg" id="bsize">${BATTLE.sizes.map((n) => `<button data-n="${n}">${n === 2 ? '1 на 1' : `${n} игрока`}</button>`).join('')}</div></div>
@@ -310,7 +310,7 @@ export function renderBattle(root, [id]) {
       const id = i === WIN ? inst.id : fillerItem(c).id;
       const it = getItem(id);
       const gold = it.r === 4 && i !== WIN;
-      cells.push(`<div class="rc" style="--rc:${RARITIES[it.r].color}">${gold ? '<span class="gq">★</span>' : `<img src="${esc(imgUrl(it.img, 128))}" alt="">`}</div>`);
+      cells.push(`<div class="rc" style="--rc:${rarityColor(it)}">${gold ? '<span class="gq">★</span>' : `<img src="${esc(imgUrl(it.img, 128))}" alt="">`}</div>`);
     }
     reel.innerHTML = `<div class="rstrip">${cells.join('')}</div><i class="rline"></i>`;
     const strip = reel.firstElementChild;
@@ -327,7 +327,7 @@ export function renderBattle(root, [id]) {
 
   function showResult(reel, inst, price) {
     const it = getItem(inst.id);
-    reel.innerHTML = `<div class="rres" style="--rc:${RARITIES[it.r].color}"><img src="${esc(imgUrl(it.img, 128))}" alt=""><b>${money(price)}</b></div>`;
+    reel.innerHTML = `<div class="rres" style="--rc:${rarityColor(it)}"><img src="${esc(imgUrl(it.img, 128))}" alt=""><b>${money(price)}</b></div>`;
   }
 
   // Таймлайн по часам: до startAt — отсчёт, потом раунды по roundMs, потом итог
@@ -379,7 +379,7 @@ export function renderBattle(root, [id]) {
 
   const dropTile = (d) => {
     const it = getItem(d.inst.id);
-    return `<div class="bd" style="--rc:${RARITIES[it.r].color}"><img src="${esc(imgUrl(it.img, 128))}" alt="" loading="lazy"><b>${money(d.price)}</b></div>`;
+    return `<div class="bd" style="--rc:${rarityColor(it)}"><img src="${esc(imgUrl(it.img, 128))}" alt="" loading="lazy"><b>${money(d.price)}</b></div>`;
   };
 
   function finish() {

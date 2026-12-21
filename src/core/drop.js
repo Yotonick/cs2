@@ -8,6 +8,7 @@
 import { ECONOMY, PITY } from '../config.js';
 import { itemEV, itemPrice } from './pricing.js';
 import { getItem, wearRange } from './catalog.js';
+import { goldStickers } from './packs.js';
 import { rand, randInt, pick, uid } from './rng.js';
 import { PATTERN_MAX } from './patterns.js';
 
@@ -32,14 +33,17 @@ export const rollPattern = (it) => (it.fmin < 0 ? -1 : randInt(0, PATTERN_MAX));
 
 export function makeInstance(id, { st = null, fl = null, pat = null, source = null } = {}) {
   const it = getItem(id);
+  fl ??= rollFloat(it);
+  pat ??= rollPattern(it);
   return {
     uid: uid(),
     id,
-    fl: fl ?? rollFloat(it),
-    pat: pat ?? rollPattern(it),
+    fl,
+    pat,
     st: st ?? (it.st ? rand() < ECONOMY.stattrakChance : false),
     t: Date.now(),
     src: source, // откуда пришёл: { type: 'case', id } и т.п.
+    ...(it.sv ? { stickers: goldStickers(id, `${id}:${fl.toFixed(6)}:${pat}`, source?.id) } : {}),
   };
 }
 

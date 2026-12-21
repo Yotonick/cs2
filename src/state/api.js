@@ -7,6 +7,7 @@
 import * as A from './actions.js';
 import { BATTLE, GAMES } from '../config.js';
 import { crashMult } from '../core/games.js';
+export { charmPacks, souvenirPacks } from '../core/packs.js';
 import { battleSetup } from '../core/battle.js';
 import { tgUser } from '../platform/telegram.js';
 import { online, req } from './net.js';
@@ -101,6 +102,8 @@ export const signTradeup = wrap('signTradeup');
 export const upgrade = wrap('upgrade');
 export const applySticker = wrap('applySticker');
 export const scrapeSticker = wrap('scrapeSticker');
+export const attachCharm = wrap('attachCharm');
+export const detachCharm = wrap('detachCharm');
 export const craftStickers = wrap('craftStickers');
 export const setNameTag = wrap('setNameTag');
 export const removeNameTag = wrap('removeNameTag');

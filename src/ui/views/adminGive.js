@@ -2,7 +2,7 @@
 
 import { ITEMS, WEARS, getItem, wearIndex } from '../../core/catalog.js';
 import { patternInfo } from '../../core/patterns.js';
-import { customCases, priceOf } from '../../state/api.js';
+import { charmPacks, customCases, priceOf, souvenirPacks } from '../../state/api.js';
 import { itemCard } from '../components/itemCard.js';
 import { $, esc, money } from '../dom.js';
 
@@ -20,7 +20,7 @@ export function giveItem(el, onGive) {
     const seen = new Set(), out = [];
     for (const [k, it] of Object.entries(ITEMS)) {
       const n = nameOf(it), low = n.toLowerCase();
-      if (seen.has(n) || !words.every((w) => low.includes(w))) continue;
+      if (it.tour || seen.has(n) || !words.every((w) => low.includes(w))) continue;
       seen.add(n); out.push([k, n, it]);
       if (out.length >= 24) break;
     }
@@ -72,7 +72,7 @@ export function giveItem(el, onGive) {
   });
 }
 
-export const caseOptions = () => customCases().map((c) => `<option value="${esc(c.id)}">${esc(c.n)} · ${money(c.price)}</option>`).join('');
+export const caseOptions = () => [...customCases(), ...souvenirPacks(), ...charmPacks()].map((c) => `<option value="${esc(c.id)}">${esc(c.n)} · ${money(c.price)}</option>`).join('');
 
 export function giveCase(el, onGive) {
   el.innerHTML = `<h3>Подарить бесплатные открытия</h3><form class="row" autocomplete="off">
