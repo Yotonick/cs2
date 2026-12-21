@@ -116,7 +116,7 @@ const charmSets = new Map();
 for (const x of keychains) {
   const r = STICKER_RARITY[x.rarity?.id], col = x.collections?.[0];
   if (r === undefined || !col) continue;
-  items[x.id] = { n: x.name, ph: '', r, img: img(x.image), fmin: -1, fmax: -1, st: 0, k: 4 };
+  items[x.id] = { n: x.name.replace('Charm |', 'Брелок |'), ph: '', r, img: img(x.image), fmin: -1, fmax: -1, st: 0, k: 4 };
   if (!charmSets.has(col.id)) charmSets.set(col.id, { id: 'charm-' + col.id.replace('collection-set-kc-', ''), n: col.name.replace(' Charm Collection', ''), pool: [[], [], [], [], []] });
   charmSets.get(col.id).pool[r].push(x.id);
 }

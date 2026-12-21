@@ -62,7 +62,6 @@ export const imgUrl = (path, size = 256) =>
 // "AK-47 | Redline" → { weapon: "AK-47", skin: "Redline" }
 export function splitName(item) {
   const [weapon, skin = ''] = item.n.split(' | ');
-  if (item.k === 4) return { weapon: 'Брелок', skin };
   return { weapon, skin: skin + (item.ph ? ` (${item.ph})` : '') };
 }
 

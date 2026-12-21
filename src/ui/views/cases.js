@@ -131,7 +131,7 @@ export function renderCases(root) {
     sv.hidden = kind !== 'souvenirs'; ch.hidden = kind !== 'capsules' || !!query;
     if (!sv.hidden && !sv.innerHTML) {
       const packs = souvenirPacks();
-      sv.innerHTML = `<p class="mute" style="font-size:14px;margin:0 2px">Наборы с мейджоров CS2: скины карт с золотыми наклейками турнира и двух команд. StatTrak и ножей в них нет.</p>`
+      sv.innerHTML = `<p class="mute" style="font-size:14px;margin:14px 2px 0">Наборы с мейджоров CS2: скины карт с золотыми наклейками турнира и двух команд. StatTrak и ножей в них нет.</p>`
         + [...new Set(packs.map((c) => c.major))].map((m) => `<div class="sec"><h2>${esc(m)}</h2></div><div class="grid">${packs.filter((c) => c.major === m).map(ownTile).join('')}</div>`).join('');
     }
     if (!ch.hidden && !ch.innerHTML) ch.innerHTML = `<div class="sec"><h2>Брелоки</h2><span class="sub">Вешаются на оружие</span></div><div class="grid">${charmPacks().map(ownTile).join('')}</div>`;

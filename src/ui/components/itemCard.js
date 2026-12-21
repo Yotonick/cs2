@@ -19,7 +19,7 @@ export function itemCard(inst, { price = null, priceText = '', note = '', cls = 
   const it = getItem(inst.id);
   const { weapon, skin } = splitName(it);
   const w = inst.fl !== undefined ? wearIndex(inst.fl) : -2;
-  const wear = it.k === 3 ? 'Наклейка' : it.k === 4 ? 'Набор брелоков' : w >= 0 ? WEARS[w].short : w === -1 ? 'Ванильный' : '';
+  const wear = it.k === 3 ? 'Наклейка' : it.k === 4 ? '' : w >= 0 ? WEARS[w].short : w === -1 ? 'Ванильный' : '';
   const pi = patternInfo(inst);
   return `<div class="it ${cls}" style="--rc:${rarityColor(it)}" ${attrs}>
     ${it.sv ? '<span class="st sv">Сувенир</span>' : inst.st ? '<span class="st">StatTrak™</span>' : ''}

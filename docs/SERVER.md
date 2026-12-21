@@ -93,3 +93,7 @@ ALTER TABLE users ADD COLUMN look TEXT NOT NULL DEFAULT '{}';
 ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0;
 ```
 Имя игрока для других = ник из игры (`users.nick`) или имя в Telegram. `look` — что надето (рамка, цвет ника, значок, тег), пишется при каждом сохранении. Владельцу (`OWNER_ID`) сервер сам выдаёт тег DEV и рамку «Разработчик».
+
+## Данные предметов
+
+Сервер не вшивает `src/data/*.json`, а скачивает их с GitHub при старте из коммита, хэш которого записан в `server/entry.js` → `DATA`. Если `npm run data` что-то поменял: закоммить и запушь данные, впиши новый хэш, пересобери и выкати сервер.
