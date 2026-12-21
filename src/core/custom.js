@@ -13,11 +13,14 @@ import { hash01 } from './rng.js';
 const weaponOf = (it) => it.n.split(' | ')[0];
 const skinOf = (it) => it.n.split(' | ')[1] || '';
 
+const kwCache = new Map(); // шаблон собираем один раз, а не на каждый предмет
+const kwOf = (kw) => kwCache.get(kw) || kwCache.set(kw, new RegExp(kw, 'i')).get(kw);
+
 function matches(it, f) {
   if (it.sv || !(f.k || [0]).includes(it.k)) return false; // сувениры — только в своих наборах
   if (f.r && !f.r.includes(it.r)) return false;
   if (f.w && !f.w.includes(weaponOf(it))) return false;
-  if (f.kw && !new RegExp(f.kw, 'i').test(skinOf(it))) return false;
+  if (f.kw && !kwOf(f.kw).test(skinOf(it))) return false;
   return true;
 }
 
@@ -138,13 +141,20 @@ function build(spec) {
   };
 }
 
+// Собираем по одному и только когда понадобился: весь набор — это сотни миллисекунд, серверу столько нельзя
+const built = new Map();
+function caseOf(spec) {
+  if (!built.has(spec.id)) { const c = build(spec); built.set(spec.id, c.items.length >= 3 ? c : null); }
+  return built.get(spec.id);
+}
 let cache = null;
 export function customCases() {
-  if (!cache) cache = CUSTOM.cases.map(build).filter((c) => c.items.length >= 3);
+  if (!cache) cache = CUSTOM.cases.map(caseOf).filter(Boolean);
   return cache;
 }
+const specById = new Map(CUSTOM.cases.map((s) => ['x-' + s.id, s]));
 
-export const customCase = (id) => customCases().find((c) => c.id === id) || packById(id); // и сувенирные наборы с брелоками
+export const customCase = (id) => (specById.has(id) ? caseOf(specById.get(id)) : packById(id)); // и сувенирные наборы с брелоками
 
 // Тот же кейс с повышенными шансами (счастливый час и ивент «удача»): набор прежний, вероятности — под HAPPY.rtp
 const lucky = new Map();

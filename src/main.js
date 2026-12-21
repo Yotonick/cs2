@@ -19,7 +19,7 @@ import { renderProfile } from './ui/views/profile.js';
 import { renderBattle, renderBattles } from './ui/views/battles.js';
 import { renderTop } from './ui/views/top.js';
 import { renderAdmin } from './ui/views/admin.js';
-import { showAdminCard, showNews } from './ui/components/news.js';
+import { showAdminCard, showChallenge, showNews } from './ui/components/news.js';
 import { renderPlayer } from './ui/views/player.js';
 import { renderFriends } from './ui/views/friends.js';
 import { renderHistory } from './ui/views/history.js';
@@ -96,6 +96,9 @@ async function start() {
   if (location.hash.includes('tgWebApp')) history.replaceState(null, '', location.pathname + location.search + '#cases');
   // Ссылка-приглашение t.me/<бот>?startapp=b_<id> открывает сразу комнату батла
   if (/^b_[\w-]+$/.test(startParam)) history.replaceState(null, '', location.pathname + location.search + '#battle/' + startParam.slice(2));
+  // ?b=<id> — кнопка в сообщении бота о вызове на батл
+  const call = new URLSearchParams(location.search).get('b');
+  if (/^[\w-]{1,32}$/.test(call || '')) history.replaceState(null, '', location.pathname + '#battle/' + call);
   // u_<id> — профиль игрока
   if (/^u_\d+$/.test(startParam)) history.replaceState(null, '', location.pathname + location.search + '#player/' + startParam.slice(2));
   initTelegram({ onBack: goBack });
@@ -134,7 +137,10 @@ async function marketLoop() {
 // Сервер: живая лента и свежее состояние — подарки, обмены, итоги батлов (вне Telegram всё это молча ничего не делает)
 function showNotices() {
   for (const n of takeNotices()) {
+    // Ответ на вызов пришёл, пока ты и так смотришь эту комнату
+    if (n.battle && location.hash === '#battle/' + n.battle.battle) continue;
     sfx.coin();
+    if (n.battle && !document.getElementById('modal').classList.contains('on')) { showChallenge(n.battle); continue; }
     // Выдача от владельца — карточкой, если сейчас не открыто другое окно; иначе просто уведомлением
     if (n.card && !document.getElementById('modal').classList.contains('on')) showAdminCard(n.card);
     else toast(n.text, n.kind || '');

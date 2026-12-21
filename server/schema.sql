@@ -48,7 +48,8 @@ CREATE TABLE IF NOT EXISTS battles (
   start_at INTEGER,
   result TEXT,                     -- JSON { rounds, totals, winner, pot, elo }
   emotes TEXT NOT NULL DEFAULT '[]', -- JSON [{ u: id игрока, e, t }]
-  rematch TEXT                     -- id комнаты реванша
+  rematch TEXT,                    -- id комнаты реванша
+  invite INTEGER                   -- личный вызов: id друга, который может войти
 );
 CREATE INDEX IF NOT EXISTS battles_status ON battles (status, created DESC);
 
@@ -138,3 +139,6 @@ CREATE TABLE IF NOT EXISTS friends (
   PRIMARY KEY (a, b)
 );
 CREATE INDEX IF NOT EXISTS friends_b ON friends (b);
+
+-- Личный вызов на батл. Для уже созданной базы (один раз, ДО выкатки воркера):
+--   ALTER TABLE battles ADD COLUMN invite INTEGER;

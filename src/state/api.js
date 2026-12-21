@@ -297,9 +297,9 @@ async function battleCall(path, body) {
   const r = apply(await req(path, { method: 'POST', body }));
   return r.battle;
 }
-export function battleCreate({ cases, size, mode }) {
+export function battleCreate({ cases, size, mode, invite }) {
   if (getState().balance + 1e-9 < battleCost(cases)) throw new Error('Недостаточно средств');
-  return battleCall('/api/battles', { cases, size, mode });
+  return battleCall('/api/battles', { cases, size, mode, ...(invite ? { invite } : {}) });
 }
 export const battleJoin = (id) => battleCall(`/api/battles/${encodeURIComponent(id)}/join`);
 export const battleBots = (id) => battleCall(`/api/battles/${encodeURIComponent(id)}/bots`);

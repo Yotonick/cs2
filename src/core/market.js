@@ -62,6 +62,19 @@ export function recentEvents(T, count = 20, maxBack = MARKET.events.lookback) {
 
 // История серии: значения x на тиках [T−len+1 … T]. Кэшируется на текущий T.
 const histCache = new Map();
+
+// Шум серии на тиках [t0 … t1]. Новый тик — это один новый шум, остальные 260 те же: держим их, а не считаем заново
+const noiseCache = new Map();
+function noise(key, t0, t1) {
+  const old = noiseCache.get(key);
+  if (old && old.t0 <= t0 && old.t1 >= t1) return old;
+  const v = new Float64Array(t1 - t0 + 1);
+  for (let t = t0; t <= t1; t++) v[t - t0] = old && t >= old.t0 && t <= old.t1 ? old.v[t - old.t0] : gauss(key, t);
+  const n = { t0, t1, v };
+  if (noiseCache.size > 4000) noiseCache.clear();
+  noiseCache.set(key, n);
+  return n;
+}
 export function seriesHistory(key, T, len = 1) {
   const ck = `${key}|${T}`;
   const cached = histCache.get(ck);
@@ -70,8 +83,9 @@ export function seriesHistory(key, T, len = 1) {
   const ea = MARKET.events.decay;
   const start = T - len + 1;
   // Разгон: начинаем за window тиков до нужного отрезка, вклад более ранних шумов ≈ 0
+  const ns = noise(key, start - MARKET.window, T);
   let x = 0;
-  for (let t = start - MARKET.window; t < start; t++) x = a * x + sigma * gauss(key, t);
+  for (let t = start - MARKET.window; t < start; t++) x = a * x + sigma * ns.v[t - ns.t0];
   // События затухают медленнее, поэтому для них отдельная сумма с большим окном
   let e = 0;
   const hasEvents = kindOf(key) !== 'item'; // у отдельных скинов своих событий нет
@@ -83,7 +97,7 @@ export function seriesHistory(key, T, len = 1) {
   const out = new Array(len);
   for (let i = 0; i < len; i++) {
     const t = start + i;
-    x = a * x + sigma * gauss(key, t);
+    x = a * x + sigma * ns.v[t - ns.t0];
     if (hasEvents) {
       e *= ea;
       const ev = eventAt(t);

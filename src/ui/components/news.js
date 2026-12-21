@@ -21,6 +21,21 @@ export function showAdminCard(c) {
   }, { onClose: () => document.getElementById('modal').classList.remove('glass') });
 }
 
+// Друг вызвал на батл (или принял вызов): карточка с кнопкой в комнату
+export function showChallenge(p) {
+  openModal(`<div class="wnew acard">
+    <div class="nhero"><span class="lim">${p.accepted ? 'Вызов принят' : 'Вызов'}</span><div class="aico">⚔️</div><h3>${esc(p.from)}</h3></div>
+    <p class="atext">${p.accepted ? 'принял твой вызов. Батл уже идёт!' : `зовёт на батл 1 на 1. Кейсов: ${p.cases | 0}, вход ${money(p.cost)}. Победитель забирает всё.`}</p>
+    <div class="nbtns"><button class="btn ghost" data-close>Позже</button><button class="btn" data-go>${p.accepted ? 'Смотреть' : 'К батлу'}</button></div>
+  </div>`, (box, close) => {
+    box.classList.add('newsbox');
+    document.getElementById('modal').classList.add('glass');
+    box.addEventListener('click', (e) => {
+      if (e.target.closest('[data-go]')) { close(); location.hash = 'battle/' + p.battle; } else if (e.target.closest('[data-close]')) close();
+    });
+  }, { onClose: () => document.getElementById('modal').classList.remove('glass') });
+}
+
 export function showNews() {
   const n = pendingNews();
   if (!n) return;
@@ -49,6 +64,7 @@ export function showNews() {
       ${n.sub ? `<p>${esc(n.sub)}</p>` : ''}
     </div>
     <div class="ngrid">${n.items.map((it) => `<div class="nit" style="--nc:${esc(it.c || '#2fd66e')}"><i>${it.icon}</i><b>${esc(it.t)}</b><span>${esc(it.d)}</span></div>`).join('')}</div>
+    ${n.more ? `<details class="nmore"><summary>И ещё ${n.more.length} новинок</summary><ul>${n.more.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     ${n.bonus ? `<div class="ngift"><span>Подарок за прочтение</span><b>+${money(n.bonus)}</b></div>` : ''}
     <div class="nbtns"><button class="btn ghost" data-a="ok">Понятно</button>${n.cta ? `<button class="btn" data-a="go">${esc(n.cta.text)}</button>` : ''}</div>
   </div>`, (box, close) => {

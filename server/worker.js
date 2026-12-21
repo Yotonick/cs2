@@ -10,7 +10,7 @@
 
 import { BATTLE, COSMO, ELO, FRIENDS, LEADERBOARD, LIMITED, TRADE } from '../src/config.js';
 import { getItem } from '../src/core/catalog.js';
-import { battleSetup, eloDeltas, rollBattle } from '../src/core/battle.js';
+import { battleExpiresAt, battleSetup, eloDeltas, rollBattle } from '../src/core/battle.js';
 import { marketAt } from '../src/core/market.js';
 import { makeBoost, setLive } from '../src/core/live.js';
 import { dayKey, weekKey } from '../src/core/time.js';
@@ -227,9 +227,10 @@ const ACTS = new Set([
 const parseBattle = (r) => r && ({
   id: r.id, creator: r.creator, cases: JSON.parse(r.cases), size: r.size, mode: r.mode, cost: r.cost,
   players: JSON.parse(r.players), status: r.status, created: r.created, startAt: r.start_at, result: r.result ? JSON.parse(r.result) : null, rematch: r.rematch || null,
+  invite: r.invite || null, inviteName: r.invite_name || '',
 });
 
-const getBattle = async (env, id) => parseBattle(await env.DB.prepare('SELECT * FROM battles WHERE id = ?').bind(id).first());
+const getBattle = async (env, id) => parseBattle(await env.DB.prepare(`SELECT b.*, (SELECT COALESCE(NULLIF(nick, ''), name) FROM users WHERE id = b.invite) AS invite_name FROM battles b WHERE b.id = ?`).bind(id).first());
 
 // Почта: одна вставка на несколько получателей. rows = [[user_id, kind, payload, avail_at]]
 function inboxInsert(env, rows, where) {
@@ -283,14 +284,21 @@ async function closeBattle(env, b, why) {
 }
 
 async function expireBattles(env) {
-  const { results } = await env.DB.prepare(`SELECT * FROM battles WHERE status = 'open' AND created < ? LIMIT 20`).bind(Date.now() - BATTLE.expireMs).all();
-  for (const r of results) await closeBattle(env, parseBattle(r), 'Батл не состоялся');
+  const { results } = await env.DB.prepare(`SELECT * FROM battles WHERE status = 'open' AND created < CASE WHEN invite IS NULL THEN ?1 ELSE ?2 END LIMIT 20`).bind(Date.now() - BATTLE.expireMs, Date.now() - BATTLE.inviteExpireMs).all();
+  for (const r of results) await closeBattle(env, parseBattle(r), r.invite ? 'Друг не ответил на вызов' : 'Батл не состоялся');
 }
 
 const me = (u) => ({ id: u.id, name: u.name, photo: u.photo, bot: false, look: u.look });
 
-const insertBattle = (env, id, u, s, G) => env.DB.prepare(`INSERT INTO battles (id, creator, cases, size, mode, cost, players, status, created) SELECT ?, ?, ?, ?, ?, ?, ?, 'open', ? WHERE ${G}`)
-  .bind(id, u.id, JSON.stringify(s.cases), s.size, s.mode, s.cost, JSON.stringify([me(u)]), Date.now());
+const insertBattle = (env, id, u, s, G, invite = null) => env.DB.prepare(`INSERT INTO battles (id, creator, cases, size, mode, cost, players, status, created, invite) SELECT ?, ?, ?, ?, ?, ?, ?, 'open', ?, ? WHERE ${G}`)
+  .bind(id, u.id, JSON.stringify(s.cases), s.size, s.mode, s.cost, JSON.stringify([me(u)]), Date.now(), invite);
+
+// Личный вызов: письмо в игре (почта) и, если игрока сейчас нет, сообщение от бота с кнопкой сразу в комнату
+const challengeMail = (env, to, p, G) => inboxInsert(env, [[to, 'challenge', p, 0]], G);
+async function challengePing(env, to, battleId, text) {
+  const x = await env.DB.prepare('SELECT updated FROM users WHERE id = ?').bind(to).first();
+  return x && !seenOf(x.updated).online ? botSend(env, to, text, `${GAME_URL}?b=${battleId}`, '⚔️ Открыть батл') : false;
+}
 
 // ---------- обмен ----------
 
@@ -352,11 +360,11 @@ const GAME_URL = 'https://yotonick.github.io/cs2/';
 
 // Написать игроку от имени бота с кнопкой «Открыть игру». Бот может писать, только если игрок разрешил
 // (нажал Start у бота или согласился в игре) — иначе Telegram вернёт ошибку, и игрок увидит только уведомление в игре.
-async function botSend(env, chatId, text) {
+async function botSend(env, chatId, text, link = GAME_URL, button = '🎮 Открыть игру') {
   try {
     const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text, reply_markup: { inline_keyboard: [[{ text: '🎮 Открыть игру', web_app: { url: GAME_URL } }]] } }),
+      body: JSON.stringify({ chat_id: chatId, text, reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: link } }]] } }),
     });
     return (await r.json()).ok === true;
   } catch { return false; }
@@ -564,8 +572,8 @@ async function handle(req, env) {
 
   if (path === '/api/battles' && m === 'GET') {
     await expireBattles(env);
-    const { results } = await env.DB.prepare(`SELECT * FROM battles WHERE status = 'open' OR (status = 'done' AND start_at > ?1)
-      ORDER BY created DESC LIMIT ?2`).bind(Date.now() - 10 * 60 * 1000, BATTLE.listSize).all();
+    const { results } = await env.DB.prepare(`SELECT * FROM battles WHERE (status = 'open' OR (status = 'done' AND start_at > ?1)) AND (invite IS NULL OR creator = ?3 OR invite = ?3)
+      ORDER BY (status = 'open' AND invite IS ?3) DESC, created DESC LIMIT ?2`).bind(Date.now() - 10 * 60 * 1000, BATTLE.listSize, u.id).all();
     return json(req, { rows: results.map(parseBattle) });
   }
   // Мои сыгранные батлы (итог показываем только после конца анимации)
@@ -626,7 +634,7 @@ async function handle(req, env) {
         tag: 'battle',
         cond: { sql: '(SELECT rematch FROM battles WHERE id = ?) IS ?', binds: [row.id, row.rematch] },
         condMsg: 'Соперник успел раньше',
-        extra: (G) => [insertBattle(env, id, u, setup, G), env.DB.prepare(`UPDATE battles SET rematch = ? WHERE id = ? AND ${G}`).bind(id, row.id)],
+        extra: (G) => [insertBattle(env, id, u, setup, G, old.invite ? old.players.find((p) => p.id !== u.id && !p.bot)?.id ?? null : null), env.DB.prepare(`UPDATE battles SET rematch = ? WHERE id = ? AND ${G}`).bind(id, row.id)],
       });
     } catch (e) {
       const other = e.status === 409 && await existing();
@@ -640,17 +648,26 @@ async function handle(req, env) {
     let setup;
     try { setup = battleSetup({ cases: b.cases, size: Number(b.size), mode: String(b.mode) }, marketAt(Date.now())); } catch (e) { throw new HttpError(400, e.message); }
     const id = uid().slice(-10);
+    const to = b.invite ? Number(b.invite) : null; // личный вызов другу: только 1 на 1, посторонний не войдёт
+    if (to) {
+      if ((await relation(env, u.id, to)) !== 'friend') throw new HttpError(403, 'Вызвать можно только друга');
+      if (setup.size !== 2) throw new HttpError(400, 'Вызов бывает только 1 на 1');
+      const x = await env.DB.prepare(`SELECT COUNT(*) AS n, SUM(invite = ?2) AS same FROM battles WHERE creator = ?1 AND status = 'open' AND invite IS NOT NULL AND created > ?3`).bind(u.id, to, Date.now() - BATTLE.inviteExpireMs).first();
+      if (x.same) throw new HttpError(409, 'Ты уже вызвал этого друга, дождись ответа или отмени вызов');
+      if (x.n >= BATTLE.inviteMax) throw new HttpError(409, `Не больше ${BATTLE.inviteMax} вызовов сразу`);
+    }
     const out = await withState(env, u.id, () => A.payBattle(setup.cost), {
       tag: 'battle',
-      extra: (G) => [insertBattle(env, id, u, setup, G)],
+      extra: (G) => [insertBattle(env, id, u, setup, G, to), ...(to ? [challengeMail(env, to, { battle: id, from: u.name, cost: setup.cost, cases: setup.cases.length, until: Date.now() + BATTLE.inviteExpireMs }, G)] : [])],
     });
+    if (to) await challengePing(env, to, id, `⚔️ ${u.name} вызывает тебя на батл 1 на 1. Вход $${setup.cost.toFixed(2)}, победитель забирает всё.`);
     return reply(req, out, { battle: await getBattle(env, id) });
   }
   const bm = path.match(/^\/api\/battles\/([\w-]+)(?:\/(join|bots|leave))?$/);
   if (bm) {
     let b = await getBattle(env, bm[1]);
     if (!b) throw new HttpError(404, 'Батл не найден');
-    if (b.status === 'open' && Date.now() - b.created > BATTLE.expireMs) {
+    if (b.status === 'open' && Date.now() > battleExpiresAt(b)) {
       await closeBattle(env, b, 'Батл не состоялся');
       b = await getBattle(env, b.id);
     }
@@ -665,13 +682,15 @@ async function handle(req, env) {
 
     if (act === 'join') {
       if (inRoom) return json(req, { battle: b });
+      if (b.invite && b.invite !== u.id) throw new HttpError(403, 'Это личный вызов, войти может только приглашённый');
       const f = await fill(env, b, [...b.players, me(u)]);
       const out = await withState(env, u.id, () => A.payBattle(b.cost), {
         tag: 'battle',
         cond: { sql: `(SELECT players FROM battles WHERE id = ? AND status = 'open') = ?`, binds: [b.id, oldPlayers] },
         condMsg: 'Комната уже изменилась, попробуй ещё раз',
-        extra: (G) => [save(f, G), ...battleDoneStmts(env, b, f)],
+        extra: (G) => [save(f, G), ...battleDoneStmts(env, b, f), ...(b.invite ? [challengeMail(env, b.creator, { battle: b.id, from: u.name, accepted: true, until: Date.now() + BATTLE.expireMs }, G)] : [])],
       });
+      if (b.invite) await challengePing(env, b.creator, b.id, `⚔️ ${u.name} принял твой вызов. Батл уже сыгран, смотри, кто забрал всё!`);
       return reply(req, out, { battle: await getBattle(env, b.id) });
     }
     if (act === 'bots') {
@@ -685,6 +704,10 @@ async function handle(req, env) {
       return json(req, { battle: await getBattle(env, b.id) });
     }
     if (act === 'leave') {
+      if (!inRoom && b.invite === u.id) { // отказ от вызова: деньги возвращаются создателю
+        await closeBattle(env, b, `${u.name} отказался от батла`);
+        return json(req, { battle: await getBattle(env, b.id) });
+      }
       if (!inRoom) return json(req, { battle: b });
       if (b.creator === u.id) await closeBattle(env, b, 'Батл отменён');
       else {
