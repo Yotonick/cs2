@@ -88,7 +88,7 @@ export function renderCases(root) {
 
   root.innerHTML = `
   <div id="guide"></div>
-  <div class="tabs pagetabs" id="kind"><button data-k="cases">Кейсы</button><button data-k="souvenirs">Сувениры</button><button data-k="capsules">Капсулы</button></div>
+  <div class="tabs pagetabs" id="kind"><button data-k="cases">Кейсы</button><button data-k="souvenirs">Сувениры</button><button data-k="charms">Брелоки</button><button data-k="capsules">Капсулы</button></div>
   <div id="kindSouvenirs" hidden></div>
   <div id="kindCharms" hidden></div>
   <div id="kindCases">
@@ -128,16 +128,16 @@ export function renderCases(root) {
     root.querySelectorAll('#kind button').forEach((x) => x.classList.toggle('on', x.dataset.k === kind));
     root.querySelector('#kindCases').hidden = kind !== 'cases' || !!query;
     const sv = root.querySelector('#kindSouvenirs'), ch = root.querySelector('#kindCharms');
-    sv.hidden = kind !== 'souvenirs'; ch.hidden = kind !== 'capsules' || !!query;
+    sv.hidden = kind !== 'souvenirs'; ch.hidden = kind !== 'charms';
     if (!sv.hidden && !sv.innerHTML) {
       const packs = souvenirPacks();
       sv.innerHTML = `<p class="mute" style="font-size:14px;margin:14px 2px 0">Наборы с мейджоров CS2: скины карт с золотыми наклейками турнира и двух команд. StatTrak и ножей в них нет.</p>`
         + [...new Set(packs.map((c) => c.major))].map((m) => `<div class="sec"><h2>${esc(m)}</h2></div><div class="grid">${packs.filter((c) => c.major === m).map(ownTile).join('')}</div>`).join('');
     }
-    if (!ch.hidden && !ch.innerHTML) ch.innerHTML = `<div class="sec"><h2>Брелоки</h2><span class="sub">Вешаются на оружие</span></div><div class="grid">${charmPacks().map(ownTile).join('')}</div>`;
-    root.querySelectorAll('.listpart').forEach((x) => { x.hidden = kind === 'souvenirs'; });
-    if (kind === 'souvenirs') return;
-    root.querySelector('#listTitle').textContent = kind === 'capsules' ? 'Капсулы с наклейками' : query ? 'Найдено' : 'Кейсы CS2';
+    if (!ch.hidden && !ch.innerHTML) ch.innerHTML = `<p class="mute" style="font-size:14px;margin:14px 2px">Брелок вешается на оружие: открой его в инвентаре и нажми «+». Снять можно в любой момент, он вернётся целым.</p><div class="grid">${charmPacks().map(ownTile).join('')}</div>`;
+    root.querySelectorAll('.listpart').forEach((x) => { x.hidden = kind === 'souvenirs' || kind === 'charms'; });
+    if (kind === 'souvenirs' || kind === 'charms') return;
+    root.querySelector('#listTitle').textContent = kind === 'capsules' ? 'Капсулы' : query ? 'Найдено' : 'Кейсы CS2';
     const list = sorted(kind === 'cases' ? (query ? customCases().concat(souvenirPacks(), CASES) : CASES) : CAPSULES);
     root.querySelector('#caseGrid').innerHTML = list.length ? list.slice(0, shown).map((c) => tile(c)).join('') : '<div class="empty">Ничего не нашлось</div>';
     root.querySelector('#more').hidden = list.length <= shown;

@@ -36,7 +36,7 @@ export function renderPlayer(root, [id]) {
     const cell = (label, value) => `<div><small class="mute">${label}</small><b>${value}</b></div>`;
     root.innerHTML = `${coverHtml(p, `${avatar(p, 'big')}<div><div class="nm">${nameHtml(p, 'span')}</div>${rankBadge(p.rank)}${p.rel === 'friend' ? `<div class="seen ${p.online ? 'on' : ''}">${seenText(p)}</div>` : ''}</div>`)}
       <div class="pbtns">
-        ${p.rel === 'me' ? '<a class="btn" href="#profile/look">Настроить стиль</a>' : p.bot ? '' : `${FRIEND_BTN[p.rel] || ''}<a class="btn ghost" href="#trade/new/${p.id}">Обмен, подарок</a>`}
+        ${p.rel === 'me' ? '<a class="btn" href="#profile/look">Настроить стиль</a>' : p.bot ? '' : `${p.rel === 'friend' ? `<a class="btn" href="#battles/new/${p.id}">Вызвать на батл</a>` : ''}${FRIEND_BTN[p.rel] || ''}<a class="btn ghost" href="#trade/new/${p.id}">Обмен, подарок</a>`}
         ${p.bot ? '' : '<button class="btn ghost" data-share>Поделиться</button>'}
       </div>
       ${ach.length ? `<div class="panel"><h3>Ачивки</h3><div class="achshow">${ach.map((a) => `<div><i>★</i><b>${esc(a.name)}</b><small class="mute">${esc(a.text)}</small></div>`).join('')}</div></div>`

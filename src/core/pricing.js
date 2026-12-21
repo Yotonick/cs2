@@ -117,7 +117,12 @@ function avgWearMult(it) {
 }
 
 // Ожидаемая цена одного выпавшего экземпляра скина (износ, StatTrak, паттерн — в среднем)
+const evCache = new Map(); // от рынка не зависит, поэтому считаем один раз
 export function itemEV(id) {
+  if (!evCache.has(id)) evCache.set(id, calcEV(id));
+  return evCache.get(id);
+}
+function calcEV(id) {
   const it = ITEMS[id];
   const st = it.st ? 1 + ECONOMY.stattrakChance * (stattrakMult(it) - 1) : 1;
   return basePrice(id) * avgWearMult(it) * st * avgPatternMult(id);

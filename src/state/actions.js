@@ -1408,6 +1408,9 @@ export function applyInbox(entries) {
       } else if (kind === 'admin') {
         // Владелец что-то выдал или написал (сами изменения уже в состоянии) — показываем карточкой
         notices.push({ text: p.title, kind: 'gold', card: { icon: p.icon, title: p.title, text: p.text || '', comment: p.comment || '' } });
+      } else if (kind === 'challenge') {
+        // Личный вызов друга (или ответ на него). Протухший не показываем
+        if (Date.now() < p.until) notices.push({ text: p.accepted ? `${p.from} принял твой вызов` : `${p.from} зовёт на батл 1 на 1`, kind: 'gold', battle: p });
       } else if (kind === 'battle') {
         // p = { id, cases, cost, mine: [inst…], won, items, pot }
         s.stats.opened += p.cases;

@@ -1251,3 +1251,23 @@ a.trow,.plinks a{color:var(--ink)}
 .pagetabs button{padding-left:4px;padding-right:4px}
 [hidden]{display:none!important}
 @media(max-width:340px){.pagetabs button{font-size:14px}}
+
+/* ---------- этап 10.9: вызов друга, анонс, узкие экраны ---------- */
+.bcall{display:flex;align-items:center;gap:12px;padding:10px 12px;margin-bottom:12px;background:rgba(0,0,0,.22);border-left:4px solid var(--gold)}
+.bcall .nm{display:flex;align-items:center;font:600 18px var(--cond)}
+.broom.call{box-shadow:inset 4px 0 0 var(--gold)}
+.nmore{margin:8px 14px 0;text-align:left;background:rgba(255,255,255,.06);padding:0 12px}
+.nmore summary{padding:10px 0;cursor:pointer;font:600 15px var(--cond);text-transform:uppercase}
+.nmore ul{margin:0 0 12px;padding-left:18px;font-size:14px;line-height:1.5;color:#d5d8dd}
+@media(max-width:480px){
+  .tabs.seg4{gap:4px}
+  .tabs.seg4 button{font-size:13px;border-width:1px}
+  .pagetabs{gap:4px}
+  .pagetabs button{font-size:15px}
+}
+@media(max-width:340px){.tabs.seg4 button{font-size:11.5px;letter-spacing:-.01em}.pagetabs button{font-size:12.5px}nav button{font-size:10.5px}}
+.sec{flex-wrap:wrap}
+.sec h2{max-width:100%}
+.sec .sub{margin-left:auto}
+@media(max-width:480px){.tabs.gtabs button{font-size:14.5px}}
+@media(max-width:340px){.pagetabs button{font-size:11.5px;padding:0 2px}}

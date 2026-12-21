@@ -45,6 +45,9 @@ export function rollBattle(b, market) {
   return { rounds, totals, winner, pot };
 }
 
+// Когда незаполненная комната закроется
+export const battleExpiresAt = (b) => b.created + (b.invite ? BATTLE.inviteExpireMs : BATTLE.expireMs);
+
 // Сколько длится анимация батла после startAt
 export const battleDuration = (b) => BATTLE.startDelayMs + b.cases.length * BATTLE.roundMs;
 

@@ -5,11 +5,11 @@ import { avatar as playerAvatar, nameHtml } from '../components/player.js';
 import { BATTLE, ELO, TELEGRAM_BOT } from '../../config.js';
 import { CASES, getItem, imgUrl, rarityColor } from '../../core/catalog.js';
 import { activeEvent, eventCase } from '../../core/events.js';
-import { battleCase, leagueOf } from '../../core/battle.js';
+import { battleCase, battleExpiresAt, leagueOf } from '../../core/battle.js';
 import { fillerItem } from '../../core/drop.js';
 import {
   battleEmote, battleHistory, battleLive, battleRating, battleRematch, deleteBattleSet, saveBattleSet,
-  battleBots, battleCost, battleCreate, battleGet, battleJoin, battleLeave, battleList, caseCost, customCases, souvenirPacks, isOnline, myBattleId, settleBattle,
+  battleBots, battleCost, battleCreate, battleGet, battleJoin, battleLeave, battleList, caseCost, customCases, souvenirPacks, isOnline, myBattleId, playerCard, settleBattle,
 } from '../../state/api.js';
 import { getState } from '../../state/store.js';
 import { casePic } from '../components/crate.js';
@@ -43,7 +43,7 @@ const caseImg = (c) => esc(c?.pic ? casePic(c) : imgUrl(c?.img || '', 128));
 
 // ---------- список и создание ----------
 
-export function renderBattles(root, [tab = 'list']) {
+export function renderBattles(root, [tab = 'list', friend]) {
   if (!isOnline()) return offline(root);
   root.innerHTML = `<div class="sec"><h2>Батлы</h2><span class="sub">Одинаковые кейсы, победитель забирает всё</span></div>
   <a class="erow" id="erow" href="#top/elo" hidden></a>
@@ -61,20 +61,21 @@ export function renderBattles(root, [tab = 'list']) {
     const b = e.target.closest('[data-t]');
     if (b) location.hash = b.dataset.t === 'list' ? 'battles' : 'battles/' + b.dataset.t;
   });
-  return ({ new: createView, history: historyView }[tab] || listView)($('#bv', root));
+  return ({ new: createView, history: historyView }[tab] || listView)($('#bv', root), Number(friend) || 0);
 }
 
 function roomRow(b) {
   const me = myBattleId();
   const inRoom = b.players.some((p) => p.id === me);
   const left = b.size - b.players.length;
-  const state = b.status === 'open' ? `Ждём ${left}` : b.startAt + b.cases.length * BATTLE.roundMs > Date.now() ? 'Идёт' : 'Завершён';
-  return `<a class="broom ${b.status}" href="#battle/${esc(b.id)}">
+  const call = b.status === 'open' && b.invite === me;
+  const state = call ? 'Тебя вызвали' : b.status === 'open' ? (b.invite ? 'Личный вызов' : `Ждём ${left}`) : b.startAt + b.cases.length * BATTLE.roundMs > Date.now() ? 'Идёт' : 'Завершён';
+  return `<a class="broom ${b.status} ${call ? 'call' : ''}" href="#battle/${esc(b.id)}">
     <div class="bcases">${b.cases.slice(0, 6).map((id) => { const c = battleCase(id); return c ? `<img src="${esc((c.pic ? casePic(c) : imgUrl(c.img, 128)))}" alt="" loading="lazy">` : ''; }).join('')}<span>${b.cases.length} ${b.cases.length === 1 ? 'кейс' : b.cases.length < 5 ? 'кейса' : 'кейсов'}</span></div>
     <div class="bpl">${Array.from({ length: b.size }, (_, i) => avatar(b.players[i])).join('')}</div>
     <div class="bmeta"><span class="tag">${MODE[b.mode]}</span><span class="${b.status === 'open' ? 'ok' : 'mute'}">${state}</span></div>
     <div class="bcost"><small>Вход</small>${money(b.cost)}</div>
-    <span class="btn sm ${b.status === 'open' && !inRoom ? '' : 'ghost'}">${b.status === 'open' && !inRoom ? 'Войти' : inRoom ? 'Моя' : 'Смотреть'}</span>
+    <span class="btn sm ${b.status === 'open' && !inRoom ? '' : 'ghost'}">${b.status === 'open' && !inRoom ? (call ? 'Ответить' : 'Войти') : inRoom ? 'Моя' : 'Смотреть'}</span>
   </a>`;
 }
 
@@ -120,12 +121,13 @@ function historyView(el) {
 
 let draft = { cases: [], size: 2, mode: 'classic' };
 
-function createView(el) {
+function createView(el, friend = 0) {
   const ec = eventCase(activeEvent());
   const pool = [...(ec ? [ec] : []), ...customCases(), ...souvenirPacks(), ...CASES];
   let query = '';
   el.innerHTML = `<div class="panel bnew">
-    <div class="bnrow"><span class="mute">Игроков</span><div class="seg" id="bsize">${BATTLE.sizes.map((n) => `<button data-n="${n}">${n === 2 ? '1 на 1' : `${n} игрока`}</button>`).join('')}</div></div>
+    ${friend ? '<div class="bcall" id="bcall">Вызов другу 1 на 1</div>' : ''}
+    <div class="bnrow" ${friend ? 'hidden' : ''}><span class="mute">Игроков</span><div class="seg" id="bsize">${BATTLE.sizes.map((n) => `<button data-n="${n}">${n === 2 ? '1 на 1' : `${n} игрока`}</button>`).join('')}</div></div>
     <div class="bnrow"><span class="mute">Режим</span><div class="seg" id="bmode">${BATTLE.modes.map((m) => `<button data-m="${m}">${MODE[m]}</button>`).join('')}</div></div>
     <p class="mute bhint" id="bhint"></p>
     <div class="bsets" id="bsets"></div>
@@ -156,7 +158,7 @@ function createView(el) {
     $('#bsum', el).textContent = money(cost);
     const btn = $('#bcreate', el);
     btn.disabled = !draft.cases.length || getState().balance + 1e-9 < cost;
-    btn.textContent = draft.cases.length && getState().balance + 1e-9 < cost ? 'Не хватает денег' : 'Создать';
+    btn.textContent = draft.cases.length && getState().balance + 1e-9 < cost ? 'Не хватает денег' : friend ? 'Вызвать' : 'Создать';
   };
 
   el.addEventListener('click', async (e) => {
@@ -178,8 +180,8 @@ function createView(el) {
     if (e.target.closest('#bcreate')) {
       const btn = $('#bcreate', el);
       btn.disabled = true;
-      const b = await run(() => battleCreate(draft));
-      if (b) { sfx.coin(); location.hash = 'battle/' + b.id; } else draw();
+      const b = await run(() => battleCreate(friend ? { ...draft, size: 2, invite: friend } : draft));
+      if (b) { sfx.coin(); if (friend) toast('Вызов отправлен', 'gold'); location.hash = 'battle/' + b.id; } else draw();
     }
   });
   $('#bsave', el).addEventListener('submit', async (e) => {
@@ -191,6 +193,10 @@ function createView(el) {
   $('#bq', el).addEventListener('input', (e) => { query = e.target.value; drawPool(); });
   drawPool();
   draw();
+  if (friend) playerCard(friend).then((p) => {
+    const x = $('#bcall', el);
+    if (x) x.innerHTML = p.rel === 'friend' ? `${playerAvatar(p)}<div><small class="mute">Вызов 1 на 1</small><div class="nm">${nameHtml(p, 'span')}</div></div>` : 'Вызвать можно только друга';
+  }).catch(() => {});
 }
 
 // ---------- комната ----------
@@ -278,14 +284,15 @@ export function renderBattle(root, [id]) {
     const inRoom = myIdx() >= 0;
     let actions = '';
     if (b.status === 'open') {
-      const left = b.size - b.players.length;
+      const left = b.size - b.players.length, called = b.invite === me, wait = Math.max(1, Math.ceil((battleExpiresAt(b) - Date.now()) / 60000));
       actions = `<div class="bact">
-        ${!inRoom ? `<button class="btn big" id="bjoin">Войти за ${money(b.cost)}</button>` : ''}
-        ${inRoom ? `<button class="btn" id="binvite">Позвать друга</button>` : ''}
+        ${!inRoom && (!b.invite || called) ? `<button class="btn big" id="bjoin">${called ? 'Принять' : 'Войти'} за ${money(b.cost)}</button>` : ''}
+        ${called ? '<button class="btn red" id="bleave">Отказаться</button>' : ''}
+        ${inRoom && !b.invite ? `<button class="btn" id="binvite">Позвать друга</button>` : ''}
         ${creator ? `<button class="btn ghost" id="bbots">Добавить ${left === 1 ? 'бота' : 'ботов'}</button>` : ''}
         ${inRoom ? `<button class="btn red" id="bleave">${creator ? 'Отменить батл' : 'Выйти'}</button>` : ''}
       </div>
-      <p class="mute bwait">${inRoom ? `Ждём ещё ${left}. Комната закроется через ${Math.max(1, Math.ceil((b.created + BATTLE.expireMs - Date.now()) / 60000))} мин, тогда деньги вернутся.` : 'Деньги за вход списываются сразу; если батл не начнётся, они вернутся.'}</p>`;
+      <p class="mute bwait">${inRoom && b.invite ? `Ждём ответа: ${esc(b.inviteName)}. Можно уйти с этого экрана, позовём, когда он ответит. Если не ответит ${wait > 60 ? `за ${Math.ceil(wait / 60)} ч` : `за ${wait} мин`}, деньги вернутся.` : called ? `${esc(b.players[0]?.name || 'Друг')} вызвал тебя 1 на 1. Кейсы одинаковые, победитель забирает всё.` : b.invite ? 'Это личный вызов, войти может только приглашённый.' : inRoom ? `Ждём ещё ${left}. Комната закроется через ${wait} мин, тогда деньги вернутся.` : 'Деньги за вход списываются сразу; если батл не начнётся, они вернутся.'}</p>`;
     }
     if (b.status === 'closed') actions = `<div class="empty">Батл отменён.<br><a class="btn" href="#battles/new" style="margin-top:14px">Создать новый</a></div>`;
 
@@ -293,7 +300,7 @@ export function renderBattle(root, [id]) {
     <div class="bcols" style="--n:${b.size}">${Array.from({ length: b.size }, (_, i) => {
       const p = b.players[i];
       return `<div class="bcol ${p && p.id === me ? 'me' : ''}" data-p="${i}">
-        <div class="bph">${avatar(p)}<span class="bname">${p ? nameHtml(p, 'span') : 'Свободно'}</span><b class="btot" data-tot="${i}">${p && b.status !== 'open' ? '$0.00' : ''}</b></div>
+        <div class="bph">${avatar(p)}<span class="bname">${p ? nameHtml(p, 'span') : b.invite && b.status === 'open' ? `Ждём: ${esc(b.inviteName)}` : 'Свободно'}</span><b class="btot" data-tot="${i}">${p && b.status !== 'open' ? '$0.00' : ''}</b></div>
         <div class="reel" data-reel="${i}">${p ? '' : '<div class="reelwait">?</div>'}</div>
         <div class="bdrops" data-drops="${i}"></div>
       </div>`;
@@ -454,9 +461,9 @@ export function renderBattle(root, [id]) {
       if (r === 'copied') toast('Ссылка скопирована');
     }
     if (e.target.closest('#bleave')) {
-      if (!(await confirmModal(b.creator === me ? 'Отменить батл? Деньги вернутся.' : 'Выйти из комнаты? Деньги вернутся.', 'Да'))) return;
+      if (!(await confirmModal(b.invite === me ? 'Отказаться от вызова?' : b.creator === me ? 'Отменить батл? Деньги вернутся.' : 'Выйти из комнаты? Деньги вернутся.', 'Да'))) return;
       const nb = await run(() => battleLeave(id));
-      if (nb) { toast(`Вернули ${money(nb.cost)}`); location.hash = 'battles'; }
+      if (nb) { toast(nb.invite === me ? 'Ты отказался от вызова' : `Вернули ${money(nb.cost)}`); location.hash = 'battles'; }
     }
   });
 

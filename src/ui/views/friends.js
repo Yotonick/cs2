@@ -4,7 +4,7 @@ import { findPlayers, friendAdd, friendList, friendRemove, isOnline, myBattleId 
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { offlinePanel, playerRow, seenText } from '../components/player.js';
-import { $, esc, money, toast } from '../dom.js';
+import { $, esc, toast } from '../dom.js';
 import { shareProfile } from './player.js';
 
 export function renderFriends(root) {
@@ -24,7 +24,7 @@ export function renderFriends(root) {
 
   const draw = () => {
     const on = data.friends.filter((r) => r.online), off = data.friends.filter((r) => !r.online);
-    const fr = (r) => playerRow(r, { sub: `<small class="seen ${r.online ? 'on' : ''}">${seenText(r)}</small>`, tail: `<span class="tv">${money(r.inv_value)}</span>` });
+    const fr = (r) => playerRow(r, { sub: `<small class="seen ${r.online ? 'on' : ''}">${seenText(r)}</small>`, tail: `<button class="btn sm" data-call="${r.id}">Вызвать</button>` });
     $('#flist', el).innerHTML = block('Хотят в друзья', data.incoming, (r) => playerRow(r, { tail: btn('add', r.id, 'Принять') + btn('remove', r.id, '×', 'ghost') }))
       + block('Сейчас в игре', on, fr) + block('Не в игре', off, fr)
       + block('Ждут ответа', data.outgoing, (r) => playerRow(r, { tail: btn('remove', r.id, 'Отменить', 'ghost') }))
@@ -48,6 +48,8 @@ export function renderFriends(root) {
   $('#fq', el).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 300); });
   el.addEventListener('click', async (e) => {
     if (e.target.closest('#fshare')) return shareProfile(myBattleId(), getState().cosmo.nick);
+    const c = e.target.closest('[data-call]');
+    if (c) { e.preventDefault(); location.hash = 'battles/new/' + c.dataset.call; return; }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     e.preventDefault(); // кнопка лежит внутри строки-ссылки

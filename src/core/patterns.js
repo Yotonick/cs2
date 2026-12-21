@@ -25,8 +25,8 @@ function tierTable(id, rule) {
   if (tierCache[id]) return tierCache[id];
   const it = getItem(id);
   const weapon = it.n.split(' | ')[0];
-  const ranked = Array.from({ length: PATTERN_MAX + 1 }, (_, s) => s)
-    .sort((a, b) => hash01(`pat:${it.n}:${a}`) - hash01(`pat:${it.n}:${b}`));
+  const h = Array.from({ length: PATTERN_MAX + 1 }, (_, s) => hash01(`pat:${it.n}:${s}`)); // один раз на сид, иначе сортировка считает их тысячами
+  const ranked = h.map((_, s) => s).sort((a, b) => h[a] - h[b]);
   const table = new Map();
   let next = 0;
   rule.tiers.forEach((t, ti) => {
