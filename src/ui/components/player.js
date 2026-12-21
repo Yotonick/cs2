@@ -30,7 +30,7 @@ export function nameHtml(p, tagName = 'b') {
   const col = look.c ? findCosmo('color', look.c) : null;
   const style = col && HEX.test(col.c) ? ` style="color:${col.c}"` : '';
   const badge = look.b ? findCosmo('badge', look.b) : null;
-  return `${tagHtml(look.t)}<${tagName} class="pnm ${col?.c === 'shine' ? 'shine' : ''}"${style}>${esc(p?.name || '')}</${tagName}>${badge ? `<span class="pbadge" title="${esc(badge.n)}">${badge.icon}</span>` : ''}`;
+  return `${tagHtml(look.t)}<${tagName} class="pnm ${col?.c === 'shine' ? 'shine' : ''}"${style}>${esc(p?.name || '')}</${tagName}>${look.p ? `<span class="pstar" title="Престиж ${look.p | 0}">✦${look.p | 0}</span>` : ''}${badge ? `<span class="pbadge" title="${esc(badge.n)}">${badge.icon}</span>` : ''}`;
 }
 
 // Шапка профиля с фоном игрока; inner — что лежит поверх

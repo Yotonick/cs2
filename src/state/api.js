@@ -38,14 +38,15 @@ export function checkLive() {
   liveSig = sig;
   liveFn?.();
 }
-function gotLive(live, limited) {
+function gotLive(live, limited, goal) {
+  if (goal) A.setGoal(goal);
   if (limited) A.setLimited(limited);
   if (live) { A.setLive(live); checkLive(); }
 }
 
 function apply(r) {
   if (typeof r.owner === 'boolean') owner = r.owner;
-  gotLive(r.live, r.limited);
+  gotLive(r.live, r.limited, r.goal);
   if (r.state) { rev = r.rev; setServerState(r.state); }
   if (r.events?.length) A.pushProgressEvents(r.events);
   if (r.notices?.length) { notices.push(...r.notices); noticeFn?.(); }
@@ -75,7 +76,11 @@ async function call(fn, args) {
 
 const wrap = (fn) => (...args) => (server ? call(fn, args) : A[fn](...args));
 
-export const openCase = wrap('openCase');
+const openCaseWrap = wrap('openCase');
+export async function openCase(...a) { const r = await openCaseWrap(...a); if (server) A.bumpGoal(r.drops.length); return r; }
+export const claimGoal = wrap('claimGoal');
+export const prestige = wrap('prestige');
+export const hideGuide = wrap('hideGuide');
 export const sell = wrap('sell');
 export const toggleFavCase = wrap('toggleFavCase');
 export const saveBattleSet = wrap('saveBattleSet');
@@ -244,7 +249,7 @@ export async function refreshLiveDrops() {
   try {
     const r = await req('/api/feed');
     if (typeof r.online === 'number') onlineCount = r.online;
-    gotLive(r.live, r.limited);
+    gotLive(r.live, r.limited, r.goal);
     if (typeof r.freq === 'number') setFriendReq(r.freq);
     A.setLiveDrops(r.rows, tgUser?.id || 0);
   } catch { /* лента подождёт */ }

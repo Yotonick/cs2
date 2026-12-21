@@ -2,7 +2,7 @@
 // Заблокированные предметы не продаются; осмотр предмета — components/inspect.js.
 
 import { RARITIES, getItem } from '../../core/catalog.js';
-import { priceOf, sell, sellPrice } from '../../state/api.js';
+import { priceOf, profitOf, sell, sellPrice } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
@@ -11,6 +11,8 @@ import { $, confirmModal, esc, money, toast } from '../dom.js';
 
 const PAGE = 120;
 let sortMode = 'new', query = '', rarity = -1, favOnly = false;
+
+const profitNote = (x) => { const p = profitOf(x); return p ? `<div class="pnote ${p.diff >= 0 ? 'up' : 'down'}">${p.diff >= 0 ? '+' : '−'}${money(Math.abs(p.diff))}</div>` : '<div class="pnote mute">—</div>'; };
 
 export function renderInventory(root) {
   let selectMode = false, shown = PAGE;
@@ -26,7 +28,7 @@ export function renderInventory(root) {
     <select id="sort">
       <option value="new">Сначала новые</option><option value="old">Сначала старые</option>
       <option value="exp">Сначала дорогие</option><option value="cheap">Сначала дешёвые</option>
-      <option value="rar">По редкости</option>
+      <option value="rar">По редкости</option><option value="gain">Больше прибыль</option><option value="loss">Больше убыток</option>
     </select>
     <select id="rar"><option value="-1">Все редкости</option>${RARITIES.map((r, i) => `<option value="${i}">${esc(r.name)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" id="fav" ${favOnly ? 'checked' : ''}> Избранное</label>
@@ -53,6 +55,11 @@ export function renderInventory(root) {
     if (sortMode === 'exp') l.sort((a, b) => pr.get(b.uid) - pr.get(a.uid));
     if (sortMode === 'cheap') l.sort((a, b) => pr.get(a.uid) - pr.get(b.uid));
     if (sortMode === 'rar') l.sort((a, b) => getItem(b.id).r - getItem(a.id).r || pr.get(b.uid) - pr.get(a.uid));
+    if (sortMode === 'gain' || sortMode === 'loss') {
+      // У старых предметов цена получения неизвестна — они в конце
+      const k = sortMode === 'gain' ? -1 : 1, d = new Map(l.map((x) => [x.uid, profitOf(x)?.diff ?? null]));
+      l.sort((a, b) => { const p = d.get(a.uid), q = d.get(b.uid); return (p === null) - (q === null) || k * (p - q); });
+    }
     return { l, pr };
   };
 
@@ -62,7 +69,7 @@ export function renderInventory(root) {
     $('#invStats', root).innerHTML = `<span><b>${s.inv.length}</b> предм.</span><span>Стоимость <b>${money(total)}</b></span>`;
     const { l, pr } = list();
     $('#grid', root).innerHTML = l.length
-      ? l.slice(0, shown).map((x) => itemCard(x, { price: pr.get(x.uid), cls: 'pick' + (selected.has(x.uid) ? ' sel' : ''), attrs: `data-uid="${esc(x.uid)}"` })).join('')
+      ? l.slice(0, shown).map((x) => itemCard(x, { price: pr.get(x.uid), note: sortMode === 'gain' || sortMode === 'loss' ? profitNote(x) : '', cls: 'pick' + (selected.has(x.uid) ? ' sel' : ''), attrs: `data-uid="${esc(x.uid)}"` })).join('')
       : `<div class="empty">${s.inv.length ? 'Ничего не найдено' : 'Пусто. <a href="#cases">Открой первый кейс</a>'}</div>`;
     $('#more', root).hidden = l.length <= shown;
     const locked = new Set(s.inv.filter((x) => x.lock).map((x) => x.uid));

@@ -8,12 +8,13 @@ import { lotChance } from '../../core/market.js';
 
 const itemPriceNoMarket = (inst) => itemPrice(inst);
 import { MARKET, NAME_TAG, STICKERS } from '../../config.js';
-import { applySticker, equip, equippedSides, findCase, listItem, priceOf, removeNameTag, scrapeSticker, sell, sellPrice, setNameTag, toggleFav, toggleLock, unequip } from '../../state/api.js';
+import { applySticker, equip, equippedSides, findCase, listItem, priceOf, profitOf, removeNameTag, scrapeSticker, sell, sellPrice, setNameTag, toggleFav, toggleLock, unequip } from '../../state/api.js';
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { closeModal, esc, money, openModal, toast } from '../dom.js';
 import { itemCard } from './itemCard.js';
 
+const signed = (d) => (d >= 0 ? '+' : '−') + money(Math.abs(d));
 const x = (m) => `×${+m.toFixed(2)}`;
 
 function html(inst) {
@@ -45,6 +46,8 @@ function html(inst) {
   const mm = price / itemPriceNoMarket(inst);
   if (Math.abs(mm - 1) > 0.005) parts.push(`рынок ${x(mm)}`);
   rows.push(['Цена', parts.join(' · ')]);
+  const pr = profitOf(inst);
+  if (pr) rows.push(['Прибыль', `<b class="${pr.diff >= 0 ? 'up' : 'down'}">${signed(pr.diff)}</b> (${pr.diff >= 0 ? '+' : '−'}${Math.abs(pr.pct).toFixed(1)}%) · ${['market', 'order'].includes(inst.src?.type) ? 'куплен за' : 'достался при цене'} ${money(pr.was)}`]);
   const how = inst.src?.type === 'admin' ? 'Подарок от разработчика' : inst.src?.type === 'market' ? 'Куплен на рынке' : inst.src?.type === 'order' ? 'Куплен по ордеру'
     : src?.event ? `Ивент: ${esc(src.n)}` : src ? `Кейс: ${esc(src.n)}` : '—';
   rows.push(['Откуда', how]);

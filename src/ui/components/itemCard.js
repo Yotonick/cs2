@@ -15,7 +15,7 @@ function badges(inst) {
   return b.length ? `<span class="badges">${b.join('')}</span>` : '';
 }
 
-export function itemCard(inst, { price = null, priceText = '', cls = '', showFloat = true, attrs = '' } = {}) {
+export function itemCard(inst, { price = null, priceText = '', note = '', cls = '', showFloat = true, attrs = '' } = {}) {
   const it = getItem(inst.id);
   const { weapon, skin } = splitName(it);
   const w = inst.fl !== undefined ? wearIndex(inst.fl) : -2;
@@ -30,7 +30,7 @@ export function itemCard(inst, { price = null, priceText = '', cls = '', showFlo
     <div class="s">${inst.name ? `<i class="tagname">«${esc(inst.name)}»</i>` : esc(skin || '★')}</div>
     ${inst.stickers?.length ? `<span class="stk">${inst.stickers.map((s) => `<img src="${esc(imgUrl(getItem(s.id)?.img || '', 64))}" alt="" loading="lazy">`).join('')}</span>` : ''}
     ${wear ? `<div class="w">${esc(wear)}${pi?.cls ? ` · <span class="pt ${pi.cls}">${esc(pi.label)}</span>` : ''}</div>` : ''}
-    ${price !== null ? `<div class="p">${money(price)}</div>` : priceText ? `<div class="p sm">${esc(priceText)}</div>` : ''}
+    ${price !== null ? `<div class="p">${money(price)}</div>` : priceText ? `<div class="p sm">${esc(priceText)}</div>` : ''}${note}
   </div>`;
 }
 

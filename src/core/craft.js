@@ -53,6 +53,59 @@ export function tradeupRoll(check) {
   return makeInstance(id, { fl: outcomeFloat(id, check.norm), st: check.st && !!it.st, source: { type: 'tradeup' } });
 }
 
+// Подбор контрактов из инвентаря. price(inst) — рыночная цена. → до трёх разных наборов:
+// [{ why: 'profit' | 'chance' | 'cheap', uids, cost, ev, win, r, st }]
+export function suggestTradeups(insts, price, { covert = false } = {}) {
+  const need = covert ? TRADEUP.covertCount : TRADEUP.count;
+  const groups = new Map();
+  for (const x of insts) {
+    const it = getItem(x.id), k = it.r + (x.st ? 's' : '');
+    (groups.get(k) || groups.set(k, []).get(k)).push({ x, it, p: price(x), norm: pctNorm(x, it), c: itemCase[x.id] });
+  }
+  const found = new Map();
+  for (const g of groups.values()) {
+    if (g.length < need) continue;
+    const st = !!g[0].x.st, r = g[0].it.r;
+    const outPrice = (id, norm) => price({ id, fl: outcomeFloat(id, norm), st: st && !!getItem(id).st });
+    const evs = new Map(); // средняя цена следующей редкости кейса при таком износе
+    const caseAvg = (c, norm) => {
+      const k = c + '|' + norm;
+      if (!evs.has(k)) { const next = getCase(c).pool[r + 1]; evs.set(k, next.reduce((a, id) => a + outPrice(id, norm), 0) / next.length); }
+      return evs.get(k);
+    };
+    const add = (list) => {
+      if (list.length < need) return;
+      const pick = list.slice(0, need), check = tradeupCheck(pick.map((v) => v.x), { covert });
+      if (!check.ok) return;
+      const uids = pick.map((v) => v.x.uid), cost = pick.reduce((a, v) => a + v.p, 0);
+      let ev = 0, win = 0;
+      for (const o of check.outcomes) { const v = outPrice(o.id, check.norm); ev += o.p * v; if (v > cost) win += o.p; }
+      found.set(uids.slice().sort().join(), { uids, cost, ev, win, r, st });
+    };
+    const cheap = [...g].sort((a, b) => a.p - b.p);
+    add(cheap);
+    // Вклад предмета примерно = доля средней цены исхода минус его цена. Пробуем разный потолок износа: чистые входы дают чистый результат
+    for (const cut of [0.07, 0.15, 0.3, 0.45, 0.7, 1.01]) {
+      const l = g.filter((v) => v.norm <= cut);
+      if (l.length < need) continue;
+      const mid = l.reduce((a, v) => a + v.norm, 0) / l.length;
+      const score = (v) => caseAvg(v.c, mid) / need - v.p;
+      add(l.map((v) => ({ v, s: score(v) })).sort((a, b) => b.s - a.s).map((q) => q.v));
+      // Все входы из одного кейса: исходов меньше, шанс на хороший выше
+      const by = new Map();
+      for (const v of cheap) if (v.norm <= cut) (by.get(v.c) || by.set(v.c, []).get(v.c)).push(v);
+      for (const list of by.values()) add(list);
+    }
+  }
+  const all = [...found.values()], out = [];
+  // Второй и третий показываем, только если они правда лучше первых по своему признаку
+  const take = (why, cmp, better = () => true) => { const b = [...all].sort(cmp)[0]; if (b && out.every((o) => better(b, o))) out.push({ ...b, why }); };
+  take('profit', (a, b) => (b.ev - b.cost) - (a.ev - a.cost));
+  take('chance', (a, b) => b.win - a.win || b.ev / b.cost - a.ev / a.cost, (b, o) => b.win > o.win + 0.005);
+  take('cheap', (a, b) => a.cost - b.cost, (b, o) => b.cost < o.cost - 0.005);
+  return out;
+}
+
 // --- апгрейд ---
 
 // id цели нужен для скинов с редкими паттернами (Case Hardened и т.п.): в среднем они дороже показанной цены,

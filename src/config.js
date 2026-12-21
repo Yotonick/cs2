@@ -451,6 +451,32 @@ export const RANKS = {
   cases: [[1, 'x-minion'], [6, 'x-deepsea'], [10, 'x-gift'], [14, 'x-void'], [17, 'x-nebula']],
 };
 
+// Престиж: на последнем ранге можно начать путь заново. Повторные ранги дают только кейсы, без денег — иначе круг окупал бы сам себя.
+// Открытое за ранги (рамки, фоны, значки) остаётся. max — сколько всего кругов.
+export const PRESTIGE = { max: 10, money: 25 };
+
+// Обучение новичка: шаги выполняются сами по ходу игры, награда приходит сразу. have — что проверяем (core/progress.js → guideFacts).
+// Кому не показываем: тем, кто до обновления уже открыл skipOpened кейсов.
+export const GUIDE = {
+  skipOpened: 30,
+  bonusCase: 'x-deepsea', // за все шаги
+  steps: [
+    { id: 'open', have: 'open', money: 1, n: 'Открой первый кейс', d: 'Деньги на старте уже есть. Начни с недорогого.', hash: 'case/x-minion', btn: 'К кейсу' },
+    { id: 'sell', have: 'sell', money: 1, n: 'Продай предмет', d: 'Нажми на предмет в инвентаре. Ненужное продавай, красивое оставляй.', hash: 'inventory', btn: 'В инвентарь' },
+    { id: 'daily', have: 'daily', money: 1, n: 'Забери бонус дня', d: 'Каждый день больше, на седьмой день кейс.', hash: 'daily', btn: 'К бонусам' },
+    { id: 'wheel', have: 'wheel', money: 1, n: 'Крути колесо фортуны', d: 'Раз в день бесплатно.', hash: 'daily', btn: 'К колесу' },
+    { id: 'game', have: 'game', money: 1, n: 'Сыграй в мини-игру', d: 'Монетка, мины, плинко и другие.', hash: 'games/coinflip', btn: 'К играм' },
+    { id: 'upgrade', have: 'upgrade', money: 1, n: 'Попробуй апгрейд', d: 'Ставишь свой скин и пробуешь получить дороже. Может сгореть.', hash: 'craft/upgrade', btn: 'К апгрейду' },
+  ],
+};
+
+// Общая цель недели: сколько кейсов открыли все игроки вместе (счётчик на сервере, боты не считаются).
+// Награду забирает тот, кто сам открыл не меньше min за неделю.
+export const GOAL = {
+  min: 10,
+  tiers: [{ n: 100, money: 3 }, { n: 250, case: 'x-deepsea' }, { n: 500, case: 'x-gift' }, { n: 1000, case: 'x-void' }],
+};
+
 // Ежедневные задания: каждый день 3 разных шаблона, выбираются по дате (у всех игроков одинаковые).
 // metric — что считаем с начала дня (см. core/progress.js → METRICS). n — варианты цели, reward — деньги за каждый вариант.
 export const DAILY = {
@@ -585,6 +611,7 @@ export const COSMO = {
     { id: 'bomb', n: 'Бомба', how: 'buy', price: 90 },
     { id: 'aurora', n: 'Сияние', how: 'rank', rank: 12 },
     { id: 'lava', n: 'Лава', how: 'drop' },
+    { id: 'laurel', n: 'Престиж', how: 'prestige', prestige: 1 },
     { id: 'dev', n: 'Разработчик', how: 'admin' },
   ],
   colors: [
@@ -623,6 +650,7 @@ export const COSMO = {
     { id: 'snowfall', n: 'Снегопад', how: 'drop' },
     { id: 'reactor', n: 'Реактор', how: 'drop' },
     { id: 'elite', n: 'Элита', how: 'rank', rank: 17 },
+    { id: 'legend', n: 'Легенда', how: 'prestige', prestige: 3 },
   ],
   achShow: 3,                              // сколько ачивок можно выставить в профиле
 };

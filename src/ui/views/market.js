@@ -5,7 +5,7 @@ import { MARKET } from '../../config.js';
 import { CASES, RARITIES, WEARS, getItem, imgUrl, splitName, wearRange } from '../../core/catalog.js';
 import {
   boxPrice, buyListing, cancelLot, cancelOrder, caseHistory, caseMarketStatus, itemHistory, listings, market,
-  marketNews, placeOrder, portfolioHistory, priceOf, searchSkins, wearPrice,
+  marketNews, placeOrder, portfolioHistory, priceOf, profitOf, searchSkins, wearPrice,
 } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
@@ -216,9 +216,19 @@ function drawOrders(main) {
 function drawPortfolio(main) {
   const s = getState();
   const h = portfolioHistory();
+  const known = s.inv.map((x) => ({ x, p: profitOf(x) })).filter((v) => v.p);
+  const sum = known.reduce((a, v) => a + v.p.diff, 0), was = known.reduce((a, v) => a + v.p.was, 0);
+  const by = known.slice().sort((a, b) => b.p.diff - a.p.diff);
+  const sg = (d) => `<span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${money(Math.abs(d))}</span>`;
+  const line = ({ x, p }) => `<div class="trade"><span>${esc(fullName(x))}</span>${sg(p.diff)}<small class="mute">было ${money(p.was)}, сейчас ${money(priceOf(x))}</small></div>`;
+  const best = by.filter((v) => v.p.diff > 0).slice(0, 3), worst = by.filter((v) => v.p.diff < 0).slice(-3).reverse();
   main.innerHTML = `<h3>Стоимость инвентаря</h3>
     <div class="row" style="gap:16px;margin-bottom:6px"><b class="money" style="font-size:26px">${money(h[h.length - 1] || 0)}</b>${s.inv.length ? changeHtml(h) : ''} <span class="mute">за 12 ч, по текущему составу</span></div>
     ${s.inv.length ? bigChart(h) : '<div class="empty">Инвентарь пуст</div>'}
+    ${known.length ? `<h3 style="margin-top:16px">Прибыль с момента получения</h3>
+    <div class="row" style="gap:12px;margin-bottom:6px"><b style="font-size:22px">${sg(sum)}</b><span class="mute">${known.length} предм., было ${money(was)}</span></div>
+    ${best.length ? `<h4>Выросли больше всего</h4><div class="trades">${best.map(line).join('')}</div>` : ''}
+    ${worst.length ? `<h4>Подешевели больше всего</h4><div class="trades">${worst.map(line).join('')}</div>` : ''}` : ''}
     <h3 style="margin-top:16px">Последние сделки</h3>
     ${s.trades.length ? `<div class="trades">${s.trades.slice(0, 30).map((t) => `<div class="trade">
       <span>${TRADE[t.type]} · ${esc(nameOf(t.id))}</span>

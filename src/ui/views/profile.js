@@ -2,10 +2,10 @@
 // #profile/pass (пропуск сезона), #profile/ach (ачивки). Вся логика — в state/api.js.
 
 import { msToNextDay } from '../../core/time.js';
-import { COSMO, RANKS, SEASON, TELEGRAM_BOT, WEEKLY, XP } from '../../config.js';
+import { COSMO, PRESTIGE, RANKS, SEASON, TELEGRAM_BOT, WEEKLY, XP } from '../../config.js';
 import { RARITIES, getItem } from '../../core/catalog.js';
 import {
-  account, achievements, buyCosmo, caseName, claimWeekBonus, claimWeekTask, swapDailyTask, equipCosmo, setNick, setAchShow, friendReq, myBattleId, isOwner, claimDailyBonus, setSetting, claimDailyTask, claimSeasonLevel, pickWeekly, profileStats, progressStatus, rankStatus, redeemPromo, revealWeekly,
+  account, achievements, buyCosmo, caseName, claimWeekBonus, claimWeekTask, swapDailyTask, equipCosmo, setNick, setAchShow, prestige, friendReq, myBattleId, isOwner, claimDailyBonus, setSetting, claimDailyTask, claimSeasonLevel, pickWeekly, profileStats, progressStatus, rankStatus, redeemPromo, revealWeekly,
 } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
@@ -13,7 +13,7 @@ import { itemCard } from '../components/itemCard.js';
 import { avatar, coverHtml, nameHtml, rankBadge, tagHtml } from '../components/player.js';
 import { KIND_NAMES, achShown, howText, isOwned, listOf, lookOf } from '../../core/cosmo.js';
 import { showItem } from '../components/inspect.js';
-import { $, duration, esc, money, toast } from '../dom.js';
+import { $, confirmModal, duration, esc, money, toast } from '../dom.js';
 
 const TABS = [
   { id: 'stats', name: 'Обзор' },
@@ -85,6 +85,13 @@ function statsView(el) {
   <div class="panel" style="margin-top:12px"><h3>Статистика</h3><div class="stats" id="st"></div></div>
   <div class="panel" style="margin-top:12px"><h3>Что выпадало из кейсов</h3><div id="rar"></div></div>`;
 
+  $('#rank', el).addEventListener('click', async (e) => {
+    if (!e.target.closest('#prest')) return;
+    const n = getState().progress.prestige + 1;
+    if (!(await confirmModal(`Взять престиж ${n}? Ранг и опыт начнутся с нуля. Получишь ${money(PRESTIGE.money)}${n === 1 ? ' и рамку «Престиж»' : n === 3 ? ' и фон «Легенда»' : ''}. За ранги по новому кругу дают кейсы, без денег.`, 'Начать заново'))) return;
+    run(prestige, (p) => { sfx.reveal(4); toast(`Престиж ${p}!`, 'gold'); });
+  });
+
   const vb = $('#vibro', el);
   const vbText = () => { if (vb) vb.textContent = getState().settings.vibro === false ? 'Вибрация: выкл' : 'Вибрация: вкл'; };
   vbText();
@@ -101,10 +108,12 @@ function statsView(el) {
     const r = rankStatus();
     $('#rank', el).innerHTML = `
       <div class="rankhead">${rankBadge(r.rank, 'big')}
-        <div><div class="mute" style="font-size:13px">Ранг</div><b class="rkname">${esc(r.name)}</b></div>
+        <div><div class="mute" style="font-size:13px">Ранг${r.prestige ? ` · <span class="pstar">✦${r.prestige}</span> престиж` : ''}</div><b class="rkname">${esc(r.name)}</b></div>
       </div>
-      ${r.max ? `<div class="mute" style="margin-top:12px">Максимальный ранг. Опыт: ${fmt(r.xp)} XP</div>` : `
-      <div class="row spread" style="margin-top:12px;font-size:13px"><span class="mute">${fmt(r.into)} / ${fmt(r.need)} XP</span><span class="mute">Дальше: <b style="color:var(--ink)">${esc(RANKS.names[r.rank + 1])}</b> · <span class="money">+${money(r.rewardNext)}</span></span></div>
+      ${r.max ? `<div class="mute" style="margin-top:12px">Максимальный ранг. Опыт: ${fmt(r.xp)} XP</div>
+      ${r.prestige < PRESTIGE.max ? `<button class="btn" id="prest" style="width:100%;margin-top:12px">Взять престиж ${r.prestige + 1}</button>
+      <p class="mute" style="font-size:12px;margin:8px 0 0">Ранг начнётся с Silver I, а у ника появится знак ✦${r.prestige + 1}. Деньги, скины и стиль остаются.</p>` : ''}` : `
+      <div class="row spread" style="margin-top:12px;font-size:13px"><span class="mute">${fmt(r.into)} / ${fmt(r.need)} XP</span><span class="mute">Дальше: <b style="color:var(--ink)">${esc(RANKS.names[r.rank + 1])}</b> · ${r.rewardNext ? `<span class="money">+${money(r.rewardNext)}</span>` : `кейс «${esc(r.caseNext)}»`}</span></div>
       ${bar(r.progress)}`}
       <p class="mute" style="font-size:12px;margin:10px 0 0">Опыт идёт за деньги, вложенные в игру: кейсы ${XP.perDollar.case} XP за $1, контракты ${XP.perDollar.tradeup}, апгрейд ${XP.perDollar.upgrade}, мини-игры и рынок ${XP.perDollar.game}.</p>`;
 
