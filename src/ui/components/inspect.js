@@ -45,7 +45,7 @@ function html(inst) {
   const mm = price / itemPriceNoMarket(inst);
   if (Math.abs(mm - 1) > 0.005) parts.push(`рынок ${x(mm)}`);
   rows.push(['Цена', parts.join(' · ')]);
-  const how = inst.src?.type === 'market' ? 'Куплен на рынке' : inst.src?.type === 'order' ? 'Куплен по ордеру'
+  const how = inst.src?.type === 'admin' ? 'Подарок от разработчика' : inst.src?.type === 'market' ? 'Куплен на рынке' : inst.src?.type === 'order' ? 'Куплен по ордеру'
     : src?.event ? `Ивент: ${esc(src.n)}` : src ? `Кейс: ${esc(src.n)}` : '—';
   rows.push(['Откуда', how]);
   rows.push(['Получен', new Date(inst.t).toLocaleString('ru')]);

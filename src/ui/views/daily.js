@@ -2,7 +2,7 @@
 
 import { CALENDAR, WHEEL } from '../../config.js';
 import { activeEvent, eventCase } from '../../core/events.js';
-import { bonusStatus, caseName, claimDaily, claimHourly, findCase, freeCases, spinWheel } from '../../state/api.js';
+import { bonusStatus, caseName, claimDaily, claimHourly, findCase, freeCases, happyHour, spinWheel } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { crateArt } from '../components/crate.js';
@@ -59,7 +59,11 @@ export function renderDaily(root) {
     sp.disabled = spinning || !!b.wheelIn;
     sp.textContent = spinning ? 'Крутится…' : b.wheelIn ? `Снова через ${duration(b.wheelIn)}` : 'Крутить бесплатно';
     const ev = activeEvent(), ec = eventCase(ev);
-    $('#other', root).innerHTML = `<div class="bonus"><b>Часовой бонус</b><span class="mute">${money(b.hourlyAmount)} каждый час</span>
+    const h = happyHour(), t = Date.now(), hm = (x) => new Date(x).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
+    const hs = t < h.from ? `Сегодня в ${hm(h.from)} МСК` : t < h.until ? `Идёт, ещё ${duration(h.until - t)}` : 'На сегодня закончился, завтра будет новый';
+    $('#other', root).innerHTML = `<div class="bonus happy"><b>Счастливый час</b><span class="mute">${hs}${t < h.until ? `. В кейсе «${esc(caseName(h.case))}» шансы выше` : ''}</span>
+        <a class="btn ${t >= h.from && t < h.until ? '' : 'ghost'}" href="#case/${esc(h.case)}" ${t >= h.until ? 'hidden' : ''}>${t < h.from ? 'Кейс' : 'Открыть'}</a></div>
+      <div class="bonus"><b>Часовой бонус</b><span class="mute">${money(b.hourlyAmount)} каждый час</span>
         <button class="btn" data-b="hourly" ${b.hourlyIn ? 'disabled' : ''}>${b.hourlyIn ? duration(b.hourlyIn) : 'Забрать'}</button></div>
       ${ec ? `<div class="bonus event"><b>${esc(ev.title)}</b><span class="mute">Бесплатный «${esc(ec.n)}» раз в день</span>
         <button class="btn" data-b="gift" ${b.giftReady ? '' : 'disabled'}>${b.giftReady ? 'Открыть' : 'Завтра'}</button></div>` : ''}`;

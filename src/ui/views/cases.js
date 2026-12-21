@@ -4,7 +4,7 @@
 import { CUSTOM, MARKET } from '../../config.js';
 import { CAPSULES, CASES, imgUrl } from '../../core/catalog.js';
 import { activeEvent, eventCase } from '../../core/events.js';
-import { bonusStatus, caseCost, caseHistory, caseMarketStatus, customCases, freeCases, market } from '../../state/api.js';
+import { bonusStatus, activeBoosts, caseCost, caseFullCost, caseHistory, caseMarketStatus, customCases, freeCases, market } from '../../state/api.js';
 import { freeTile } from './daily.js';
 import { crateArt } from '../components/crate.js';
 import { change } from '../components/chart.js';
@@ -26,6 +26,9 @@ export function leftText(ms) {
 }
 export const clockIcon = CLOCK;
 
+// Цена открытия; во время скидки — с зачёркнутой обычной
+const priceHtml = (c) => { const a = caseCost(c), b = caseFullCost(c); return b > a + 0.004 ? `${money(a)} <s>${money(b)}</s>` : money(a); };
+
 function tile(c, { lim = '', limCls = '', timer = 0, snow = false, free = false } = {}) {
   if (c.custom) return ownTile(c);
   const ch = c.event || c.capsule ? null : change(caseHistory(c));
@@ -35,7 +38,7 @@ function tile(c, { lim = '', limCls = '', timer = 0, snow = false, free = false 
     <div class="art"><img src="${esc(imgUrl(c.img, 256))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></div>
     <div class="info">
       <div class="nm">${esc(c.n)}</div>
-      <div class="pr">${free ? `Бесплатно <s>${money(caseCost(c))}</s>` : money(caseCost(c))}${ch === null ? '' : `<small class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '+' : ''}${ch.toFixed(1)}%</small>`}</div>
+      <div class="pr">${free ? `Бесплатно <s>${money(caseFullCost(c))}</s>` : priceHtml(c)}${ch === null ? '' : `<small class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '+' : ''}${ch.toFixed(1)}%</small>`}</div>
     </div>
   </a>`;
 }
@@ -43,10 +46,11 @@ function tile(c, { lim = '', limCls = '', timer = 0, snow = false, free = false 
 // Свой кейс: нарисованный ящик цвета темы, цена без рыночных процентов
 function ownTile(c) {
   const sec = CUSTOM.sections.find((x) => x.id === c.sec);
+  const lucky = activeBoosts().some((b) => b.kind === 'luck' && b.case === c.id);
   return `<a class="cc" href="#case/${esc(c.id)}">
-    ${sec?.tag ? `<span class="lim tier" style="background:${esc(sec.color)}">${esc(sec.tag)}</span>` : ''}
+    ${lucky ? '<span class="lim new">Шансы выше</span>' : sec?.tag ? `<span class="lim tier" style="background:${esc(sec.color)}">${esc(sec.tag)}</span>` : ''}
     <div class="art own" style="--cc:${esc(c.color || '#55606e')}">${crateArt(c)}</div>
-    <div class="info"><div class="nm">${esc(c.n)}</div><div class="pr">${money(c.price)}</div></div>
+    <div class="info"><div class="nm">${esc(c.n)}</div><div class="pr">${priceHtml(c)}</div></div>
   </a>`;
 }
 
@@ -68,6 +72,7 @@ const sorted = (list) => {
 };
 
 export function renderCases(root) {
+  const luck = activeBoosts().filter((b) => b.kind === 'luck').map((b) => customCases().find((c) => c.id === b.case)).filter(Boolean);
   const ev = activeEvent();
   const ec = eventCase(ev);
   const b = bonusStatus();
@@ -81,6 +86,7 @@ export function renderCases(root) {
   <div class="tabs pagetabs" id="kind"><button data-k="cases">Кейсы</button><button data-k="capsules">Капсулы</button></div>
   <div id="kindCases">
     ${freeCases().length ? `<div class="sec"><h2>Твои бесплатные кейсы</h2><a class="sub" href="#daily">Бонусы</a></div><div class="grid" style="margin-bottom:16px">${freeCases().map(freeTile).join('')}</div>` : ''}
+    ${luck.length ? `<div class="sec"><h2>Сейчас шансы выше</h2></div><div class="grid" style="margin-bottom:16px">${luck.map(ownTile).join('')}</div>` : ''}
     ${ec ? `<a class="ban" href="#case/${esc(ec.id)}"><span>${esc(ev.title.split(' ')[0])} <em>${esc(ev.title.split(' ').slice(1).join(' ') || 'ивент')}</em></span><img src="${esc(imgUrl(ec.img, 256))}" alt=""></a>
     <div class="sec"><h2>${esc(ev.title)}</h2><span class="sub">до ${new Date(ev.to).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}</span></div>
     <div class="grid">

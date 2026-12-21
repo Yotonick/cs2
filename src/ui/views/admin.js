@@ -1,10 +1,14 @@
-// Админка владельца игры: #admin (статистика, поиск игроков, промокоды), #admin/<id> (карточка игрока и выдача).
+// Админка владельца игры: #admin (статистика и игроки), #admin/events|send|econ|loss|promo (вкладки, см. adminTools.js), #admin/<id> (карточка игрока и выдача).
 // Сервер пускает только владельца (OWNER_ID), остальным тут пусто.
 
 import { COSMO } from '../../config.js';
 import { KIND_NAMES, listOf } from '../../core/cosmo.js';
-import { adminAct, adminStats, adminUser, adminUsers, isOwner, promoCreate, promoDelete, promoList } from '../../state/api.js';
+import { adminAct, adminFull, adminStats, adminUser, adminUsers, isOwner, promoCreate, promoDelete, promoList } from '../../state/api.js';
 import { avatar, nameHtml, rankBadge, tagHtml } from '../components/player.js';
+import { econTab, eventsTab, losersTab, lossLine, lossSum, sendTab } from './adminTools.js';
+import { giveCase, giveItem } from './adminGive.js';
+import { itemCard, fullName } from '../components/itemCard.js';
+import { getItem } from '../../core/catalog.js';
 import { sfx } from '../../audio/sfx.js';
 import { $, confirmModal, esc, money, toast } from '../dom.js';
 
@@ -15,6 +19,8 @@ const ago = (t) => {
   return m < 1 ? 'только что' : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.floor(m / 60)} ч назад` : `${Math.floor(m / 1440)} дн назад`;
 };
 
+const TABS = [['', 'Игроки'], ['events', 'Ивенты'], ['send', 'Рассылка'], ['econ', 'Экономика'], ['loss', 'Слив'], ['promo', 'Промокоды']];
+
 export function renderAdmin(root, [id]) {
   root.innerHTML = `<div class="sec"><h2>Админка</h2></div><div id="adm"></div>`;
   const el = $('#adm', root);
@@ -22,7 +28,12 @@ export function renderAdmin(root, [id]) {
     el.innerHTML = '<div class="panel offline"><b>Админка только для владельца игры</b><p class="mute">Она открывается в Telegram под аккаунтом владельца.</p></div>';
     return;
   }
-  if (id) userView(el, id); else mainView(el);
+  if (/^\d+$/.test(id || '')) return userView(el, id);
+  const tab = TABS.some(([t]) => t === id) ? id : '';
+  el.innerHTML = `<div class="tabs atabs">${TABS.map(([t, n]) => `<a class="${t === tab ? 'on' : ''}" href="#admin${t ? '/' + t : ''}">${n}</a>`).join('')}</div><div id="av"></div>`;
+  const box = $('#av', el);
+  if (tab === 'promo') { box.innerHTML = '<div class="panel"></div>'; return promoAdmin(box.firstChild); }
+  ({ events: eventsTab, send: sendTab, econ: econTab, loss: losersTab }[tab] || mainView)(box);
 }
 
 // ---------- главная: статистика, игроки, промокоды ----------
@@ -32,8 +43,7 @@ function mainView(el) {
     <div class="panel" style="margin-top:12px"><h3>Игроки</h3>
       <form class="row" id="aq" autocomplete="off"><input id="aqi" placeholder="Ник, имя, @username или id" style="flex:1;min-width:0"><button class="btn">Найти</button></form>
       <div id="alist" style="margin-top:10px"></div>
-    </div>
-    <div class="panel" id="promoAdmin" style="margin-top:12px"></div>`;
+    </div>`;
 
   adminStats().then((s) => {
     const cell = (l, v, cls = '') => `<div class="sc"><span>${l}</span><b class="${cls}">${v}</b></div>`;
@@ -62,13 +72,12 @@ function mainView(el) {
   };
   $('#aq', el).addEventListener('submit', (e) => { e.preventDefault(); search($('#aqi', el).value.trim()); });
   search('');
-  promoAdmin($('#promoAdmin', el));
 }
 
 // ---------- карточка игрока ----------
 
 function userView(el, id) {
-  let u = null, color = TAG_COLORS[0], comment = '';
+  let u = null, full = null, color = TAG_COLORS[0], comment = '';
   // Каждая выдача уходит игроку: сообщением от бота и карточкой в игре (с комментарием, если написан)
   const act = async (body, ok) => {
     if (body.act !== 'ban' && body.act !== 'unban') body.comment = comment;
@@ -76,7 +85,7 @@ function userView(el, id) {
       const r = await adminAct(id, body);
       u = r.user; sfx.coin();
       if (ok) toast(`${ok}${r.bot === true ? ' · бот написал игроку' : r.bot === false ? ' · бот не смог написать, игрок увидит в игре' : ''}`, 'gold');
-      comment = ''; draw();
+      comment = ''; full = null; draw();
     } catch (e) { sfx.error(); toast(e.message, 'bad'); }
   };
 
@@ -85,6 +94,12 @@ function userView(el, id) {
     if (g) {
       const on = !g.classList.contains('on');
       return act({ act: on ? 'grant' : 'revoke', kind: g.dataset.k, id: g.dataset.g }, on ? 'Выдано' : 'Забрали');
+    }
+    const tk = e.target.closest('[data-take]');
+    if (tk) {
+      const x = full?.inv.find((i) => i.uid === tk.dataset.take);
+      if (x && await confirmModal(`Забрать у ${u.name}: ${fullName(x)}?`, 'Забрать')) act({ act: 'take', uid: x.uid }, 'Предмет забран');
+      return;
     }
     const t = e.target.closest('[data-untag]');
     if (t) return act({ act: 'untag', text: t.dataset.untag }, 'Тег убран');
@@ -125,10 +140,12 @@ function userView(el, id) {
           <div><small class="mute">Ножей</small><b>${fmt(u.knives)}</b></div>
         </div>
       </div>
+      ${c ? '<div id="afull"><div class="panel"><span class="mute">Загружаем инвентарь…</span></div></div>' : ''}
       <div class="panel" style="margin-top:12px"><h3>Комментарий к выдаче</h3>
         <input id="acom" maxlength="300" placeholder="Например: за победу в турнире" value="${esc(comment)}" style="width:100%">
         <div class="mute" style="font-size:12px;margin-top:6px">Игрок увидит его вместе с выдачей: в сообщении от бота и в игре.</div></div>
-      ${c ? `<div class="panel" style="margin-top:12px"><h3>Деньги</h3>
+      ${c ? `<div class="panel" id="agive"></div><div class="panel" id="acase"></div>
+      <div class="panel" style="margin-top:12px"><h3>Деньги</h3>
         <form class="row" id="amoney" autocomplete="off"><input name="amount" type="number" inputmode="decimal" step="0.01" placeholder="10 или -10" style="flex:1;min-width:0" required><button class="btn">Выдать</button></form>
         <div class="mute" style="font-size:12px;margin-top:6px">Минус — забрать. Баланс не уйдёт ниже нуля.</div></div>
       <div class="panel" style="margin-top:12px"><h3>Ник</h3>
@@ -146,6 +163,23 @@ function userView(el, id) {
       <div class="panel amsg" style="margin-top:12px"><h3>Написать игроку</h3>
         <form id="amsg" autocomplete="off"><textarea name="text" maxlength="1000" placeholder="Текст от имени бота" required></textarea><button class="btn" style="width:100%;margin-top:8px">Отправить</button></form></div>
       ${u.owner ? '' : `<button class="btn ${u.banned ? '' : 'red'}" id="aban" style="margin-top:12px;width:100%">${u.banned ? 'Разблокировать' : 'Заблокировать'}</button>`}`;
+    if (c) { giveItem($('#agive', el), act); giveCase($('#acase', el), act); loadFull(); }
+  };
+
+  // Инвентарь, дропы, обмены и слив грузим отдельно: это тяжелее карточки
+  const loadFull = async () => {
+    const box = $('#afull', el);
+    if (!box) return;
+    try { full ||= await adminFull(id); } catch (e) { box.innerHTML = `<div class="panel"><span class="mute">${esc(e.message)}</span></div>`; return; }
+    if (!box.isConnected) return;
+    const when = (t) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const side = (s) => [...s.items.map((x) => getItem(x.id)?.n || '?'), ...(s.money ? [money(s.money)] : [])].map(esc).join(', ') || '—';
+    const ST = { open: 'ждёт', accepted: 'состоялся', declined: 'отклонён', cancelled: 'отменён', expired: 'сгорел' };
+    box.innerHTML = `<div class="panel"><div class="row spread"><h3 style="margin:0">Слил</h3>${lossSum(full.loss.total)}</div><div class="mute" style="font-size:13px;margin-top:6px">${esc(lossLine(full.loss.by))}</div></div>
+      <details class="panel"><summary>Инвентарь · ${fmt(full.count)}</summary><div class="mute" style="font-size:12px;margin:6px 0">Нажми на предмет, чтобы забрать.${full.count > full.inv.length ? ` Показаны ${full.inv.length} самых дорогих.` : ''}</div>
+        <div class="items small">${full.inv.map((x) => itemCard({ ...x, uid: undefined }, { price: x.price, attrs: `data-take="${esc(x.uid)}" role="button"` })).join('') || '<span class="mute">Пусто</span>'}</div></details>
+      <details class="panel"><summary>Последние дропы · ${full.history.length}</summary>${full.history.map((h) => `<div class="prow b3"><b>${esc(fullName(h))}</b><span>${money(h.price)}</span><span class="mute">${when(h.t)}</span></div>`).join('') || '<span class="mute">Пусто</span>'}</details>
+      <details class="panel"><summary>Обмены · ${full.trades.length}</summary>${full.trades.map((t) => `<div class="atr"><b>${esc(t.from.name)} → ${esc(t.to.name)}</b> <span class="mute">${ST[t.status] || ''} · ${when(t.created)}</span><div>Отдаёт: ${side(t.give)}</div><div>Хочет: ${side(t.want)}</div></div>`).join('') || '<span class="mute">Обменов не было</span>'}</details>`;
   };
 
   el.innerHTML = '<div class="mute">Загружаем…</div>';

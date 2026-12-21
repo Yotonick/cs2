@@ -29,8 +29,20 @@ export const takeNotices = () => notices.splice(0);
 export const onNotices = (fn) => { noticeFn = fn; };
 let rev = -1;
 
+// Ивенты: сервер присылает, что запущено; экраны узнают об изменениях через onLive (сюда же входит начало и конец по времени)
+let liveFn = null, liveSig = '';
+export const onLive = (fn) => { liveFn = fn; };
+export function checkLive() {
+  const sig = A.activeBoosts().map((b) => b.id + b.until).join();
+  if (sig === liveSig) return;
+  liveSig = sig;
+  liveFn?.();
+}
+function gotLive(live) { if (live) { A.setLive(live); checkLive(); } }
+
 function apply(r) {
   if (typeof r.owner === 'boolean') owner = r.owner;
+  gotLive(r.live);
   if (r.state) { rev = r.rev; setServerState(r.state); }
   if (r.events?.length) A.pushProgressEvents(r.events);
   if (r.notices?.length) { notices.push(...r.notices); noticeFn?.(); }
@@ -72,7 +84,8 @@ export const listItem = wrap('listItem');
 export const cancelLot = wrap('cancelLot');
 export const placeOrder = wrap('placeOrder');
 export const cancelOrder = wrap('cancelOrder');
-export const processMarket = wrap('processMarket');
+// Лотов и ордеров нет — серверу считать нечего, не дёргаем его зря
+export const processMarket = async () => (server && !getState().lots.length && !getState().orders.length ? { sold: [], filled: [] } : server ? call('processMarket', []) : A.processMarket());
 export const signTradeup = wrap('signTradeup');
 export const upgrade = wrap('upgrade');
 export const applySticker = wrap('applySticker');
@@ -115,6 +128,25 @@ export async function adminAct(id, body) {
   const r = await req('/api/admin/user/' + Number(id), { method: 'POST', body });
   if (String(id) === String(tgUser?.id)) await refreshState(); // поменял себе — подтягиваем своё состояние
   return r; // { user, bot: написал ли бот игроку }
+}
+
+export const adminFull = (id) => req(`/api/admin/user/${Number(id)}/full`);
+export const adminLosers = () => req('/api/admin/losers');
+export const adminEcon = (days) => req('/api/admin/econ?days=' + Number(days));
+async function liveCall(body) { const r = await req('/api/admin/live', body ? { method: 'POST', body } : {}); gotLive(r); return r; }
+export const adminLive = () => liveCall();
+export const adminLiveStart = (b) => liveCall({ act: 'start', ...b });
+export const adminLiveStop = (id) => liveCall({ act: 'stop', id });
+export const broadcastCount = async (group) => (await req('/api/admin/broadcast', { method: 'POST', body: { group, dry: true } })).n;
+// Рассылка идёт порциями; onStep(отправлено) — для полоски на экране. → { n: сколько игроков, bot: скольким написал бот }
+export async function broadcast(group, text, onStep) {
+  const at = Date.now(), sum = { n: 0, bot: 0 };
+  for (let after = 0; after !== null;) {
+    const r = await req('/api/admin/broadcast', { method: 'POST', body: { group, text, at, after } });
+    sum.n += r.n; sum.bot += r.bot; after = r.next;
+    onStep?.(sum.n);
+  }
+  return sum;
 }
 
 // ---------- кликер: онлайн клики копятся и уходят пачкой раз в секунду ----------
@@ -194,6 +226,7 @@ export async function refreshLiveDrops() {
   try {
     const r = await req('/api/feed');
     if (typeof r.online === 'number') onlineCount = r.online;
+    gotLive(r.live);
     A.setLiveDrops(r.rows, tgUser?.id || 0);
   } catch { /* лента подождёт */ }
 }

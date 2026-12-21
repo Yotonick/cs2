@@ -13,6 +13,7 @@ import { renderLoadout } from './ui/views/loadout.js';
 import { renderMarket } from './ui/views/market.js';
 import { renderCraft } from './ui/views/craft.js';
 import { renderGames } from './ui/views/games.js';
+import { startBoosts } from './ui/components/boosts.js';
 import { renderDaily } from './ui/views/daily.js';
 import { renderProfile } from './ui/views/profile.js';
 import { renderBattle, renderBattles } from './ui/views/battles.js';
@@ -21,7 +22,7 @@ import { renderAdmin } from './ui/views/admin.js';
 import { showAdminCard, showNews } from './ui/components/news.js';
 import { renderTrade } from './ui/views/trade.js';
 import { startProgressToasts } from './ui/components/progressToasts.js';
-import { connectServer, isOnline, onNotices, processMarket, refreshLiveDrops, refreshState, takeNotices } from './state/api.js';
+import { connectServer, isOnline, onLive, onNotices, processMarket, refreshLiveDrops, refreshState, takeNotices } from './state/api.js';
 import { activeEvent } from './core/events.js';
 import { attachRemote, getState } from './state/store.js';
 import { cloudAvailable, cloudLoad, cloudSave, inTelegram, initTelegram, askWriteAccess, setBackButton, setVibroCheck, startParam, tgUser } from './platform/telegram.js';
@@ -52,7 +53,7 @@ const PARENT = { case: 'cases', collection: 'collections', battle: 'battles' };
 
 let cleanup = null;
 
-function route() {
+function route(keep = false) {
   const [name, ...params] = (location.hash.slice(1) || 'cases').split('/');
   const view = ROUTES[name] || renderCases;
   cleanup?.();
@@ -61,7 +62,7 @@ function route() {
   cleanup = view(root, params.map(decodeURIComponent)) || null;
   setActiveNav(PARENT[name] || name);
   setBackButton(!!ROUTES[name] && name !== 'cases');
-  scrollTo(0, 0);
+  if (keep !== true) scrollTo(0, 0);
 }
 
 // Кнопка «Назад» в Telegram: закрывает окно, а со страницы — в родительский раздел
@@ -101,6 +102,13 @@ async function start() {
 
   renderHeader();
   startFeed(document.getElementById('feed'));
+  startBoosts(document.getElementById('boosts'));
+  // Ивент начался или кончился: цены и шансы другие, перерисовываем кейсы (если не крутится лента и не открыто окно)
+  onLive(() => {
+    const name = location.hash.slice(1).split('/')[0] || 'cases';
+    const busy = document.getElementById('modal').classList.contains('on') || document.querySelector('.openrow.busy') || document.activeElement?.tagName === 'INPUT';
+    if ((name === 'cases' || name === 'case') && !busy) route(true);
+  });
   initModal();
   startProgressToasts();
   addEventListener('hashchange', route);
