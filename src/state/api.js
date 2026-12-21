@@ -99,6 +99,7 @@ export const setNameTag = wrap('setNameTag');
 export const removeNameTag = wrap('removeNameTag');
 export const playCoinflip = wrap('playCoinflip');
 export const playRoulette = wrap('playRoulette');
+export const playScratch = wrap('playScratch');
 export const claimHourly = wrap('claimHourly');
 export const claimDaily = wrap('claimDaily');
 export const spinWheel = wrap('spinWheel');

@@ -1,13 +1,12 @@
-// Скретч-карта вместо ленты: предмет под слоем краски, стираешь пальцем. Тот же интерфейс, что у spinRoulette: { done, skip }.
+// Слой краски, который стирают пальцем. scratchLayer(box) кладёт его поверх содержимого box → { done: Promise, skip() }
 
-import { SCRATCH } from '../../config.js';
-import { RARITIES, getItem } from '../../core/catalog.js';
+import { GAMES } from '../../config.js';
 import { sfx } from '../../audio/sfx.js';
-import { itemCard } from './itemCard.js';
 
-export function scratchCard(container, c, winInst) {
-  container.className = 'scratch';
-  container.innerHTML = `${itemCard({ id: winInst.id }, { showFloat: false })}<canvas aria-label="Сотри слой, чтобы увидеть предмет"></canvas>`;
+const SCRATCH = GAMES.scratch;
+
+export function scratchLayer(container) {
+  container.insertAdjacentHTML('beforeend', '<canvas aria-label="Сотри слой, чтобы открыть билет"></canvas>');
   const cv = container.querySelector('canvas'), box = container.getBoundingClientRect();
   const k = Math.min(2, devicePixelRatio || 1);
   cv.width = Math.round(box.width * k); cv.height = Math.round(box.height * k);
@@ -18,7 +17,7 @@ export function scratchCard(container, c, winInst) {
   g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 6 * k;
   for (let x = -cv.height; x < cv.width; x += 18 * k) { g.beginPath(); g.moveTo(x, cv.height); g.lineTo(x + cv.height, 0); g.stroke(); }
   g.fillStyle = '#2b2e34'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `600 ${Math.round(Math.min(30, box.width / 6) * k)}px "Fira Sans Condensed", sans-serif`;
+  g.font = `600 ${Math.round(Math.min(38, box.width / 7) * k)}px "Fira Sans Condensed", sans-serif`;
   g.fillText('СОТРИ', cv.width / 2, cv.height / 2);
   g.globalCompositeOperation = 'destination-out';
   g.strokeStyle = '#000'; // стираем полностью: полупрозрачная кисть только затирала бы
@@ -30,8 +29,6 @@ export function scratchCard(container, c, winInst) {
     if (finished) return;
     finished = true;
     cv.classList.add('gone');
-    // Цвет редкости — только когда открыто: полоса под карточкой выдала бы предмет раньше времени
-    container.style.setProperty('--rc', RARITIES[getItem(winInst.id).r].color);
     container.classList.add('done');
     resolveDone();
   };
