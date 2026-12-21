@@ -20,6 +20,9 @@ import { renderBattle, renderBattles } from './ui/views/battles.js';
 import { renderTop } from './ui/views/top.js';
 import { renderAdmin } from './ui/views/admin.js';
 import { showAdminCard, showNews } from './ui/components/news.js';
+import { renderPlayer } from './ui/views/player.js';
+import { renderFriends } from './ui/views/friends.js';
+import { renderHistory } from './ui/views/history.js';
 import { renderTrade } from './ui/views/trade.js';
 import { startProgressToasts } from './ui/components/progressToasts.js';
 import { connectServer, isOnline, onLive, onNotices, processMarket, refreshLiveDrops, refreshState, takeNotices } from './state/api.js';
@@ -47,16 +50,20 @@ const ROUTES = {
   top: renderTop,
   admin: renderAdmin,
   trade: renderTrade,
+  player: renderPlayer,
+  friends: renderFriends,
+  history: renderHistory,
 };
 
-const PARENT = { case: 'cases', collection: 'collections', battle: 'battles' };
+const PARENT = { case: 'cases', collection: 'collections', battle: 'battles', player: 'top', friends: 'profile', history: 'profile' };
 
-let cleanup = null;
+let cleanup = null, beforePlayer = 'cases'; // откуда зашли в профиль игрока — туда и «Назад»
 
 function route(keep = false) {
   const [name, ...params] = (location.hash.slice(1) || 'cases').split('/');
   const view = ROUTES[name] || renderCases;
   cleanup?.();
+  if (name !== 'player') beforePlayer = location.hash.slice(1) || 'cases';
   closeModal();
   const root = document.getElementById('app');
   cleanup = view(root, params.map(decodeURIComponent)) || null;
@@ -69,7 +76,7 @@ function route(keep = false) {
 function goBack() {
   if (document.getElementById('modal').classList.contains('on')) return closeModal();
   const name = location.hash.slice(1).split('/')[0];
-  location.hash = name === 'collection' ? 'collections' : name === 'battle' ? 'battles' : 'cases';
+  location.hash = name === 'collection' ? 'collections' : name === 'battle' ? 'battles' : name === 'player' ? beforePlayer : name === 'friends' || name === 'history' ? 'profile' : 'cases';
 }
 
 async function connectWithRetry() {
@@ -89,6 +96,8 @@ async function start() {
   if (location.hash.includes('tgWebApp')) history.replaceState(null, '', location.pathname + location.search + '#cases');
   // Ссылка-приглашение t.me/<бот>?startapp=b_<id> открывает сразу комнату батла
   if (/^b_[\w-]+$/.test(startParam)) history.replaceState(null, '', location.pathname + location.search + '#battle/' + startParam.slice(2));
+  // u_<id> — профиль игрока
+  if (/^u_\d+$/.test(startParam)) history.replaceState(null, '', location.pathname + location.search + '#player/' + startParam.slice(2));
   initTelegram({ onBack: goBack });
   setVibroCheck(() => getState().settings.vibro !== false);
   if (inTelegram && tgUser) {

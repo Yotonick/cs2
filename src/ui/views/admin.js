@@ -158,7 +158,7 @@ function userView(el, id) {
         <div class="mute" style="font-size:12px;margin-top:6px">Тег сразу надевается, если другого нет. DEV, ADMIN и MOD можешь выдавать только ты.</div></div>
       <div class="panel" style="margin-top:12px"><h3>Косметика</h3>
         <div class="mute" style="font-size:12px">Нажми, чтобы выдать или забрать. За ранг и ножи открывается само.</div>
-        ${chips('frame')}${chips('color')}${chips('badge')}</div>`
+        ${chips('frame')}${chips('color')}${chips('badge')}${chips('bg')}</div>`
       : '<div class="panel" style="margin-top:12px"><span class="mute">Игрок ещё не заходил после переноса сохранений на сервер, выдавать пока нечего.</span></div>'}
       <div class="panel amsg" style="margin-top:12px"><h3>Написать игроку</h3>
         <form id="amsg" autocomplete="off"><textarea name="text" maxlength="1000" placeholder="Текст от имени бота" required></textarea><button class="btn" style="width:100%;margin-top:8px">Отправить</button></form></div>

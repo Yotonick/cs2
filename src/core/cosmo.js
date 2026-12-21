@@ -1,10 +1,10 @@
 // Косметика профиля: что у игрока открыто и как это выглядит для других (рамка, цвет ника, значок, тег, ник).
 // Чистые функции: состояние приходит параметром. Настройки — config.js → COSMO.
 
-import { COSMO, RANKS } from '../config.js';
+import { ACHIEVEMENTS, COSMO, RANKS } from '../config.js';
 
-export const KINDS = { frame: 'frames', color: 'colors', badge: 'badges' };
-export const KIND_NAMES = { frame: 'Рамка', color: 'Цвет ника', badge: 'Значок', tag: 'Тег' };
+export const KINDS = { frame: 'frames', color: 'colors', badge: 'badges', bg: 'bgs' };
+export const KIND_NAMES = { frame: 'Рамка', color: 'Цвет ника', badge: 'Значок', bg: 'Фон профиля', tag: 'Тег' };
 export const listOf = (kind) => COSMO[KINDS[kind]] || [];
 export const findCosmo = (kind, id) => listOf(kind).find((x) => x.id === id) || null;
 
@@ -26,16 +26,22 @@ export function howText(it) {
   return 'Выдаёт владелец игры';
 }
 
-// Что видят другие: { f, c, b, t: { text, color } } — только надетое и открытое
+// Что видят другие: { f, c, b, t: { text, color }, g: фон профиля, a: [id ачивок в витрине] } — только надетое и открытое
 export function lookOf(s) {
   const e = s.cosmo.eq, out = {};
   if (e.frame && isOwned(s, 'frame', e.frame)) out.f = e.frame;
   if (e.color && isOwned(s, 'color', e.color)) out.c = e.color;
   if (e.badge && isOwned(s, 'badge', e.badge)) out.b = e.badge;
+  if (e.bg && isOwned(s, 'bg', e.bg)) out.g = e.bg;
+  const a = achShown(s);
+  if (a.length) out.a = a;
   const t = e.tag != null ? s.cosmo.tags[e.tag] : null;
   if (t) out.t = { text: t.text, color: t.color };
   return out;
 }
+
+// Ачивки в витрине профиля: только полученные
+export const achShown = (s) => (s.cosmo.ach || []).filter((id) => s.progress.ach[id] && ACHIEVEMENTS.some((x) => x.id === id)).slice(0, COSMO.achShow);
 
 // Проверка ника: 2–16 символов, буквы/цифры/пробел/_.-, без служебных слов
 export function checkNick(nick) {

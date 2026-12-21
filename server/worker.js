@@ -8,7 +8,7 @@
 // Другим игрокам вещи и деньги приходят через inbox: их забирает следующий запрос получателя.
 // Сборка: npm run server:build → server/dist/worker.js. Выкатка описана в docs/SERVER.md.
 
-import { BATTLE, COSMO, ELO, LEADERBOARD, LIMITED, TRADE } from '../src/config.js';
+import { BATTLE, COSMO, ELO, FRIENDS, LEADERBOARD, LIMITED, TRADE } from '../src/config.js';
 import { getItem } from '../src/core/catalog.js';
 import { battleSetup, eloDeltas, rollBattle } from '../src/core/battle.js';
 import { marketAt } from '../src/core/market.js';
@@ -205,7 +205,7 @@ const ACTS = new Set([
   'buyClicker', 'claimAuto', 'crashStart', 'crashPoll', 'crashCashout',
   'claimHourly', 'claimDaily', 'clickBatch', 'setSetting',
   'claimDailyTask', 'claimDailyBonus', 'swapDailyTask', 'claimWeekTask', 'claimWeekBonus', 'spinWheel', 'revealWeekly', 'pickWeekly', 'claimSeasonLevel', 'redeemPromo',
-  'buyCosmo', 'equipCosmo', 'setNick', 'claimNews',
+  'buyCosmo', 'equipCosmo', 'setNick', 'setAchShow', 'claimNews',
 ]);
 
 // ---------- батлы ----------
@@ -320,6 +320,18 @@ async function userRow(env, id) {
   return pub(r);
 }
 
+// ---------- друзья ----------
+
+// Строка (a, b) — «a добавил b». Есть обе строки — друзья, одна — заявка.
+const relOf = (mine, theirs) => (mine ? (theirs ? 'friend' : 'out') : theirs ? 'in' : '');
+async function relation(env, me, id) {
+  if (me === id) return 'me';
+  const r = await env.DB.prepare('SELECT EXISTS(SELECT 1 FROM friends WHERE a = ?1 AND b = ?2) AS m, EXISTS(SELECT 1 FROM friends WHERE a = ?2 AND b = ?1) AS t').bind(me, id).first();
+  return relOf(r.m, r.t);
+}
+const FRIEND_IDS = 'SELECT f.b FROM friends f JOIN friends g ON g.a = f.b AND g.b = f.a WHERE f.a = ?1';
+const seenOf = (updated) => ({ seen: updated, online: Date.now() - updated < FRIENDS.onlineMs });
+
 // ---------- сообщения от бота ----------
 
 const GAME_URL = 'https://yotonick.github.io/cs2/';
@@ -336,8 +348,8 @@ async function botSend(env, chatId, text) {
   } catch { return false; }
 }
 
-const KIND_ACC = { frame: 'рамку', color: 'цвет ника', badge: 'значок' };
-const cosmoName = (kind, id) => (COSMO[{ frame: 'frames', color: 'colors', badge: 'badges' }[kind]] || []).find((x) => x.id === id)?.n || id;
+const KIND_ACC = { frame: 'рамку', color: 'цвет ника', badge: 'значок', bg: 'фон профиля' };
+const cosmoName = (kind, id) => (COSMO[{ frame: 'frames', color: 'colors', badge: 'badges', bg: 'bgs' }[kind]] || []).find((x) => x.id === id)?.n || id;
 
 // Что написать игроку о выдаче в админке → { icon, title }
 function adminNote(b) {
@@ -455,11 +467,13 @@ async function handle(req, env) {
 
   if (path === '/api/top' && m === 'GET') {
     const col = { inv: 'inv_value', best: 'best_price', knives: 'knives', battles: 'battles_won', elo: 'elo' }[url.searchParams.get('by')] || 'inv_value';
+    // friends=1 — только я и мои друзья, без ботов
+    const fr = url.searchParams.get('friends') === '1', only = fr ? `AND (id = ?1 OR id IN (${FRIEND_IDS}))` : '';
     const { results } = await env.DB.prepare(`SELECT id, name, nick, look, photo, rank, inv_value, best_price, best_item, knives, battles_won, elo FROM users
-      WHERE ${col === 'elo' ? 'elo_games' : col} > 0 ORDER BY ${col} DESC LIMIT ?`).bind(LEADERBOARD.size).all();
-    const mine = await env.DB.prepare(`SELECT ${col === 'elo' ? 'CASE WHEN elo_games > 0 THEN elo ELSE 0 END' : col} AS v, (SELECT COUNT(*) FROM users WHERE ${col === 'elo' ? 'elo_games > 0 AND ' : ''}${col} > (SELECT ${col} FROM users WHERE id = ?1)) + 1 AS place FROM users WHERE id = ?1`).bind(u.id).first();
+      WHERE ${col === 'elo' ? 'elo_games' : col} > 0 AND ?1 = ?1 ${only} ORDER BY ${col} DESC LIMIT ?2`).bind(u.id, LEADERBOARD.size).all();
+    const mine = await env.DB.prepare(`SELECT ${col === 'elo' ? 'CASE WHEN elo_games > 0 THEN elo ELSE 0 END' : col} AS v, (SELECT COUNT(*) FROM users WHERE ${col === 'elo' ? 'elo_games > 0 AND ' : ''}1 ${only} AND ${col} > (SELECT ${col} FROM users WHERE id = ?1)) + 1 AS place FROM users WHERE id = ?1`).bind(u.id).first();
     // Боты стоят в топе вместе с игроками (core/bots.js)
-    const bots = botProfiles().filter((b) => b[col] > 0);
+    const bots = fr ? [] : botProfiles().filter((b) => b[col] > 0);
     if (mine) mine.place += bots.filter((b) => b[col] > mine.v).length;
     const rows = results.map(pub).map((r) => ({ ...r, best_item: r.best_item ? JSON.parse(r.best_item) : null }))
       .concat(bots.map(({ showcase, opened, username, ...b }) => b))
@@ -480,22 +494,56 @@ async function handle(req, env) {
   if (um && m === 'GET' && isBotId(um[1])) {
     const b = botById(um[1]);
     if (!b) throw new HttpError(404, 'Игрок не найден');
-    return json(req, um[2] ? { items: [] } : b);
+    return json(req, um[2] ? { items: [] } : { ...b, bot: true, rel: '' });
   }
   if (um && m === 'GET') {
     if (um[2]) return json(req, { items: await inventoryOf(env, Number(um[1])) });
-    const r = await env.DB.prepare('SELECT id, name, nick, look, username, photo, rank, inv_value, best_price, best_item, knives, opened, showcase, battles_won, elo, elo_games FROM users WHERE id = ?')
+    const r = await env.DB.prepare('SELECT id, name, nick, look, username, photo, rank, inv_value, best_price, best_item, knives, opened, showcase, battles_won, elo, elo_games, created, updated FROM users WHERE id = ?')
       .bind(Number(um[1])).first();
     if (!r) throw new HttpError(404, 'Игрок не найден');
-    return json(req, { ...pub(r), best_item: r.best_item ? JSON.parse(r.best_item) : null, showcase: JSON.parse(r.showcase) });
+    const { updated, ...p } = pub(r), rel = await relation(env, u.id, r.id);
+    // Когда заходил, видят только друзья
+    return json(req, { ...p, best_item: r.best_item ? JSON.parse(r.best_item) : null, showcase: JSON.parse(r.showcase), rel, ...(rel === 'friend' ? seenOf(updated) : {}) });
+  }
+
+  if (path === '/api/friends' && m === 'GET') {
+    const { results } = await env.DB.prepare(`SELECT u.id, u.name, u.nick, u.look, u.photo, u.rank, u.inv_value, u.updated,
+      EXISTS(SELECT 1 FROM friends WHERE a = ?1 AND b = u.id) AS m, EXISTS(SELECT 1 FROM friends WHERE a = u.id AND b = ?1) AS t FROM users u
+      WHERE u.banned = 0 AND u.id IN (SELECT b FROM friends WHERE a = ?1 UNION SELECT a FROM friends WHERE b = ?1) ORDER BY u.updated DESC LIMIT 300`).bind(u.id).all();
+    const out = { friends: [], incoming: [], outgoing: [] };
+    for (const { m: mine, t, updated, ...r } of results) {
+      const rel = relOf(mine, t);
+      if (rel === 'friend') out.friends.push({ ...pub(r), ...seenOf(updated) });
+      else out[rel === 'in' ? 'incoming' : 'outgoing'].push(pub(r));
+    }
+    return json(req, out);
+  }
+
+  const fm = path.match(/^\/api\/friends\/(\d+)$/);
+  if (fm && m === 'POST') {
+    const id = Number(fm[1]), { act } = await body(req);
+    if (id === u.id) throw new HttpError(400, 'Это ты сам');
+    if (act === 'add') {
+      if (!(await env.DB.prepare('SELECT 1 FROM users WHERE id = ? AND banned = 0').bind(id).first())) throw new HttpError(404, 'Игрок не найден');
+      const res = await env.DB.prepare(`INSERT INTO friends (a, b, created) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM friends WHERE a = ?1) < ${FRIENDS.max} ON CONFLICT(a, b) DO NOTHING`).bind(u.id, id, Date.now()).run();
+      const rel = await relation(env, u.id, id);
+      if (!res.meta.changes && rel !== 'out' && rel !== 'friend') throw new HttpError(409, `Не больше ${FRIENDS.max} друзей`);
+      return json(req, { rel });
+    }
+    if (act === 'remove') { // убрать из друзей, отменить или отклонить заявку
+      await env.DB.prepare('DELETE FROM friends WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)').bind(u.id, id).run();
+      return json(req, { rel: '' });
+    }
+    throw new HttpError(400, 'Нет такого действия');
   }
 
   if (path === '/api/feed' && m === 'GET') {
     const { results } = await env.DB.prepare(`SELECT d.id, d.user_id, COALESCE(NULLIF(u.nick, ''), d.name) AS name, u.look, d.item, d.price, d.case_id, d.t
       FROM drops d LEFT JOIN users u ON u.id = d.user_id ORDER BY d.id DESC LIMIT ?`).bind(LEADERBOARD.feedSize).all();
     // Онлайн: кто заходил за последние 5 минут + боты «в сети»
-    const on = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE updated > ?').bind(Date.now() - 5 * 60 * 1000).first();
-    return json(req, { rows: results.map((r) => ({ ...r, look: parseLook(r.look), item: JSON.parse(r.item) })), live, limited: await loadLimited(env), online: (on?.n || 0) + botsOnline() });
+    const on = await env.DB.prepare(`SELECT COUNT(*) AS n, (SELECT COUNT(*) FROM friends f JOIN users x ON x.id = f.a AND x.banned = 0
+      WHERE f.b = ?2 AND NOT EXISTS (SELECT 1 FROM friends g WHERE g.a = ?2 AND g.b = f.a)) AS freq FROM users WHERE updated > ?1`).bind(Date.now() - 5 * 60 * 1000, u.id).first();
+    return json(req, { rows: results.map((r) => ({ ...r, look: parseLook(r.look), item: JSON.parse(r.item) })), live, limited: await loadLimited(env), online: (on?.n || 0) + botsOnline(), freq: on?.freq || 0 });
   }
 
   // --- батлы ---

@@ -1,12 +1,13 @@
 // Хранилище состояния игрока + сохранение в localStorage.
 // На этапе 6 источником правды станет сервер, а это хранилище — кэшем на клиенте.
 
-import { AUTOSELL, ECONOMY, NEWS, SAVE_KEY, SEASON, XP } from '../config.js';
+import { AUTOSELL, ECONOMY, HISTORY_DAYS, NEWS, SAVE_KEY, SEASON, XP } from '../config.js';
 import { getItem } from '../core/catalog.js';
+import { dayKey } from '../core/time.js';
 import { rollPattern } from '../core/drop.js';
 import { rankOf } from '../core/progress.js';
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 const fresh = () => ({
   v: SAVE_VERSION,
@@ -14,6 +15,7 @@ const fresh = () => ({
   balance: ECONOMY.startBalance,
   inv: [],          // экземпляры предметов { uid, id, fl, st, pat, t, src, fav?, lock?, stickers?: [{ id, slot }], name? }
   history: [],      // последние дропы { uid, id, fl, st, pat, price, t, caseId }
+  days: {},         // открытия по дням { 'ГГГГ-ММ-ДД': { n, got, top: экземпляр с ценой } } — график в истории
   stats: {
     opened: 0, spent: 0, earned: 0, clicks: 0, clickEarned: 0, bonusEarned: 0,
     byRarity: [0, 0, 0, 0, 0],
@@ -54,8 +56,9 @@ const fresh = () => ({
   // Косметика (этап 9): свой ник, открытое (купленное/выбитое/выданное), надетое, теги от владельца
   cosmo: {
     nick: '', nickAt: 0,
-    owned: { frame: [], color: [], badge: [] },
-    eq: { frame: '', color: '', badge: '', tag: null },
+    owned: { frame: [], color: [], badge: [], bg: [] },
+    eq: { frame: '', color: '', badge: '', bg: '', tag: null },
+    ach: [],          // ачивки в витрине профиля
     tags: [],         // [{ text, color }] — выдаёт владелец; tag в eq — индекс
   },
   // Анонсы «Что нового», которые игрок уже видел. Новичку сразу все — ему и так всё новое
@@ -67,6 +70,16 @@ const fresh = () => ({
 const bool = (v) => typeof v === 'boolean';
 const SETTINGS = { fast: bool, sound: bool, vibro: bool, autosell: (v) => AUTOSELL.includes(v), openCount: (v) => Number.isInteger(v) && v >= 1 && v <= ECONOMY.maxOpenAtOnce };
 export const cleanSettings = (x) => Object.fromEntries(Object.entries(x || {}).filter(([k, v]) => Object.hasOwn(SETTINGS, k) && SETTINGS[k](v)));
+
+// Записать дроп в график открытий
+export function addDay(s, day, drop) {
+  const d = (s.days[day] ||= { n: 0, got: 0, top: null });
+  d.n++;
+  d.got = Math.round((d.got + drop.price) * 100) / 100;
+  if (!d.top || drop.price > d.top.price) d.top = { id: drop.id, fl: drop.fl, st: drop.st, pat: drop.pat, price: drop.price, uid: drop.uid };
+  const keys = Object.keys(s.days).sort();
+  while (keys.length > HISTORY_DAYS) delete s.days[keys.shift()];
+}
 
 // Миграции сохранений: при изменении формата повышаем v и дописываем шаг сюда
 function migrate(s) {
@@ -121,6 +134,8 @@ function migrate(s) {
   // v8 → v9: гарант, избранные кейсы и автопродажа — хватает значений по умолчанию
   // v9 → v10: наборы для батлов — хватает значения по умолчанию
   // v10 → v11: улучшения кликера, мины и башня — хватает значений по умолчанию
+  // v11 → v12: фоны, витрина ачивок, график открытий. График начинаем с того, что помнит история
+  if (v < 12) for (const h of s.history) if (h.caseId && getItem(h.id) && h.t) addDay(s, dayKey(h.t), h);
   if (!hadNews) s.news = [];
   s.v = SAVE_VERSION;
   return s;

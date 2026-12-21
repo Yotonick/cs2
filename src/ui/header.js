@@ -1,7 +1,7 @@
 // Шапка: баланс, навигация, кнопка бонусов (ведёт на #daily), звук.
 
 import { GAME_NAME } from '../config.js';
-import { bonusStatus, freeCases, isOwner, progressStatus, setSetting } from '../state/api.js';
+import { bonusStatus, freeCases, friendReq, isOwner, progressStatus, setSetting } from '../state/api.js';
 import { rankBadge } from './views/profile.js';
 import { getState, subscribe } from '../state/store.js';
 import { $, esc, money, openModal } from './dom.js';
@@ -72,7 +72,7 @@ export function renderHeader() {
     const b = bonusStatus();
     $('#bonusBtn').classList.toggle('ready', b.hourlyIn === 0 || b.dailyIn === 0 || b.wheelIn === 0 || b.giftReady || freeCases().length > 0);
     const p = progressStatus();
-    $('#rankBtn').innerHTML = `${rankBadge(p.rank.rank)}<span class="xpbar"><i style="width:${p.rank.progress * 100}%"></i></span>${p.claimable ? '<i class="dot"></i>' : ''}`;
+    $('#rankBtn').innerHTML = `${rankBadge(p.rank.rank)}<span class="xpbar"><i style="width:${p.rank.progress * 100}%"></i></span>${p.claimable || friendReq() ? '<i class="dot"></i>' : ''}`;
   };
   subscribe(update);
   update();

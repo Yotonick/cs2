@@ -5,13 +5,13 @@ import { msToNextDay } from '../../core/time.js';
 import { COSMO, RANKS, SEASON, TELEGRAM_BOT, WEEKLY, XP } from '../../config.js';
 import { RARITIES, getItem } from '../../core/catalog.js';
 import {
-  account, achievements, buyCosmo, caseName, claimWeekBonus, claimWeekTask, swapDailyTask, equipCosmo, setNick, isOwner, claimDailyBonus, setSetting, claimDailyTask, claimSeasonLevel, pickWeekly, profileStats, progressStatus, rankStatus, redeemPromo, revealWeekly,
+  account, achievements, buyCosmo, caseName, claimWeekBonus, claimWeekTask, swapDailyTask, equipCosmo, setNick, setAchShow, friendReq, myBattleId, isOwner, claimDailyBonus, setSetting, claimDailyTask, claimSeasonLevel, pickWeekly, profileStats, progressStatus, rankStatus, redeemPromo, revealWeekly,
 } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
-import { avatar, nameHtml, rankBadge, tagHtml } from '../components/player.js';
-import { KIND_NAMES, howText, isOwned, listOf, lookOf } from '../../core/cosmo.js';
+import { avatar, coverHtml, nameHtml, rankBadge, tagHtml } from '../components/player.js';
+import { KIND_NAMES, achShown, howText, isOwned, listOf, lookOf } from '../../core/cosmo.js';
 import { showItem } from '../components/inspect.js';
 import { $, duration, esc, money, toast } from '../dom.js';
 
@@ -69,6 +69,11 @@ function statsView(el) {
       <button class="btn ghost sm" id="vibro"></button>`
     : `<span class="ava">?</span><div><div class="nm">Гость</div><div class="mute">Прогресс сохраняется только в этом браузере. В Telegram он будет в облаке, на всех твоих устройствах.</div></div>
       <a class="btn sm" href="https://t.me/${esc(TELEGRAM_BOT)}?startapp" target="_blank" rel="noopener">Играть в Telegram</a>`}</div>
+  <div class="plinks">
+    <a href="#friends"><b>Друзья</b><small class="mute">Кто в игре и заявки</small><i class="fcnt" id="fcnt"></i></a>
+    <a href="#history"><b>История</b><small class="mute">График и дропы</small></a>
+    <a href="#player/${myBattleId()}"><b>Мой профиль</b><small class="mute">Как видят другие</small></a>
+  </div>
   <div class="pgrid">
     <div class="panel rankcard" id="rank"></div>
     <div class="panel"><h3>Промокод</h3>
@@ -92,6 +97,7 @@ function statsView(el) {
 
 
   const draw = () => {
+    $('#fcnt', el).textContent = friendReq() || '';
     const r = rankStatus();
     $('#rank', el).innerHTML = `
       <div class="rankhead">${rankBadge(r.rank, 'big')}
@@ -253,14 +259,21 @@ function passView(el) {
 // ---------- Ачивки ----------
 
 function achView(el) {
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-show]');
+    if (!b) return;
+    const cur = achShown(getState()), id = b.dataset.show;
+    run(() => setAchShow(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]), () => sfx.toggle());
+  });
   const draw = () => {
     const list = achievements();
-    const got = list.filter((a) => a.got).length;
-    el.innerHTML = `<div class="row spread" style="margin-bottom:10px"><span class="mute">Получено ${got} из ${list.length}</span><span class="mute" style="font-size:13px">Награда выдаётся сразу</span></div>
+    const got = list.filter((a) => a.got).length, shown = achShown(getState());
+    el.innerHTML = `<div class="row spread" style="margin-bottom:10px"><span class="mute">Получено ${got} из ${list.length}</span><span class="mute" style="font-size:13px">В витрине ${shown.length} из ${COSMO.achShow}</span></div>
     <div class="achs">${list.map((a) => `<div class="ach ${a.got ? 'got' : ''}">
       <b>${esc(a.name)}</b><span class="mute">${esc(a.text)}</span>
       ${a.got ? `<span class="ok">Получено ${new Date(a.got).toLocaleDateString('ru-RU')}</span>` : `${bar(a.have / a.n)}<span class="mute" style="font-size:12px">${a.metric === 'best' ? `${money(a.have)} / ${money(a.n)}` : `${fmt(a.have)} / ${fmt(a.n)}`}</span>`}
       <span class="rw"><span class="money">+${money(a.money)}</span> <span class="star">+1 ★</span></span>
+      ${a.got ? `<button class="btn sm ${shown.includes(a.id) ? '' : 'ghost'}" data-show="${a.id}" ${!shown.includes(a.id) && shown.length >= COSMO.achShow ? 'disabled' : ''}>${shown.includes(a.id) ? 'Убрать' : 'В витрину'}</button>` : ''}
     </div>`).join('')}</div>`;
   };
   draw();
@@ -276,6 +289,7 @@ function me() {
 }
 
 function preview(kind, it) {
+  if (kind === 'bg') return `<span class="pbg bg-${it.id}"></span>`;
   if (kind === 'frame') return avatar({ ...me(), look: { f: it.id } });
   if (kind === 'color') return `<span class="pnm ${it.c === 'shine' ? 'shine' : ''}" ${it.c === 'shine' ? '' : `style="color:${it.c}"`}>Ник</span>`;
   return `<span class="cbig">${it.icon}</span>`;
@@ -290,7 +304,7 @@ function lookView(el) {
     if (a === 'on') return run(() => equipCosmo(k, k === 'tag' ? Number(id) : id), () => sfx.toggle());
     if (a === 'off') return run(() => equipCosmo(k, k === 'tag' ? null : ''), () => sfx.toggle());
   });
-  el.innerHTML = `<div class="panel lookme" id="lme"></div>
+  el.innerHTML = `<div id="lme"></div>
     <div class="panel" style="margin-top:12px"><h3>Ник</h3>
       <form class="row" id="nickf" autocomplete="off"><input id="nick" maxlength="${COSMO.nickMax}" style="flex:1;min-width:0"><button class="btn">Сохранить</button></form>
       <div class="mute" id="nickh" style="font-size:13px;margin-top:8px"></div>
@@ -303,8 +317,8 @@ function lookView(el) {
 
   const draw = () => {
     const s = getState(), c = s.cosmo;
-    $('#lme', el).innerHTML = `${avatar(me(), 'big')}<div><div class="nm">${nameHtml(me(), 'span')}</div>${rankBadge(s.progress.rank)}
-      <div class="mute" style="font-size:13px;margin-top:6px">Так тебя видят в топе, батлах и обмене</div></div>`;
+    $('#lme', el).innerHTML = coverHtml(me(), `${avatar(me(), 'big')}<div><div class="nm">${nameHtml(me(), 'span')}</div>${rankBadge(s.progress.rank)}
+      <div class="mute" style="font-size:13px;margin-top:6px">Так тебя видят другие</div></div>`);
     const inp = $('#nick', el);
     if (document.activeElement !== inp) { inp.value = c.nick; inp.placeholder = account().name || 'Твой ник'; }
     const left = c.nickAt + COSMO.nickCooldownMs - Date.now();
@@ -326,9 +340,9 @@ function lookView(el) {
       ? `<div class="cgrid">${c.tags.map((t, i) => `<div class="ctile ${c.eq.tag === i ? 'on' : ''}"><div class="cpv">${tagHtml(t)}</div><b>${esc(t.text)}</b>${c.eq.tag === i
         ? '<button class="btn sm ghost" data-a="off" data-k="tag">Снять</button>' : `<button class="btn sm" data-a="on" data-k="tag" data-id="${i}">Надеть</button>`}</div>`).join('')}</div>`
       : '<div class="mute">Теги (клантеги) выдаёт владелец игры: за турниры, помощь, просто за то, что ты свой.</div>';
-    $('#lgrid', el).innerHTML = sec('frame', 'Рамки') + sec('color', 'Цвет ника') + sec('badge', 'Значки')
+    $('#lgrid', el).innerHTML = sec('bg', 'Фоны профиля') + sec('frame', 'Рамки') + sec('color', 'Цвет ника') + sec('badge', 'Значки')
       + `<div class="panel" style="margin-top:12px"><h3>${KIND_NAMES.tag}</h3>${tags}</div>`
-      + `<p class="mute" style="font-size:12px;margin:12px 2px 0">Редкие рамки, цвета и значки иногда выпадают при открытии кейсов. Другие открываются за ранг или ножи, часть можно купить.</p>`;
+      + `<p class="mute" style="font-size:12px;margin:12px 2px 0">Редкие фоны, рамки, цвета и значки иногда выпадают при открытии кейсов. Другие открываются за ранг или ножи, часть можно купить.</p>`;
   };
   draw();
   return draw;

@@ -26,8 +26,8 @@ export { activeBoosts, caseSale, getLive, happyHour, setLive };
 export { customCases };
 import { casePrice, casePriceRaw, cheapestPrice, fullCost, itemPrice, openCost, round2 } from '../core/pricing.js';
 import { CALENDAR, WHEEL } from '../config.js';
-import { cleanSettings, getState, mutate } from './store.js';
-import { ACHIEVEMENT_STARS, PROMO, SEASON, WEEKLY, XP } from '../config.js';
+import { addDay, cleanSettings, getState, mutate } from './store.js';
+import { ACHIEVEMENTS, ACHIEVEMENT_STARS, PROMO, SEASON, WEEKLY, XP } from '../config.js';
 import { RANK_COUNT, achievementList, dailyStatus, dayKey, metrics, newAchievements, rankCase, rankOf, rankReward, seasonActive, seasonStatus, swapOptions, weekKey, weekTasksStatus, weeklyStatus } from '../core/progress.js';
 import { msToNextDay } from '../core/time.js';
 import { makeInstance } from '../core/drop.js';
@@ -179,6 +179,7 @@ export async function openCase(caseId, count = 1, { free = false, ticket = false
       if (it.k !== 3 && it.r >= 3) s.stats.drops.covert++;
       if (it.k !== 3 && it.r >= 4) s.stats.drops.knives++;
       s.history.unshift({ ...inst, price, caseId: c.id });
+      addDay(s, today(), { ...inst, price });
       if (!s.stats.best || price > s.stats.best.price) s.stats.best = { ...inst, price };
     }
     s.history.length = Math.min(s.history.length, 100);
@@ -1376,7 +1377,7 @@ export async function claimNews(id) {
 
 // ---------- косметика (этап 9) ----------
 
-const KIND_LIST = ['frame', 'color', 'badge'];
+const KIND_LIST = ['frame', 'color', 'badge', 'bg'];
 const cosmoKind = (kind) => { if (!KIND_LIST.includes(kind)) throw new Error('Неизвестный вид'); return kind; };
 
 // Редкий бонус к открытию кейса: рамка, цвет или значок, который «только выпадает»
@@ -1417,6 +1418,24 @@ export async function equipCosmo(kind, id) {
   if (id && !isOwned(s0, kind, id)) throw new Error('Сначала открой это');
   act((s) => { s.cosmo.eq[kind] = id || ''; });
   return true;
+}
+
+// Витрина ачивок: до COSMO.achShow полученных
+export async function setAchShow(ids) {
+  ids = [...new Set(Array.isArray(ids) ? ids.slice(0, 10).map(String) : [])];
+  if (ids.length > COSMO.achShow) throw new Error(`В витрину влезает ${COSMO.achShow} ачивки`);
+  if (ids.some((id) => !ACHIEVEMENTS.some((x) => x.id === id) || !getState().progress.ach[id])) throw new Error('Этой ачивки у тебя ещё нет');
+  act((s) => { s.cosmo.ach = ids; });
+  return ids;
+}
+
+// История открытий для экрана: последние n дней по порядку, пустые дни тоже
+export function openDays(n) {
+  const s = getState(), t = Date.parse(today() + 'T00:00:00Z');
+  return Array.from({ length: n }, (_, i) => {
+    const day = new Date(t - (n - 1 - i) * 86400000).toISOString().slice(0, 10);
+    return { day, n: 0, got: 0, top: null, ...s.days[day] };
+  });
 }
 
 export async function setNick(nick) {
