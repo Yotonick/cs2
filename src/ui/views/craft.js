@@ -214,14 +214,16 @@ function upSlot(x, label, hint, extra = '') {
 }
 
 function upgradeView(el) {
-  let spinning = false, angle = 0, invQuery = '', tgQuery = '', invCheap = false, tgDesc = false, tab = 'inv', shownT = 60, lastResult = '';
+  let spinning = false, angle = 0, invQuery = '', tgQuery = '', invCheap = false, tgDesc = false, tab = 'inv', shownT = 60, lastResult = '', lastChance = 0;
+  // lastChance — шанс последней прокрутки: сектор остаётся на кольце, чтобы было видно, куда попала стрелка
+  const clearResult = () => { lastResult = ''; lastChance = 0; };
 
   el.innerHTML = `<div class="up-arena">
     <div class="duel">
       <div class="upslot" id="mine"></div>
       <div class="ring" id="ring">
         <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--panel4)" stroke-width="8"/>
-          <circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="var(--act)" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 400"/></svg>
+          <circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="var(--act)" stroke-width="8" stroke-dasharray="0 400"/></svg>
         <div class="ptr" id="ptr"></div>
         <div class="c"><b id="pct">0%</b><small>шанс</small></div>
       </div>
@@ -242,7 +244,7 @@ function upgradeView(el) {
       <div class="items small" id="tg"></div>
       <div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" id="tmore" hidden>Показать ещё</button></div></div>
   </div>
-  <div class="mute" style="font-size:12px;margin-top:12px;text-align:center">Шанс = ставка ÷ цена цели × ${Math.round((1 - UPGRADE.houseEdge) * 100)}%, не больше ${UPGRADE.maxChance * 100}%. При проигрыше предметы сгорают.</div>`;
+  <div class="mute" style="font-size:12px;margin-top:12px;text-align:center">Шанс = ставка ÷ цена цели × ${Math.round((1 - UPGRADE.houseEdge) * 100)}%, не больше ${UPGRADE.maxChance * 100}%. У скинов с редкими паттернами (Case Hardened и т.п.) шанс чуть ниже. При проигрыше предметы сгорают.</div>`;
 
   const ptr = $('#ptr', el);
   const setPtr = (a) => { ptr.style.transform = `rotate(${a}deg)`; };
@@ -254,6 +256,12 @@ function upgradeView(el) {
   };
   const stake = () => current().reduce((a, x) => a + priceOf(x), 0);
 
+  const drawRing = (chance) => {
+    $('#arc', el).setAttribute('stroke-dasharray', ringArc(chance));
+    $('#arc', el).style.opacity = chance ? 1 : 0;
+    $('#pct', el).textContent = chance ? pct(chance) : '0%';
+  };
+
   const drawArena = () => {
     const cur = current().map((x) => ({ x, p: priceOf(x) })).sort((a, b) => b.p - a.p);
     const s = cur.reduce((a, c) => a + c.p, 0);
@@ -263,7 +271,7 @@ function upgradeView(el) {
     }
     if (!s && upTarget?.auto) upTarget = null;
     const tp = upTarget ? targetPrice(upTarget.id, upTarget.w) : 0;
-    const chance = s > 0 && tp > s ? upgradeOdds(s, tp) : 0;
+    const chance = s > 0 && tp > s ? upgradeOdds(s, tp, upTarget.id) : 0;
     const ok = chance >= UPGRADE.minChance;
     $('#mine', el).className = 'upslot' + (cur.length ? '' : ' empty');
     $('#mine', el).innerHTML = upSlot(cur[0] && { id: cur[0].x.id, price: s }, cur.length > 1 ? `Ставка · ${cur.length} шт` : "Ваша ставка", 'Выбери предметы ниже');
@@ -272,9 +280,7 @@ function upgradeView(el) {
     $('#tgt', el).className = 'upslot' + (upTarget ? '' : ' empty');
     $('#tgt', el).innerHTML = upSlot(upTarget && { id: upTarget.id, price: tp }, 'Цель', 'Выбери цель или множитель');
     $('#wears', el).innerHTML = wears.length > 1 ? `<span class="mute">Износ цели</span>${wears.map((w) => `<button class="${w === upTarget.w ? 'on' : ''}" data-w="${w}">${WEARS[w].short}</button>`).join('')}` : '';
-    $('#arc', el).setAttribute('stroke-dasharray', ringArc(ok ? chance : 0));
-    $('#arc', el).style.opacity = ok ? 1 : 0;
-    $('#pct', el).textContent = ok ? pct(chance) : '0%';
+    drawRing(ok ? chance : lastChance);
     $$('#mults button', el).forEach((b) => b.classList.toggle('on', !!upTarget?.auto && +b.dataset.m === upMult));
     $('#go', el).disabled = !ok || spinning;
     $('#go', el).textContent = ok ? `Апгрейд · ${pct(chance)}` : !s ? 'Выбери предметы' : !upTarget ? 'Выбери цель' : tp <= s ? 'Цель должна быть дороже ставки' : `Шанс меньше ${UPGRADE.minChance * 100}%`;
@@ -330,14 +336,14 @@ function upgradeView(el) {
     else if (picked.upgrade.length >= UPGRADE.maxItems) { sfx.error(); return toast(`Не больше ${UPGRADE.maxItems} предметов`, 'bad'); }
     else picked.upgrade.push(u);
     if (upTarget?.auto) upTarget = null;
-    lastResult = ''; $('#ring', el).className = 'ring';
+    clearResult(); $('#ring', el).className = 'ring';
     sfx.click(); draw();
   });
   $('#tg', el).addEventListener('click', (e) => {
     const c = e.target.closest('[data-t]');
     if (!c || spinning) return;
     upTarget = { id: c.dataset.t, w: +c.dataset.w, auto: false };
-    lastResult = ''; $('#ring', el).className = 'ring';
+    clearResult(); $('#ring', el).className = 'ring';
     sfx.click(); draw();
     if (matchMedia('(max-width:900px)').matches) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
@@ -345,7 +351,7 @@ function upgradeView(el) {
     const m = e.target.closest('[data-m]')?.dataset.m;
     if (!m || spinning) return;
     if (!stake()) { sfx.error(); return toast('Сначала выбери предметы для ставки', 'bad'); }
-    upMult = +m; upTarget = null; lastResult = ''; sfx.click(); draw();
+    upMult = +m; upTarget = null; clearResult(); sfx.click(); draw();
   });
   $('#wears', el).addEventListener('click', (e) => {
     const w = e.target.closest('[data-w]')?.dataset.w;
@@ -364,8 +370,10 @@ function upgradeView(el) {
     picked.upgrade = [];
     $('#go', el).disabled = true;
     $('#ring', el).className = 'ring spin';
-    lastResult = '';
+    clearResult();
     $('#res', el).textContent = '';
+    lastChance = res.chance;
+    drawRing(res.chance); // сектор — ровно по шансу, с которым считали: рыночная цена могла сдвинуться после выбора
     // Стрелка: несколько оборотов по кольцу и остановка на выпавшем угле; тик на каждые 15°
     const from = angle % 360, to = 360 * 4 + res.angle, t0 = performance.now();
     let lastStep = Math.floor(from / 15);
