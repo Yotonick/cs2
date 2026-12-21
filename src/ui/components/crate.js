@@ -8,8 +8,8 @@ import { esc } from '../dom.js';
 export const casePic = (c) => (c.pic ? import.meta.env.BASE_URL + c.pic : '');
 
 export function crateArt(c, { size = 256 } = {}) {
-  // Лимитка дня: своей картинки нет, показываем главный нож набора
-  if (c.limited) return `<div class="crate pic knife"><img src="${esc(imgUrl(c.img, size))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></div>`;
+  // Лимитка дня: ящик всегда один, а поверх — главный нож сегодняшнего набора
+  if (c.limited) return `<div class="crate pic lim-day"><img src="${import.meta.env.BASE_URL}cases/limited.webp" alt=""><img class="kn" src="${esc(imgUrl(c.img, 256))}" alt="" loading="lazy" onerror="this.remove()"></div>`;
   // Сувенирный набор — настоящая картинка из CS2, у брелоков — самый редкий брелок набора
   if (c.pack) return `<div class="crate pic"><img src="${esc(imgUrl(c.img, size))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></div>`;
   if (c.pic) return `<div class="crate pic"><img src="${esc(casePic(c))}" alt="" loading="lazy"></div>`;
