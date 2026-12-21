@@ -25,7 +25,8 @@ import { renderFriends } from './ui/views/friends.js';
 import { renderHistory } from './ui/views/history.js';
 import { renderTrade } from './ui/views/trade.js';
 import { startProgressToasts } from './ui/components/progressToasts.js';
-import { connectServer, isOnline, onLive, onNotices, processMarket, refreshLiveDrops, refreshState, takeNotices } from './state/api.js';
+import { connectServer, isOnline, onLive, onNotices, poll, processMarket, takeNotices } from './state/api.js';
+import { ONLINE } from './config.js';
 import { activeEvent } from './core/events.js';
 import { attachRemote, getState } from './state/store.js';
 import { cloudAvailable, cloudLoad, cloudSave, inTelegram, initTelegram, askWriteAccess, setBackButton, setVibroCheck, startParam, tgUser } from './platform/telegram.js';
@@ -129,6 +130,7 @@ async function start() {
 
 // Рынок: раз в 20 секунд прогоняем тики — продаём лоты, исполняем ордера (и сразу при входе — за время оффлайна)
 async function marketLoop() {
+  if (document.hidden) return; // за время в фоне сервер досчитает сам
   const r = await processMarket();
   for (const lot of r.sold) { sfx.coin(lot.net); toast(`Лот продан: ${fullName(lot.inst)} · +${money(lot.net)}`); }
   for (const o of r.filled) { sfx.toggle(); toast(`Ордер исполнен: ${fullName(o.inst)}`); }
@@ -146,11 +148,20 @@ function showNotices() {
     else toast(n.text, n.kind || '');
   }
 }
+let lastPoll = 0, lastInput = Date.now();
 async function onlineLoop() {
-  refreshLiveDrops();
-  await refreshState();
+  lastPoll = Date.now();
+  await poll();
   showNotices();
 }
+// Когда спрашивать сервер: свёрнута — никогда, играет — раз в 15 секунд, отошёл — раз в минуту (config.js → ONLINE)
+function pollTick() {
+  if (document.hidden) return;
+  const now = Date.now(), every = now - lastInput > ONLINE.idleAfterMs ? ONLINE.idleMs : ONLINE.pollMs;
+  if (now - lastPoll >= every) onlineLoop();
+}
+// Вернулся к игре — сразу свежие данные
+function wake() { lastInput = Date.now(); if (Date.now() - lastPoll >= ONLINE.pollMs) onlineLoop(); }
 
 start().then(async () => {
   marketLoop();
@@ -159,7 +170,8 @@ start().then(async () => {
   setTimeout(showNews, 600); // «Что нового» — после того как открылся экран
   setTimeout(askWriteAccess, 4000); // разрешить боту писать (один раз)
   onNotices(() => setTimeout(showNotices, 0));
-  refreshLiveDrops();
-  setInterval(onlineLoop, 15000);
-  addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onlineLoop(); });
+  onlineLoop();
+  setInterval(pollTick, 3000);
+  for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { capture: true, passive: true });
+  addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); marketLoop(); } });
 });

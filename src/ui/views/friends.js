@@ -63,6 +63,6 @@ export function renderFriends(root) {
     if (alive) search();
   });
   load();
-  const poll = setInterval(load, 20000);
+  const poll = setInterval(() => { if (!document.hidden) load(); }, 20000);
   return () => { alive = false; clearInterval(poll); clearTimeout(timer); };
 }

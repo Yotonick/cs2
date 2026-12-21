@@ -77,6 +77,7 @@ function listView(el, tab, root) {
   const me = myBattleId();
   let alive = true;
   const load = async () => {
+    if (document.hidden) return;
     try {
       const { rows } = await tradeList();
       if (!alive) return;

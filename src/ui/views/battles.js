@@ -94,7 +94,7 @@ function listView(el) {
     }
   };
   load();
-  const t = setInterval(load, 4000);
+  const t = setInterval(() => { if (!document.hidden) load(); }, 4000);
   return () => { alive = false; clearInterval(t); };
 }
 
@@ -468,7 +468,7 @@ export function renderBattle(root, [id]) {
   });
 
   load();
-  poll = setInterval(load, BATTLE.pollMs);
+  poll = setInterval(() => { if (!document.hidden) load(); }, BATTLE.pollMs);
   raf = requestAnimationFrame(tick);
   return () => { alive = false; clearInterval(poll); clearInterval(live); cancelAnimationFrame(raf); };
 }
