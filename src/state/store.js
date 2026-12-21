@@ -55,6 +55,11 @@ const fresh = () => ({
   createdAt: Date.now(),
 });
 
+// Настройки, которые можно менять, и какие значения у них бывают. Остальное отбрасываем (сервер не доверяет клиенту)
+const bool = (v) => typeof v === 'boolean';
+const SETTINGS = { fast: bool, sound: bool, vibro: bool, openCount: (v) => Number.isInteger(v) && v >= 1 && v <= ECONOMY.maxOpenAtOnce };
+export const cleanSettings = (x) => Object.fromEntries(Object.entries(x || {}).filter(([k, v]) => Object.hasOwn(SETTINGS, k) && SETTINGS[k](v)));
+
 // Миграции сохранений: при изменении формата повышаем v и дописываем шаг сюда
 function migrate(s) {
   const base = fresh();
@@ -185,11 +190,5 @@ export async function attachRemote(scope, r) {
   } catch (e) {
     console.warn('Облачное сохранение не прочиталось, играем с локальным', e);
   }
-  subs.forEach((f) => f(state));
-}
-
-export function resetState() {
-  state = fresh();
-  save();
   subs.forEach((f) => f(state));
 }

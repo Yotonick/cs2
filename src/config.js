@@ -8,6 +8,9 @@ export const SAVE_KEY = 'cs2sim.save.v1';
 // Сервер игры (Cloudflare Worker cs2-sim, код в server/). Работает только для игроков из Telegram: вход по подписи initData.
 export const SERVER_URL = 'https://cs2-sim.yotonick.workers.dev';
 
+// Игровой день (задания, подарок ивента, неделя, сезон) у всех меняется в полночь по Москве (UTC+3), на сервере и на телефоне
+export const DAY = { utcOffsetMs: 3 * 60 * 60 * 1000 };
+
 export const ECONOMY = {
   startBalance: 20,
   keyPrice: 2.49,          // цена ключа, как в CS2

@@ -37,11 +37,11 @@ function apply(r) {
   return r;
 }
 
-// Первый вход: берём состояние с сервера; если его там ещё нет — переносим туда текущее сохранение (облако Telegram)
+// Первый вход: берём состояние с сервера; если его там ещё нет — сервер заводит новое (с телефона берёт только настройки)
 export async function connectServer() {
   if (!online) return false;
   let r = await req('/api/state');
-  if (!r.state) r = await req('/api/state/import', { method: 'POST', body: { state: getState() } });
+  if (!r.state) r = await req('/api/state/import', { method: 'POST', body: { settings: getState().settings } });
   apply(r);
   server = true;
   return true;
@@ -85,7 +85,6 @@ export const playRoulette = wrap('playRoulette');
 export const claimHourly = wrap('claimHourly');
 export const claimDaily = wrap('claimDaily');
 export const setSetting = wrap('setSetting');
-export const resetProgress = wrap('resetProgress');
 export const claimDailyTask = wrap('claimDailyTask');
 export const claimDailyBonus = wrap('claimDailyBonus');
 export const revealWeekly = wrap('revealWeekly');

@@ -1,6 +1,7 @@
 // Профиль и прогрессия: #profile (ранг и статистика), #profile/tasks (задания дня и недельный дроп),
 // #profile/pass (пропуск сезона), #profile/ach (ачивки). Вся логика — в state/api.js.
 
+import { msToNextDay } from '../../core/time.js';
 import { COSMO, RANKS, SEASON, TELEGRAM_BOT, WEEKLY, XP } from '../../config.js';
 import { RARITIES, getItem } from '../../core/catalog.js';
 import {
@@ -132,8 +133,6 @@ function statsView(el) {
 
 // ---------- Задания дня и недельный дроп ----------
 
-const msToMidnight = () => { const d = new Date(); d.setHours(24, 0, 0, 0); return d - Date.now(); };
-
 function tasksView(el) {
   let pick = new Set();
   el.innerHTML = `<div class="panel"><div class="row spread"><h3 style="margin:0">Задания дня</h3><span class="mute" style="font-size:13px" id="reset"></span></div><div id="daily"></div></div>
@@ -156,7 +155,7 @@ function tasksView(el) {
 
   const draw = () => {
     const p = progressStatus();
-    $('#reset', el).textContent = `Новые через ${duration(msToMidnight())}`;
+    $('#reset', el).textContent = `Новые через ${duration(msToNextDay())}`;
     $('#daily', el).innerHTML = p.daily.tasks.map((t) => `<div class="task ${t.claimed ? 'claimed' : ''}">
       <div class="tx"><b>${esc(t.text)}</b>
         <div class="row" style="gap:8px;font-size:13px"><span class="mute">${t.metric === 'soldSum' ? `${money(t.have)} / ${money(t.n)}` : `${fmt(t.have)} / ${t.n}`}</span><span class="money">+${money(t.money)}</span><span class="star">+${t.stars} ★</span></div>
@@ -188,7 +187,7 @@ function tasksView(el) {
     $('#weekly', el).innerHTML = `<h3>Недельный дроп</h3><div class="rib">${rib}</div>${body}`;
   };
   draw();
-  const timer = setInterval(() => { if (el.isConnected) $('#reset', el).textContent = `Новые через ${duration(msToMidnight())}`; else clearInterval(timer); }, 30000);
+  const timer = setInterval(() => { if (el.isConnected) $('#reset', el).textContent = `Новые через ${duration(msToNextDay())}`; else clearInterval(timer); }, 30000);
   return draw;
 }
 
