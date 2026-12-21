@@ -5,7 +5,7 @@ import { msToNextDay } from '../../core/time.js';
 import { showCalc } from '../components/dropCalc.js';
 import { activeEvent } from '../../core/events.js';
 import { clockIcon, leftText } from './cases.js';
-import { RARITIES, STICKER_RARITIES, WEARS, getItem, imgUrl, rarityName, splitName, wearIndex } from '../../core/catalog.js';
+import { RARITIES, STICKER_RARITIES, WEARS, getItem, imgUrl, rarityName, splitName, wearIndex, rarityColor } from '../../core/catalog.js';
 import { itemPrice } from '../../core/pricing.js';
 import { patternInfo } from '../../core/patterns.js';
 import { bonusStatus, boxPrice, caseCost, caseFullCost, caseHistory, activeBoosts, caseMarketStatus, casePity, favCases, limitedLeft, priceOf, toggleFavCase, findCase, market, openCase, sell, sellPrice, setSetting } from '../../state/api.js';
@@ -14,7 +14,7 @@ import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { holdProgress, releaseProgress } from '../components/progressToasts.js';
 import { spinRoulette } from '../components/roulette.js';
-import { itemCard } from '../components/itemCard.js';
+import { itemCard, specialTag } from '../components/itemCard.js';
 import { crateArt } from '../components/crate.js';
 import { $, esc, money, openModal, toast } from '../dom.js';
 
@@ -65,7 +65,7 @@ export function renderCase(root, [caseId]) {
   <div class="cimg ${c.custom ? 'custom' : ''}">${c.custom ? crateArt(c, { size: 512 }) : `<img src="${esc(imgUrl(c.img, 512))}" alt="" onerror="this.style.visibility='hidden'">`}</div>
   ${statusBar(c)}
   <div class="cname">${esc(c.n)}</div>
-  <div class="cmeta">${c.custom ? `Ключ не нужен · ${c.items.length} предметов, шанс у каждого свой` : c.capsule ? `Капсула ${money(boxPrice(c))}, ключ не нужен` : `Кейс ${money(boxPrice(c))} + ключ ${money(ECONOMY.keyPrice)}`}${c.event || c.capsule || c.custom ? '' : ` · ${changeHtml(caseHistory(c))} за 12 ч · <a href="#market/cases">график</a>`}</div>
+  <div class="cmeta">${c.sec === 'souvenir' ? `Ключ не нужен · ${c.items.length} скинов карты, на каждом золотые наклейки турнира` : c.sec === 'charm' ? `Ключ не нужен · ${c.items.length} брелоков, вешаются на любое оружие` : c.custom ? `Ключ не нужен · ${c.items.length} предметов, шанс у каждого свой` : c.capsule ? `Капсула ${money(boxPrice(c))}, ключ не нужен` : `Кейс ${money(boxPrice(c))} + ключ ${money(ECONOMY.keyPrice)}`}${c.event || c.capsule || c.custom ? '' : ` · ${changeHtml(caseHistory(c))} за 12 ч · <a href="#market/cases">график</a>`}</div>
   <div class="mult" id="count">${Array.from({ length: ECONOMY.maxOpenAtOnce }, (_, i) => `<button data-n="${i + 1}">x${i + 1}</button>`).join('')}</div>
   <div class="pity" id="pity" hidden></div>
   <div class="openrow">
@@ -79,7 +79,7 @@ export function renderCase(root, [caseId]) {
     </div>
   </div>
   <div id="rolls"></div>
-  <div class="csec row spread" id="cont"><h2>${c.capsule ? 'Содержимое капсулы' : 'Содержимое кейса'}</h2><span class="mute" style="font-size:13px">Нажми на предмет: сколько его выбивать</span></div>
+  <div class="csec row spread" id="cont"><h2>${c.capsule ? 'Содержимое капсулы' : c.pack ? 'Содержимое набора' : 'Содержимое кейса'}</h2><span class="mute" style="font-size:13px">Нажми на предмет: сколько его выбивать</span></div>
   <div class="odds">${c.custom ? '' : RARITIES.map((r, i) => c.pool[i].length ? `<span style="border-color:${r.color}">${esc(names[i])} · ${pct(ECONOMY.rarityOdds[i])}</span>` : '').join('')}</div>
   <div class="cgrid" id="contents"></div>
   ${c.pool[4].length && !c.custom ? `<div class="csec"><h2>Редкие предметы <span class="mute">(${c.pool[4].length})</span></h2></div>
@@ -95,7 +95,7 @@ export function renderCase(root, [caseId]) {
   const ci = (id, chance) => {
     const it = getItem(id);
     const { weapon, skin } = splitName(it);
-    return `<button class="ci" data-calc="${esc(id)}" data-p="${chance}" style="--rc:${RARITIES[it.r].color}">
+    return `<button class="ci" data-calc="${esc(id)}" data-p="${chance}" style="--rc:${rarityColor(it)}">
       <div class="t"><img src="${esc(imgUrl(it.img))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">${chance ? `<span class="ch">${pct(chance)}</span>` : ''}</div>
       <div class="w">${esc(weapon)}</div><div class="s">${esc(skin || '★ Ванильный')}</div><div class="p">${range(id)}</div>
     </button>`;
@@ -243,9 +243,9 @@ export function renderCase(root, [caseId]) {
       const { weapon, skin } = splitName(it);
       const w = wearIndex(inst.fl);
       const pi = patternInfo(inst);
-      html = `<div class="drop ${it.r === 4 ? 'rare' : ''}" style="--rc:${RARITIES[it.r].color}">
+      html = `<div class="drop ${it.r === 4 ? 'rare' : ''}" style="--rc:${rarityColor(it)}">
           <img src="${esc(imgUrl(it.img, 360))}" alt="">
-          <div class="dn">${inst.st ? '<span class="stt">StatTrak™</span> ' : ''}${esc(weapon)}<br>${esc(skin || '★ Ванильный')}</div>
+          <div class="dn">${specialTag(inst)}${esc(weapon)}<br>${esc(skin || '★ Ванильный')}</div>
           <div class="dw">${esc(rarityName(it))}${w >= 0 ? ` · ${esc(WEARS[w].name)} · ${inst.fl.toFixed(6)}` : ''}${pi ? ` · паттерн #${pi.seed}` : ''}</div>
           ${pi?.cls ? `<div class="pt big ${pi.cls}">${esc(pi.label)}</div>` : ''}
           <div class="dp">${money(price)}</div>

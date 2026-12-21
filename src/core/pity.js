@@ -2,12 +2,12 @@
 //  red — кейсы CS2: не позже PITY.red.opens открытий без «Тайного» и ножа красное выпадает точно;
 //  own — свои кейсы: после PITY.own.opens открытий подряд дешевле кейса выпадает предмет не дешевле кейса.
 // Считаем деньги, а не штуки: иначе можно 99 раз открыть самый дешёвый кейс и взять гарант на самом дорогом.
-// Бесплатные открытия, капсулы, лимитка и батлы счётчик не двигают.
+// Бесплатные открытия, капсулы, лимитка, сувениры, брелоки и батлы счётчик не двигают.
 
 import { PITY } from '../config.js';
 import { getItem } from './catalog.js';
 
-export const pityKind = (c) => (c.capsule || c.limited ? null : c.custom ? 'own' : 'red');
+export const pityKind = (c) => (c.capsule || c.limited || c.pack ? null : c.custom ? 'own' : 'red');
 
 // Сколько открытий этого кейса осталось до гаранта: 1 — следующее точно удачное
 export function pityLeft(sum, kind, cost) {

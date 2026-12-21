@@ -4,7 +4,7 @@
 // Множитель рынка пока 1 — живой рынок появится на этапе 3 (src/core/market.js).
 
 import { caseSale } from './live.js';
-import { ECONOMY, STICKERS, TRADEUP } from '../config.js';
+import { CHARMS, ECONOMY, SOUVENIR, STICKERS, TRADEUP } from '../config.js';
 import { CASES, ITEMS, getCase, getItem, itemCapsule, itemCase, wearIndex } from './catalog.js';
 import { hash01 } from './rng.js';
 import { avgPatternMult, patternMult } from './patterns.js';
@@ -39,7 +39,10 @@ export function basePrice(id) {
   const u = hash01('price:' + id);
   const weapon = it.n.split(' | ')[0];
   let p;
-  if (it.k === 3) p = logRange(STICKERS.priceRange[it.r], u); // наклейка
+  if (it.tour) p = 0.03; // золотая наклейка живёт только на сувенире
+  else if (it.k === 4) p = logRange(CHARMS.priceRange[it.r], u);
+  else if (it.sv) p = logRange(it.lo ? SOUVENIR.lowRange[it.lo - 1] : RANGE[it.r], u) * (it.lo ? 1 : HYPE[weapon] || 1) * SOUVENIR.mult;
+  else if (it.k === 3) p = logRange(STICKERS.priceRange[it.r], u); // наклейка
   else if (it.r < 4) p = logRange(RANGE[it.r], u) * (HYPE[weapon] || 1);
   else {
     p = logRange(it.k === 2 ? GLOVE_RANGE : KNIFE_RANGE, u);
@@ -82,7 +85,8 @@ export function itemPrice(inst, market = null) {
   p *= patternMult(inst);
   if (inst.stickers?.length) p += stickersValue(inst);
   if (market) p *= market.mult(inst.id);
-  return round2(Math.max(0.03, p));
+  p = round2(Math.max(0.03, p));
+  return inst.charm ? round2(p + itemPrice({ id: inst.charm.id, fl: -1 }, market)) : p; // брелок снимается целым — считаем полную цену
 }
 
 // Наклейки на оружии добавляют долю своей цены (config.js → STICKERS.applyShare)
@@ -90,7 +94,7 @@ export function stickersValue(inst) {
   let v = 0;
   for (const s of inst.stickers) {
     const st = getItem(s.id);
-    if (st) v += basePrice(s.id) * STICKERS.applyShare[st.r];
+    if (st && !st.tour) v += basePrice(s.id) * STICKERS.applyShare[st.r];
   }
   return v;
 }

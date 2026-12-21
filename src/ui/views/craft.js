@@ -2,7 +2,7 @@
 // Вся логика — в state/api.js; здесь только выбор предметов и анимации.
 
 import { holdProgress, releaseProgress } from '../components/progressToasts.js';
-import { RARITIES, WEARS, getItem, imgUrl, rarityName, splitName, wearIndex, wearRange } from '../../core/catalog.js';
+import { RARITIES, WEARS, getItem, imgUrl, rarityName, splitName, wearIndex, wearRange, rarityColor } from '../../core/catalog.js';
 import { outcomeFloat } from '../../core/craft.js';
 import { STICKERS, TRADEUP, UPGRADE } from '../../config.js';
 import {
@@ -11,7 +11,7 @@ import {
 } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
-import { itemCard } from '../components/itemCard.js';
+import { itemCard, specialTag } from '../components/itemCard.js';
 import { showItem } from '../components/inspect.js';
 import { $, $$, esc, money, openModal, toast } from '../dom.js';
 
@@ -52,9 +52,9 @@ function resultModal(inst, price, title, again) {
   const w = wearIndex(inst.fl);
   sfx.reveal(Math.min(it.r, 4));
   openModal(`<div class="mute" style="text-align:center">${esc(title)}</div>
-    <div class="drop ${it.r === 4 && it.k !== 3 ? 'rare' : ''}" style="--rc:${RARITIES[it.r].color}">
+    <div class="drop ${it.r === 4 && it.k !== 3 ? 'rare' : ''}" style="--rc:${rarityColor(it)}">
       <img src="${esc(imgUrl(it.img, 360))}" alt="">
-      <div class="dn">${inst.st ? '<span class="stt">StatTrak™</span> ' : ''}${esc(weapon)}<br>${esc(skin || '★ Ванильный')}</div>
+      <div class="dn">${specialTag(inst)}${esc(weapon)}<br>${esc(skin || '★ Ванильный')}</div>
       <div class="dw">${esc(rarityName(it))}${w >= 0 ? ` · ${esc(WEARS[w].name)} · ${inst.fl.toFixed(6)}` : ''}</div>
       <div class="dp">${money(price)}</div>
     </div>
@@ -74,7 +74,7 @@ function slotsHtml(insts, need) {
     if (!x) return `<div class="slot">${i + 1}</div>`;
     const it = getItem(x.id);
     const w = wearIndex(x.fl);
-    return `<div class="slot full" style="--rc:${RARITIES[it.r].color}" data-rm="${esc(x.uid)}" title="${esc(nameOf(x.id))}">
+    return `<div class="slot full" style="--rc:${rarityColor(it)}" data-rm="${esc(x.uid)}" title="${esc(nameOf(x.id))}">
       <img src="${esc(imgUrl(it.img, 128))}" alt="" onerror="this.style.visibility='hidden'"><small>${w >= 0 ? WEARS[w].short : ''}${x.st ? ' ST' : ''}</small></div>`;
   }).join('')}</div>`;
 }
@@ -83,7 +83,7 @@ function slotsHtml(insts, need) {
 function outcomesHtml(outcomes, priceFn, wearFn = () => '') {
   return `<div class="outcomes">${outcomes.map((o) => {
     const it = getItem(o.id);
-    return `<div style="--rc:${RARITIES[it.r].color}"><span title="${esc(nameOf(o.id))}">${esc(nameOf(o.id))}${wearFn(o.id)}</span>
+    return `<div style="--rc:${rarityColor(it)}"><span title="${esc(nameOf(o.id))}">${esc(nameOf(o.id))}${wearFn(o.id)}</span>
       <span class="gold">${money(priceFn(o.id))}</span><b>${pct(o.p)}</b></div>`;
   }).join('')}</div>`;
 }
@@ -226,7 +226,7 @@ function upSlot(x, label, hint, extra = '') {
   const it = getItem(x.id);
   const { weapon, skin } = splitName(it);
   return `<div class="t">${label}</div>${extra}
-    <div class="im" style="--rc:${RARITIES[it.r].color}"><img src="${esc(imgUrl(it.img, 256))}" alt="" onerror="this.style.visibility='hidden'"></div>
+    <div class="im" style="--rc:${rarityColor(it)}"><img src="${esc(imgUrl(it.img, 256))}" alt="" onerror="this.style.visibility='hidden'"></div>
     <div class="w">${esc(weapon)}</div><div class="k">${esc(skin || '★ Ванильный')}</div><div><span class="p">${money(x.price)}</span></div>`;
 }
 

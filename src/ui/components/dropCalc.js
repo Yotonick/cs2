@@ -1,6 +1,6 @@
 // Калькулятор: сколько в среднем открывать кейс, чтобы выбить конкретный предмет, и не дешевле ли купить его на рынке.
 
-import { RARITIES, getItem, imgUrl, splitName } from '../../core/catalog.js';
+import { getItem, imgUrl, splitName, rarityColor } from '../../core/catalog.js';
 import { caseCost, wearPrice } from '../../state/api.js';
 import { itemPrice } from '../../core/pricing.js';
 import { esc, money, openModal } from '../dom.js';
@@ -17,7 +17,7 @@ export function showCalc(c, id, p) {
   const price = w ?? itemPrice({ id, fl: -1 });
   const avg = 1 / p, n50 = opensFor(p, 0.5), n90 = opensFor(p, 0.9);
   const pct = p * 100 >= 1 ? (p * 100).toFixed(2) : (p * 100).toPrecision(2);
-  openModal(`<div class="calc" style="--rc:${RARITIES[it.r].color}">
+  openModal(`<div class="calc" style="--rc:${rarityColor(it)}">
     <img src="${esc(imgUrl(it.img, 256))}" alt="">
     <h3>${esc(weapon)}<br><span>${esc(skin || '★ Ванильный')}</span></h3>
     <div class="cbig"><small>В среднем открыть</small><b>${times(avg)}</b><small>это ${money(avg * cost)}</small></div>
