@@ -2,7 +2,7 @@
 
 import { CALENDAR, WHEEL } from '../../config.js';
 import { activeEvent, eventCase } from '../../core/events.js';
-import { bonusStatus, caseName, claimDaily, claimHourly, findCase, freeCases, happyHour, spinWheel } from '../../state/api.js';
+import { bonusStatus, caseName, claimDaily, claimGoal, claimHourly, findCase, freeCases, goalStatus, happyHour, spinWheel } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { crateArt } from '../components/crate.js';
@@ -35,6 +35,7 @@ export function renderDaily(root) {
   root.innerHTML = `<div class="sec"><h2>Бонусы</h2></div>
     <div id="free"></div>
     <div class="panel"><div class="row spread"><h3 style="margin:0">Календарь</h3><span class="mute" id="calSub"></span></div><div class="cal" id="cal"></div><button class="btn wide" id="calBtn"></button></div>
+    <div id="goal"></div>
     <div class="panel wheelbox">
       <h3>Колесо фортуны</h3>
       <div class="wheel"><div class="disc" id="disc">${wheelSvg()}</div><i class="wptr"></i><i class="hub"></i></div>
@@ -48,6 +49,15 @@ export function renderDaily(root) {
   const drawFree = () => {
     const list = freeCases();
     $('#free', root).innerHTML = list.length ? `<div class="grid" style="margin-bottom:16px">${list.map(freeTile).join('')}</div>` : '';
+  };
+  const drawGoal = () => {
+    const g = goalStatus(), top = g?.tiers[g.tiers.length - 1].n;
+    $('#goal', root).innerHTML = !g ? '' : `<div class="panel goal"><div class="row spread"><h3 style="margin:0">Общая цель недели</h3><span class="mute" style="font-size:13px">До понедельника</span></div>
+      <p class="mute" style="font-size:14px;margin:6px 0 0">Открываем кейсы все вместе. Награды получают те, кто открыл сам хотя бы ${g.min}.</p>
+      <div class="gnum"><b>${g.total.toLocaleString('ru-RU')}</b><span class="mute">из ${top.toLocaleString('ru-RU')} · твоих ${g.mine}</span></div>
+      <div class="prog"><i style="width:${Math.min(1, g.total / top) * 100}%"></i></div>
+      ${g.tiers.map((t) => `<div class="task ${t.claimed ? 'claimed' : ''}"><div class="tx"><b>${t.n.toLocaleString('ru-RU')} кейсов</b><span class="money" style="font-size:13px">${esc(what(t))}</span></div>
+        ${t.claimed ? '<span class="mute ok">Получено</span>' : t.done && !t.ready ? `<span class="mute" style="font-size:13px">Открой ещё ${g.min - g.mine}</span>` : `<button class="btn sm" data-goal="${t.i}" ${t.ready ? '' : 'disabled'}>Забрать</button>`}</div>`).join('')}</div>`;
   };
   const drawTimers = () => {
     const b = bonusStatus();
@@ -77,7 +87,7 @@ export function renderDaily(root) {
       return `<div class="cday ${st} ${c ? 'big' : ''}"><small>День ${i + 1}</small>${c ? `<div class="cpic">${crateArt(c)}</div><b>${esc(c.n)}</b><em>+${money(r.money)}</em>` : `<b>$${r.money}</b>`}${i < got ? '<i class="ck">✓</i>' : ''}</div>`;
     }).join('');
   };
-  const draw = () => { if (spinning) return; drawFree(); drawCal(); drawTimers(); };
+  const draw = () => { if (spinning) return; drawFree(); drawCal(); drawGoal(); drawTimers(); };
 
   root.addEventListener('click', async (e) => {
     try {
@@ -88,6 +98,8 @@ export function renderDaily(root) {
       }
       if (e.target.closest('[data-b="hourly"]')) { const a = await claimHourly(); sfx.coin(); toast(`+${money(a)}`); }
       if (e.target.closest('[data-b="gift"]')) location.hash = 'case/' + eventCase(activeEvent()).id;
+      const gb = e.target.closest('[data-goal]');
+      if (gb) { const r = await claimGoal(+gb.dataset.goal); sfx.coins(); toast(r.box ? `Кейс «${r.box}» твой` : `+${money(r.money)}`, 'gold'); }
       if (e.target.closest('#spin') && !spinning) await spin();
     } catch (err) { sfx.error(); toast(err.message, 'bad'); }
   });
@@ -130,6 +142,6 @@ export function renderDaily(root) {
   const unsub = subscribe(draw);
   const timer = setInterval(drawTimers, 1000);
   let day = bonusStatus().nextStreak + ':' + !!bonusStatus().dailyIn;
-  const dayTimer = setInterval(() => { const d = bonusStatus().nextStreak + ':' + !!bonusStatus().dailyIn; if (d !== day) { day = d; draw(); } }, 5000);
+  const dayTimer = setInterval(() => { const d = bonusStatus().nextStreak + ':' + !!bonusStatus().dailyIn; if (d !== day) { day = d; draw(); } else drawGoal(); }, 5000);
   return () => { unsub(); clearInterval(timer); clearInterval(dayTimer); last?.(); };
 }

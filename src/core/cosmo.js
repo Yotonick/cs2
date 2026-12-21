@@ -13,7 +13,8 @@ export function isOwned(s, kind, id) {
   const it = findCosmo(kind, id);
   if (!it) return false;
   if (s.cosmo.owned[kind]?.includes(id)) return true;
-  if (it.how === 'rank') return s.progress.rank >= it.rank;
+  if (it.how === 'rank') return s.progress.rank >= it.rank || s.progress.prestige > 0; // после престижа открытое за ранги остаётся
+  if (it.how === 'prestige') return s.progress.prestige >= it.prestige;
   if (it.how === 'knives') return s.stats.drops.knives >= it.knives;
   return false;
 }
@@ -22,17 +23,19 @@ export function howText(it) {
   if (it.how === 'buy') return `Купить за $${it.price}`;
   if (it.how === 'rank') return `С ранга ${RANKS.short[it.rank]}`;
   if (it.how === 'knives') return it.knives === 1 ? 'Выбей нож' : `Выбей ${it.knives} ножа`;
+  if (it.how === 'prestige') return `Престиж ${it.prestige}`;
   if (it.how === 'drop') return 'Выпадает из кейсов';
   return 'Выдаёт владелец игры';
 }
 
-// Что видят другие: { f, c, b, t: { text, color }, g: фон профиля, a: [id ачивок в витрине] } — только надетое и открытое
+// Что видят другие: { f, c, b, t: { text, color }, g: фон профиля, a: [id ачивок в витрине], p: престиж } — только надетое и открытое
 export function lookOf(s) {
   const e = s.cosmo.eq, out = {};
   if (e.frame && isOwned(s, 'frame', e.frame)) out.f = e.frame;
   if (e.color && isOwned(s, 'color', e.color)) out.c = e.color;
   if (e.badge && isOwned(s, 'badge', e.badge)) out.b = e.badge;
   if (e.bg && isOwned(s, 'bg', e.bg)) out.g = e.bg;
+  if (s.progress.prestige) out.p = s.progress.prestige;
   const a = achShown(s);
   if (a.length) out.a = a;
   const t = e.tag != null ? s.cosmo.tags[e.tag] : null;

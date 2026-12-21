@@ -1,19 +1,19 @@
 // Хранилище состояния игрока + сохранение в localStorage.
 // На этапе 6 источником правды станет сервер, а это хранилище — кэшем на клиенте.
 
-import { AUTOSELL, ECONOMY, HISTORY_DAYS, NEWS, SAVE_KEY, SEASON, XP } from '../config.js';
+import { AUTOSELL, ECONOMY, GUIDE, HISTORY_DAYS, NEWS, SAVE_KEY, SEASON, XP } from '../config.js';
 import { getItem } from '../core/catalog.js';
 import { dayKey } from '../core/time.js';
 import { rollPattern } from '../core/drop.js';
 import { rankOf } from '../core/progress.js';
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 const fresh = () => ({
   v: SAVE_VERSION,
   savedAt: 0,       // когда сохранено (мс) — чтобы выбрать, какое сохранение новее: локальное или облачное
   balance: ECONOMY.startBalance,
-  inv: [],          // экземпляры предметов { uid, id, fl, st, pat, t, src, fav?, lock?, stickers?: [{ id, slot }], name? }
+  inv: [],          // экземпляры предметов { uid, id, fl, st, pat, t, src, fav?, lock?, stickers?: [{ id, slot }], name?, b? } (b — за сколько достался, для прибыли; null — неизвестно)
   history: [],      // последние дропы { uid, id, fl, st, pat, price, t, caseId }
   days: {},         // открытия по дням { 'ГГГГ-ММ-ДД': { n, got, top: экземпляр с ценой } } — график в истории
   stats: {
@@ -29,6 +29,7 @@ const fresh = () => ({
   // Прогрессия (этап 5): опыт, ранг (уже выданный), ачивки, задания дня, недельный дроп, сезон, промокоды
   progress: {
     xp: 0, rank: 0,
+    prestige: 0,                                     // сколько раз прошёл все ранги заново
     ach: {},                                         // { id: время }
     daily: { day: '', base: {}, claimed: [], bonus: false, swap: null }, // swap — { slot, i }: заменённое задание
     weekTasks: { week: '', base: {}, claimed: [], bonus: false },
@@ -40,6 +41,8 @@ const fresh = () => ({
   pity: { red: 0, own: 0 }, // гарант: сколько потрачено с последней удачи (core/pity.js)
   favCases: [],     // избранные кейсы
   clicker: { power: 0, auto: 0, at: 0, bank: 0 }, // улучшения кликера: уровни, с какого момента копится автодоход, накоплено раньше
+  guide: { got: [], off: false },       // обучение: за какие шаги уже наградили; off — скрыто
+  goal: { week: '', n: 0, got: [] },    // общая цель недели: сколько открыл сам, какие награды забрал
   mines: null,      // начатый раунд { bet, count, open }
   tower: null,      // начатый раунд { bet, level, picks: [{ tile, trap }] }
   battleSets: [],   // сохранённые наборы для батлов [{ name, cases }]
@@ -136,6 +139,12 @@ function migrate(s) {
   // v10 → v11: улучшения кликера, мины и башня — хватает значений по умолчанию
   // v11 → v12: фоны, витрина ачивок, график открытий. График начинаем с того, что помнит история
   if (v < 12) for (const h of s.history) if (h.caseId && getItem(h.id) && h.t) addDay(s, dayKey(h.t), h);
+  // v12 → v13: обучение, престиж, общая цель, цена покупки у предметов (знаем её только для последних дропов)
+  if (v < 13) {
+    s.guide = { got: [], off: s.stats.opened >= GUIDE.skipOpened };
+    const was = new Map(s.history.filter((h) => h.caseId).map((h) => [h.uid, h.price]));
+    for (const x of s.inv) x.b ??= was.get(x.uid) ?? null;
+  }
   if (!hadNews) s.news = [];
   s.v = SAVE_VERSION;
   return s;

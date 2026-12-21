@@ -13,7 +13,7 @@ import { getItem } from '../src/core/catalog.js';
 import { battleSetup, eloDeltas, rollBattle } from '../src/core/battle.js';
 import { marketAt } from '../src/core/market.js';
 import { makeBoost, setLive } from '../src/core/live.js';
-import { dayKey } from '../src/core/time.js';
+import { dayKey, weekKey } from '../src/core/time.js';
 import { uid } from '../src/core/rng.js';
 import { botById, botProfiles, botsOnline, isBotId } from '../src/core/bots.js';
 import * as A from '../src/state/actions.js';
@@ -85,6 +85,20 @@ async function saveLive(env, boosts) {
   await env.DB.prepare(`INSERT INTO settings (key, value) VALUES ('live', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1`).bind(JSON.stringify({ boosts })).run();
   return loadLive(env, true);
 }
+
+// ---------- общая цель недели ----------
+
+// Сколько кейсов открыли все вместе: settings, key = 'goal:<неделя>'
+const goalKey = () => 'goal:' + weekKey();
+async function loadGoal(env) {
+  const r = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(goalKey()).first();
+  const x = { week: weekKey(), n: Number(r?.value) || 0 };
+  A.setGoal(x);
+  return x;
+}
+// Прибавить n к счётчику в settings — в той же транзакции, что и открытие
+const countStmt = (env, key, n, G) => env.DB.prepare(`INSERT INTO settings (key, value) SELECT ?1, CAST(?2 AS TEXT) WHERE ${G}
+  ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + ?2 AS TEXT)`).bind(key, n);
 
 // ---------- лимитка дня ----------
 
@@ -205,7 +219,7 @@ const ACTS = new Set([
   'buyClicker', 'claimAuto', 'crashStart', 'crashPoll', 'crashCashout',
   'claimHourly', 'claimDaily', 'clickBatch', 'setSetting',
   'claimDailyTask', 'claimDailyBonus', 'swapDailyTask', 'claimWeekTask', 'claimWeekBonus', 'spinWheel', 'revealWeekly', 'pickWeekly', 'claimSeasonLevel', 'redeemPromo',
-  'buyCosmo', 'equipCosmo', 'setNick', 'setAchShow', 'claimNews',
+  'buyCosmo', 'equipCosmo', 'setNick', 'setAchShow', 'claimGoal', 'prestige', 'hideGuide', 'claimNews',
 ]);
 
 // ---------- батлы ----------
@@ -305,7 +319,7 @@ async function inventoryOf(env, id) {
   return exclusive(() => {
     useState(migrate(JSON.parse(row.state)));
     return A.tradable().map((x) => ({ x, p: A.priceOf(x) })).sort((a, b) => b.p - a.p).slice(0, 300).map(({ x, p }) => {
-      const { fav, lock, ...inst } = x;
+      const { fav, lock, b, ...inst } = x;
       return { ...inst, price: p };
     });
   });
@@ -412,7 +426,7 @@ async function handle(req, env) {
       if (!mail) return json(req, { owner: u.owner, rev: known, live });
     }
     const out = await withState(env, u.id, null);
-    return json(req, { owner: u.owner, live, limited: await loadLimited(env), rev: out.rev, notices: out.notices, events: out.events, ...(out.changed || known !== out.rev ? { state: publicState(out.state) } : {}) });
+    return json(req, { owner: u.owner, live, goal: await loadGoal(env), limited: await loadLimited(env), rev: out.rev, notices: out.notices, events: out.events, ...(out.changed || known !== out.rev ? { state: publicState(out.state) } : {}) });
   }
 
   // Первый вход онлайн: заводим новое сохранение. С телефона берём только настройки: баланс и предметы оттуда
@@ -423,7 +437,7 @@ async function handle(req, env) {
     Object.assign(s.settings, cleanSettings(b.settings || b.state?.settings));
     await env.DB.prepare(`INSERT INTO states (id, state, rev, tok, updated) VALUES (?, ?, 1, '', ?) ON CONFLICT(id) DO NOTHING`).bind(u.id, JSON.stringify(s), Date.now()).run();
     const out = await withState(env, u.id, null);
-    return json(req, { rev: out.rev, live, limited: await loadLimited(env), notices: out.notices, state: publicState(out.state) });
+    return json(req, { rev: out.rev, live, goal: await loadGoal(env), limited: await loadLimited(env), notices: out.notices, state: publicState(out.state) });
   }
 
   if (path === '/api/act' && m === 'POST') {
@@ -438,6 +452,7 @@ async function handle(req, env) {
       lim.n = Math.max(1, Math.min(5, args[1] | 0));
       if (left < lim.n) throw new HttpError(409, left ? `Осталось только ${left}` : 'Лимитка на сегодня закончилась');
     }
+    if (fn === 'claimGoal') await loadGoal(env);
     const out = await withState(env, u.id, () => A[fn](...args), {
       tag: fn,
       ...(lim ? {
@@ -448,8 +463,7 @@ async function handle(req, env) {
       extra: (G, o) => {
         if (fn !== 'openCase' || !o.result?.drops) return [];
         const rare = o.result.drops.filter(({ inst }) => { const it = getItem(inst.id); return it && it.r >= 2 && it.k !== 3; });
-        const take = lim ? [env.DB.prepare(`INSERT INTO settings (key, value) SELECT ?1, CAST(?2 AS TEXT) WHERE ${G}
-          ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + ?2 AS TEXT)`).bind(lim.key, lim.n)] : [];
+        const take = [countStmt(env, goalKey(), o.result.drops.length, G), ...(lim ? [countStmt(env, lim.key, lim.n, G)] : [])];
         if (!rare.length) return take;
         const now = Date.now();
         return [
@@ -543,7 +557,7 @@ async function handle(req, env) {
     // Онлайн: кто заходил за последние 5 минут + боты «в сети»
     const on = await env.DB.prepare(`SELECT COUNT(*) AS n, (SELECT COUNT(*) FROM friends f JOIN users x ON x.id = f.a AND x.banned = 0
       WHERE f.b = ?2 AND NOT EXISTS (SELECT 1 FROM friends g WHERE g.a = ?2 AND g.b = f.a)) AS freq FROM users WHERE updated > ?1`).bind(Date.now() - 5 * 60 * 1000, u.id).first();
-    return json(req, { rows: results.map((r) => ({ ...r, look: parseLook(r.look), item: JSON.parse(r.item) })), live, limited: await loadLimited(env), online: (on?.n || 0) + botsOnline(), freq: on?.freq || 0 });
+    return json(req, { rows: results.map((r) => ({ ...r, look: parseLook(r.look), item: JSON.parse(r.item) })), live, goal: await loadGoal(env), limited: await loadLimited(env), online: (on?.n || 0) + botsOnline(), freq: on?.freq || 0 });
   }
 
   // --- батлы ---

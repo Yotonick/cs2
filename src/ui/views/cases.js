@@ -8,6 +8,7 @@ import { activeEvent, eventCase } from '../../core/events.js';
 import { bonusStatus, activeBoosts, caseCost, caseFullCost, caseHistory, caseMarketStatus, customCases, favCases, limitedLeft, todayLimited, freeCases, market } from '../../state/api.js';
 import { freeTile } from './daily.js';
 import { crateArt } from '../components/crate.js';
+import { startGuide } from '../components/guide.js';
 import { change } from '../components/chart.js';
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
@@ -86,6 +87,7 @@ export function renderCases(root) {
     .sort((x, y) => (caseMarketStatus(y).status === 'new') - (caseMarketStatus(x).status === 'new'));
 
   root.innerHTML = `
+  <div id="guide"></div>
   <div class="tabs pagetabs" id="kind"><button data-k="cases">Кейсы</button><button data-k="capsules">Капсулы</button></div>
   <div id="kindCases">
     ${freeCases().length ? `<div class="sec"><h2>Твои бесплатные кейсы</h2><a class="sub" href="#daily">Бонусы</a></div><div class="grid" style="margin-bottom:16px">${freeCases().map(freeTile).join('')}</div>` : ''}
@@ -116,6 +118,7 @@ export function renderCases(root) {
   <div class="grid" id="caseGrid"></div>
   <button class="more" id="more">Показать ещё ${DOWN}</button>`;
 
+  startGuide(root.querySelector('#guide'));
   const sortSel = root.querySelector('#sort');
   sortSel.value = sortMode;
 

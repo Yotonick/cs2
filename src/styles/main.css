@@ -1215,3 +1215,31 @@ a.trow,.plinks a{color:var(--ink)}
 @keyframes frFlow{to{background-position:-300% 0}}
 @keyframes frBlink{50%{opacity:.15}}
 @media (prefers-reduced-motion:reduce){.pbg,.pbg::before{animation:none!important}}
+
+/* ---------- этап 10.7: обучение, престиж, общая цель, прибыль, подбор контрактов ---------- */
+.guide{margin-bottom:16px;border-left:4px solid var(--act)}
+.guide .x{width:32px;height:32px;font-size:22px;line-height:1;color:var(--mute);background:none}
+.gnow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 12px}
+.gnow>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.gnow b{font:600 18px var(--cond)}
+.gnow .mute{font-size:14px;line-height:1.35}
+.gnow .btn{flex:0 0 auto}
+.gsteps{display:flex;gap:4px;margin-bottom:8px}
+.gsteps i{flex:1;height:6px;background:rgba(0,0,0,.35)}
+.gsteps i.ok{background:var(--act)}.gsteps i.now{background:var(--teal)}
+.pstar{flex:0 0 auto;margin-left:5px;font:600 13px var(--cond);color:var(--gold);white-space:nowrap}
+.gnum{display:flex;align-items:baseline;gap:8px;margin-top:10px}
+.gnum b{font:600 26px var(--cond)}
+.pnote{font:600 12px var(--body)}
+.ideas{display:grid;gap:6px;margin-bottom:12px}
+.ideas button{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;padding:10px 12px;background:rgba(0,0,0,.22);border-left:4px solid var(--rc);font-size:13px}
+.ideas button:hover{background:rgba(0,0,0,.36)}
+.ideas b{font:600 16px var(--cond)}
+.ideas i{font-style:normal;font-weight:600}
+.ideas small{align-self:center}
+.fr-laurel{--fb:linear-gradient(120deg,#7a5312,#ffe7a3 20%,#c98a1e 40%,#fff6d8 50%,#c98a1e 60%,#ffe7a3 80%,#7a5312);background-size:300% 100%!important;padding:4px!important;animation:frMove 3.5s linear infinite}
+.fr-laurel::before{content:"✦";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);z-index:1;font:700 14px/1 var(--cond);color:#ffe7a3;text-shadow:0 0 3px #000,0 0 3px #000}
+.bg-legend{background:linear-gradient(115deg,transparent 42%,rgba(255,244,205,.5) 50%,transparent 58%) 200% 0/250% 100%,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cpath d='M36 14l5 17 17 5-17 5-5 17-5-17-17-5 17-5z' fill='%23e4ae39' fill-opacity='.28'/%3E%3Cpath d='M0-9L2.500-2.500 9 0 2.500 2.500 0 9M72-9l-2.500 6.500L63 0l6.500 2.500L72 9M0 63l2.500 6.500L9 72H0M72 63l-2.500 6.500L63 72h9' fill='%23e4ae39' fill-opacity='.28'/%3E%3C/svg%3E"),linear-gradient(135deg,#14110a,#4a3510 55%,#1b160b);animation:bgShine 5s ease-in-out infinite}
+@media(max-width:480px){.gnow .btn{padding-left:10px;padding-right:10px;font-size:15px}}
+@media (prefers-reduced-motion:reduce){.fr-laurel{animation:none!important}}
+@media(max-width:340px){.cc .lim+.tm{display:none}}

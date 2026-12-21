@@ -7,7 +7,7 @@ import { outcomeFloat } from '../../core/craft.js';
 import { STICKERS, TRADEUP, UPGRADE } from '../../config.js';
 import {
   capsules, caseCost, craftStickers, priceOf, signTradeup, stickerCraftPreview, targetPrice,
-  tradeupEligible, tradeupPreview, upgrade, upgradeOdds, upgradeTarget, upgradeTargets,
+  tradeupEligible, tradeupIdeas, tradeupPreview, upgrade, upgradeOdds, upgradeTarget, upgradeTargets,
 } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
@@ -110,9 +110,11 @@ function tradeupView(el, covert) {
       <div id="slots"></div>
       <div class="stat-row" id="stats"></div>
       <div class="row" style="margin-bottom:10px">
-        <button class="btn ghost sm" id="auto">Заполнить дешёвыми</button>
+        <button class="btn sm" id="ideasBtn">Подобрать</button>
+        <button class="btn ghost sm" id="auto">Дешёвыми</button>
         <button class="btn ghost sm" id="clear">Очистить</button>
       </div>
+      <div id="ideas"></div>
       <div id="outs"></div>
       <div class="mute" id="err" style="margin:10px 0;font-size:14px"></div>
       <button class="btn big" id="sign" style="width:100%">Подписать контракт</button>
@@ -171,6 +173,21 @@ function tradeupView(el, covert) {
     if (u) { picked[key] = picked[key].filter((x) => x !== u); sfx.click(); draw(); }
   });
   $('#clear', el).addEventListener('click', () => { picked[key] = []; draw(); });
+  // Подбор: до трёх готовых наборов из инвентаря, тап кладёт набор в контракт
+  let ideas = [];
+  const WHY = { profit: 'Выгоднее всего', chance: 'Выше шанс окупиться', cheap: 'Самый дешёвый' };
+  const showIdeas = (on) => {
+    $('#ideas', el).innerHTML = !on ? '' : ideas.length ? `<div class="ideas">${ideas.map((x, i) => `<button data-i="${i}" style="--rc:${RARITIES[x.r].color}">
+        <b>${WHY[x.why]}</b><small class="mute">${esc(RARITIES[x.r].name)}${x.st ? ' · StatTrak™' : ''}</small>
+        <span>Вклад ${money(x.cost)} → в среднем <i class="${x.ev >= x.cost ? 'up' : 'down'}">${money(x.ev)}</i></span><span>Окупится: ${pct(x.win)}</span></button>`).join('')}</div>`
+      : `<div class="mute" style="margin-bottom:10px;font-size:14px">Пока не из чего: нужно ${need} ${covert ? '«Тайных» предметов' : 'предметов одной редкости'} без замка и избранного.</div>`;
+  };
+  $('#ideasBtn', el).addEventListener('click', () => { ideas = tradeupIdeas(covert); sfx.click(); showIdeas(true); });
+  $('#ideas', el).addEventListener('click', (e) => {
+    const x = ideas[e.target.closest('[data-i]')?.dataset.i];
+    if (!x) return;
+    picked[key] = [...x.uids]; sfx.toggle(); showIdeas(false); draw();
+  });
   $('#auto', el).addEventListener('click', () => {
     let cand = candidates().map((x) => ({ x, p: priceOf(x) })).sort((a, b) => a.p - b.p);
     if (!picked[key].length && cand.length) {

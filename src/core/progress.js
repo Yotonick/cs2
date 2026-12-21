@@ -1,7 +1,7 @@
 // Прогрессия: опыт и ранги, ежедневные задания, недельный дроп, пропуск сезона, ачивки.
 // Чистые функции: считают по состоянию игрока и дате, ничего не меняют.
 
-import { ACHIEVEMENTS, DAILY, RANKS, SEASON, WEEKLY, WEEK_TASKS } from '../config.js';
+import { ACHIEVEMENTS, DAILY, GOAL, GUIDE, RANKS, SEASON, WEEKLY, WEEK_TASKS } from '../config.js';
 import { hash01 } from './rng.js';
 export { dayKey, weekKey } from './time.js';
 
@@ -98,6 +98,31 @@ export function swapOptions(s, day) {
   const free = DAILY.pool.map((t, i) => i).filter((i) => !used.has(i));
   const open = free.filter((i) => { const t = DAILY.pool[i]; return m[t.metric] - (base[t.metric] ?? m[t.metric]) < t.n[0]; });
   return open.length ? open : free;
+}
+
+// --- Обучение новичка ---
+
+const guideFacts = (s) => ({
+  open: s.stats.opened > 0, sell: s.stats.earned > 0, daily: s.bonus.dailyAt > 0, wheel: !!s.bonus.wheelDay,
+  game: s.stats.games.bets > 0, upgrade: s.stats.upgrades > 0,
+});
+// Шаги, которые игрок выполнил, но награду ещё не получил
+export function newGuideSteps(s) {
+  if (s.guide.off) return [];
+  const f = guideFacts(s);
+  return GUIDE.steps.filter((x) => f[x.have] && !s.guide.got.includes(x.id));
+}
+export const guideDone = (s) => GUIDE.steps.every((x) => s.guide.got.includes(x.id));
+
+// --- Общая цель недели ---
+
+// total — сколько открыли все вместе (знает сервер)
+export function goalStatusOf(s, week, total) {
+  const g = s.goal.week === week ? s.goal : { n: 0, got: [] };
+  return {
+    total, mine: g.n, min: GOAL.min,
+    tiers: GOAL.tiers.map((t, i) => ({ ...t, i, done: total >= t.n, claimed: g.got.includes(i), ready: total >= t.n && g.n >= GOAL.min && !g.got.includes(i) })),
+  };
 }
 
 // --- Недельный дроп ---
