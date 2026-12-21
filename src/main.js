@@ -1,4 +1,4 @@
-// Точка входа: шапка, роутинг по хэшу (#cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>,
+// Точка входа: шапка, роутинг по хэшу (#cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #daily,
 // #battles, #battles/new, #battle/<id>, #top/<вкладка>, #trade/<вкладка>[/<игрок>]), ивенты, рынок, связь с сервером.
 
 import './styles/main.css';
@@ -13,6 +13,7 @@ import { renderLoadout } from './ui/views/loadout.js';
 import { renderMarket } from './ui/views/market.js';
 import { renderCraft } from './ui/views/craft.js';
 import { renderGames } from './ui/views/games.js';
+import { renderDaily } from './ui/views/daily.js';
 import { renderProfile } from './ui/views/profile.js';
 import { renderBattle, renderBattles } from './ui/views/battles.js';
 import { renderTop } from './ui/views/top.js';
@@ -39,6 +40,7 @@ const ROUTES = {
   craft: renderCraft,
   games: renderGames,
   profile: renderProfile,
+  daily: renderDaily,
   battles: renderBattles,
   battle: renderBattle,
   top: renderTop,

@@ -152,7 +152,7 @@ const ACTS = new Set([
   'signTradeup', 'upgrade', 'applySticker', 'scrapeSticker', 'craftStickers', 'setNameTag', 'removeNameTag',
   'playCoinflip', 'playRoulette', 'crashStart', 'crashPoll', 'crashCashout',
   'claimHourly', 'claimDaily', 'clickBatch', 'setSetting',
-  'claimDailyTask', 'claimDailyBonus', 'revealWeekly', 'pickWeekly', 'claimSeasonLevel', 'redeemPromo',
+  'claimDailyTask', 'claimDailyBonus', 'swapDailyTask', 'claimWeekTask', 'claimWeekBonus', 'spinWheel', 'revealWeekly', 'pickWeekly', 'claimSeasonLevel', 'redeemPromo',
   'buyCosmo', 'equipCosmo', 'setNick', 'claimNews',
 ]);
 

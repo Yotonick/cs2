@@ -4,7 +4,8 @@
 import { CUSTOM, MARKET } from '../../config.js';
 import { CAPSULES, CASES, imgUrl } from '../../core/catalog.js';
 import { activeEvent, eventCase } from '../../core/events.js';
-import { bonusStatus, caseCost, caseHistory, caseMarketStatus, customCases, market } from '../../state/api.js';
+import { bonusStatus, caseCost, caseHistory, caseMarketStatus, customCases, freeCases, market } from '../../state/api.js';
+import { freeTile } from './daily.js';
 import { crateArt } from '../components/crate.js';
 import { change } from '../components/chart.js';
 import { getState } from '../../state/store.js';
@@ -79,6 +80,7 @@ export function renderCases(root) {
   root.innerHTML = `
   <div class="tabs pagetabs" id="kind"><button data-k="cases">Кейсы</button><button data-k="capsules">Капсулы</button></div>
   <div id="kindCases">
+    ${freeCases().length ? `<div class="sec"><h2>Твои бесплатные кейсы</h2><a class="sub" href="#daily">Бонусы</a></div><div class="grid" style="margin-bottom:16px">${freeCases().map(freeTile).join('')}</div>` : ''}
     ${ec ? `<a class="ban" href="#case/${esc(ec.id)}"><span>${esc(ev.title.split(' ')[0])} <em>${esc(ev.title.split(' ').slice(1).join(' ') || 'ивент')}</em></span><img src="${esc(imgUrl(ec.img, 256))}" alt=""></a>
     <div class="sec"><h2>${esc(ev.title)}</h2><span class="sub">до ${new Date(ev.to).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}</span></div>
     <div class="grid">

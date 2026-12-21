@@ -6,7 +6,7 @@ import { getItem } from '../core/catalog.js';
 import { rollPattern } from '../core/drop.js';
 import { rankOf } from '../core/progress.js';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 const fresh = () => ({
   v: SAVE_VERSION,
@@ -28,12 +28,14 @@ const fresh = () => ({
   progress: {
     xp: 0, rank: 0,
     ach: {},                                         // { id: время }
-    daily: { day: '', base: {}, claimed: [], bonus: false },
+    daily: { day: '', base: {}, claimed: [], bonus: false, swap: null }, // swap — { slot, i }: заменённое задание
+    weekTasks: { week: '', base: {}, claimed: [], bonus: false },
     weekly: { week: '', xp0: 0, offers: null, picked: false },
     season: { id: SEASON.id, stars: 0, claimed: [] },
     promo: {},                                       // { хэш кода: время }
   },
-  bonus: { hourlyAt: 0, dailyAt: 0, streak: 0, gifts: {} },
+  bonus: { hourlyAt: 0, dailyAt: 0, streak: 0, gifts: {}, wheelDay: '' }, // streak — какой день календаря забран последним
+  cases: {},        // бесплатные открытия { caseId: сколько } — календарь, колесо, ранги, задания недели
   dex: {},          // какие скины хоть раз были у игрока { itemId: время } — для коллекций
   collections: {},  // забранные награды { caseId: время }
   loadout: { ct: {}, t: {} }, // слот → uid экземпляра
@@ -108,6 +110,7 @@ function migrate(s) {
   s.stats.battles = { ...base.stats.battles, ...s.stats.battles };
   // v5 → v6: батлы (этап 7) — хватает пустого списка по умолчанию
   // v6 → v7: косметика (этап 9) — хватает значений по умолчанию; анонсы: старым игрокам показываем все
+  // v7 → v8: бесплатные кейсы, колесо, задания недели — хватает значений по умолчанию
   if (!hadNews) s.news = [];
   s.v = SAVE_VERSION;
   return s;

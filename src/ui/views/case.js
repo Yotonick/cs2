@@ -63,6 +63,7 @@ export function renderCase(root, [caseId]) {
     <button class="btn big" id="openBtn"></button>
     <div class="sub">
       ${c.event ? `<button class="btn gold" id="giftBtn">Открыть бесплатно</button>` : ''}
+      <button class="btn gold" id="ticketBtn" hidden></button>
       <label class="check"><input type="checkbox" id="fast" ${st.fast ? 'checked' : ''}> Быстрое открытие</label>
       <button class="btn ghost" id="skipBtn" hidden>Пропустить</button>
     </div>
@@ -104,7 +105,7 @@ export function renderCase(root, [caseId]) {
     $('#snd', root).classList.toggle('off', !on);
   });
 
-  const openBtn = $('#openBtn', root), giftBtn = $('#giftBtn', root), skipBtn = $('#skipBtn', root);
+  const openBtn = $('#openBtn', root), giftBtn = $('#giftBtn', root), ticketBtn = $('#ticketBtn', root), skipBtn = $('#skipBtn', root);
 
   const refresh = () => {
     root.querySelectorAll('#count button').forEach((b) => b.classList.toggle('on', +b.dataset.n === count));
@@ -116,6 +117,10 @@ export function renderCase(root, [caseId]) {
       giftBtn.disabled = spinning || !ready;
       giftBtn.textContent = ready ? 'Открыть бесплатно' : 'Бесплатно — завтра';
     }
+    const left = getState().cases[c.id] || 0;
+    ticketBtn.hidden = !left;
+    ticketBtn.disabled = spinning;
+    ticketBtn.textContent = `Открыть бесплатно${left > 1 ? ` (${left})` : ''}`;
   };
   refresh();
 
@@ -129,13 +134,13 @@ export function renderCase(root, [caseId]) {
   $('#fast', root).addEventListener('change', (e) => setSetting('fast', e.target.checked));
   skipBtn.addEventListener('click', () => skips.forEach((f) => f()));
 
-  async function doOpen(free = false) {
+  async function doOpen(how = '') {
     if (spinning) return;
     sfx.unlock();
     let res;
     holdProgress(); // ачивки и ранг — после ленты, чтобы не спойлерить дроп
     try {
-      res = await openCase(c.id, free ? 1 : count, { free });
+      res = await openCase(c.id, how ? 1 : count, { free: how === 'gift', ticket: how === 'ticket' });
     } catch (err) {
       releaseProgress();
       sfx.error();
@@ -163,8 +168,9 @@ export function renderCase(root, [caseId]) {
     setTimeout(releaseProgress, 1200);
   }
 
-  openBtn.addEventListener('click', () => doOpen(false));
-  giftBtn?.addEventListener('click', () => doOpen(true));
+  openBtn.addEventListener('click', () => doOpen());
+  giftBtn?.addEventListener('click', () => doOpen('gift'));
+  ticketBtn.addEventListener('click', () => doOpen('ticket'));
 
   function showResult(drops, maxR) {
     const total = drops.reduce((s, d) => s + d.price, 0);
@@ -205,7 +211,7 @@ export function renderCase(root, [caseId]) {
           close();
         }
         if (a === 'keep') close();
-        if (a === 'again') { close(); doOpen(false); }
+        if (a === 'again') { close(); doOpen(); }
       });
     }, { wide: drops.length > 1 });
     const gem = drops.map((d) => patternInfo(d.inst)).find((p) => p?.cls === 'gem');

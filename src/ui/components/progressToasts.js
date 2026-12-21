@@ -15,7 +15,7 @@ export function releaseProgress() { held = false; pump(); }
 function text(e) {
   if (e.type === 'achs') return `Новые ачивки: ${e.n} · +${money(e.money)}`;
   if (e.type === 'cosmo') return `${e.kind === 'frame' ? 'Выпала рамка' : e.kind === 'color' ? 'Выпал цвет ника' : 'Выпал значок'} «${e.name}»! Надень в Профиль → Стиль`;
-  if (e.type === 'rank') return `Новый ранг: ${RANKS.names[e.rank]} · +${money(e.money)}`;
+  if (e.type === 'rank') return `Новый ранг: ${RANKS.names[e.rank]} · +${money(e.money)}${e.box ? ` и кейс «${e.box}»` : ''}`;
   return `Ачивка «${e.name}» · +${money(e.money)}`;
 }
 
