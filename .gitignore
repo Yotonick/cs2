@@ -7,3 +7,4 @@ dist/
 server/dist/
 server/.wrangler/
 server/.dev.vars
+*.whl

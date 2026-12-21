@@ -15,7 +15,7 @@ import { marketAt } from '../src/core/market.js';
 import { uid } from '../src/core/rng.js';
 import { botById, botProfiles, botsOnline, isBotId } from '../src/core/bots.js';
 import * as A from '../src/state/actions.js';
-import { getState, migrate, useState } from '../src/state/store.js';
+import { cleanSettings, fresh, getState, migrate, useState } from '../src/state/store.js';
 import { checkInitData } from './auth.js';
 
 const ORIGINS = ['https://yotonick.github.io', 'http://localhost:5173', 'http://localhost:4173'];
@@ -151,7 +151,7 @@ const ACTS = new Set([
   'buyListing', 'listItem', 'cancelLot', 'placeOrder', 'cancelOrder', 'processMarket',
   'signTradeup', 'upgrade', 'applySticker', 'scrapeSticker', 'craftStickers', 'setNameTag', 'removeNameTag',
   'playCoinflip', 'playRoulette', 'crashStart', 'crashPoll', 'crashCashout',
-  'claimHourly', 'claimDaily', 'clickBatch', 'setSetting', 'resetProgress',
+  'claimHourly', 'claimDaily', 'clickBatch', 'setSetting',
   'claimDailyTask', 'claimDailyBonus', 'revealWeekly', 'pickWeekly', 'claimSeasonLevel', 'redeemPromo',
   'buyCosmo', 'equipCosmo', 'setNick', 'claimNews',
 ]);
@@ -315,12 +315,13 @@ async function handle(req, env) {
     return json(req, { owner: u.owner, rev: out.rev, notices: out.notices, events: out.events, ...(out.changed || known !== out.rev ? { state: publicState(out.state) } : {}) });
   }
 
-  // Первый вход онлайн: переносим сохранение игрока на сервер (один раз)
+  // Первый вход онлайн: заводим новое сохранение. С телефона берём только настройки: баланс и предметы оттуда
+  // принимать нельзя, их легко подделать (старые игроки уже перенесены, 21.12.2026).
   if (path === '/api/state/import' && m === 'POST') {
     const b = await body(req);
-    if (!b.state || typeof b.state !== 'object' || Array.isArray(b.state)) throw new HttpError(400, 'Неверное сохранение');
-    const s = exclusive(() => JSON.stringify(migrate(JSON.parse(JSON.stringify(b.state, (k, v) => (k.startsWith('_') ? undefined : v))))));
-    await env.DB.prepare(`INSERT INTO states (id, state, rev, tok, updated) VALUES (?, ?, 1, '', ?) ON CONFLICT(id) DO NOTHING`).bind(u.id, await s, Date.now()).run();
+    const s = fresh();
+    Object.assign(s.settings, cleanSettings(b.settings || b.state?.settings));
+    await env.DB.prepare(`INSERT INTO states (id, state, rev, tok, updated) VALUES (?, ?, 1, '', ?) ON CONFLICT(id) DO NOTHING`).bind(u.id, JSON.stringify(s), Date.now()).run();
     const out = await withState(env, u.id, null);
     return json(req, { rev: out.rev, notices: out.notices, state: publicState(out.state) });
   }

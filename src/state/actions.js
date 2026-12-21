@@ -19,14 +19,14 @@ import { activeEvent, eventCase } from '../core/events.js';
 import { customCase, customCases } from '../core/custom.js';
 export { customCases };
 import { casePrice, casePriceRaw, cheapestPrice, itemPrice, openCost, round2 } from '../core/pricing.js';
-import { getState, mutate, resetState } from './store.js';
+import { cleanSettings, getState, mutate } from './store.js';
 import { ACHIEVEMENT_STARS, PROMO, SEASON, WEEKLY, XP } from '../config.js';
 import { RANK_COUNT, achievementList, dailyStatus, dayKey, metrics, newAchievements, rankOf, rankReward, seasonActive, seasonStatus, weekKey, weeklyStatus } from '../core/progress.js';
 import { makeInstance } from '../core/drop.js';
 import { COSMO, NEWS, TRADE } from '../config.js';
 import { checkNick, findCosmo, isOwned, listOf, lookOf } from '../core/cosmo.js';
 
-const today = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD по местному времени
+const today = () => dayKey(); // игровой день, общий для всех (core/time.js)
 
 // --- Прогрессия: общая обёртка для действий ---
 // act(fn): перед действием закрываем прошлый день/неделю (снимок метрик для заданий),
@@ -784,11 +784,9 @@ export async function clickBatch(n) {
 }
 
 export async function setSetting(key, value) {
-  mutate((s) => { s.settings[key] = value; });
-}
-
-export async function resetProgress() {
-  resetState();
+  const clean = cleanSettings({ [key]: value });
+  if (!Object.hasOwn(clean, key)) throw new Error('Нет такой настройки');
+  mutate((s) => { Object.assign(s.settings, clean); });
 }
 
 // --- Прогрессия: ранг, задания, недельный дроп, сезон, ачивки, промокоды ---

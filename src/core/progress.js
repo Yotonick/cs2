@@ -3,6 +3,7 @@
 
 import { ACHIEVEMENTS, DAILY, RANKS, SEASON, WEEKLY } from '../config.js';
 import { hash01 } from './rng.js';
+export { dayKey, weekKey } from './time.js';
 
 // --- Ранги ---
 
@@ -54,8 +55,6 @@ export function metrics(s) {
 
 // --- Ежедневные задания ---
 
-export const dayKey = (d = new Date()) => d.toLocaleDateString('sv'); // YYYY-MM-DD по местному времени
-
 // Задания дня: одинаковые у всех игроков, выбираются по дате
 export function dailyTasks(day) {
   const order = DAILY.pool.map((t, i) => ({ i, k: hash01(`daily:${day}:${i}`) })).sort((a, b) => a.k - b.k);
@@ -81,16 +80,6 @@ export function dailyStatus(s, day) {
 }
 
 // --- Недельный дроп ---
-
-// Неделя по ISO (понедельник — начало), строкой YYYY-Www
-export function weekKey(d = new Date()) {
-  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  const day = t.getUTCDay() || 7;
-  t.setUTCDate(t.getUTCDate() + 4 - day);
-  const y = t.getUTCFullYear();
-  const w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 86400000 + 1) / 7);
-  return `${y}-W${String(w).padStart(2, '0')}`;
-}
 
 export function weeklyStatus(s, week) {
   const w = s.progress.weekly;

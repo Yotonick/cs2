@@ -1,6 +1,7 @@
 // Сезонные ивенты. Ивентовый кейс собирается из существующих скинов по ключевым словам в названии.
 
 import { CASES, ITEMS } from './catalog.js';
+import { dayKey } from './time.js';
 
 export const EVENTS = [
   {
@@ -16,7 +17,7 @@ export const EVENTS = [
 ];
 
 export function activeEvent(now = new Date()) {
-  const d = now.toISOString().slice(0, 10);
+  const d = dayKey(now);
   return EVENTS.find((e) => d >= e.from && d <= e.to) || null;
 }
 
