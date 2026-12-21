@@ -6,7 +6,7 @@ import { getItem } from '../core/catalog.js';
 import { rollPattern } from '../core/drop.js';
 import { rankOf } from '../core/progress.js';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 const fresh = () => ({
   v: SAVE_VERSION,
@@ -37,6 +37,7 @@ const fresh = () => ({
   bonus: { hourlyAt: 0, dailyAt: 0, streak: 0, gifts: {}, wheelDay: '' }, // streak — какой день календаря забран последним
   pity: { red: 0, own: 0 }, // гарант: сколько потрачено с последней удачи (core/pity.js)
   favCases: [],     // избранные кейсы
+  battleSets: [],   // сохранённые наборы для батлов [{ name, cases }]
   cases: {},        // бесплатные открытия { caseId: сколько } — календарь, колесо, ранги, задания недели
   dex: {},          // какие скины хоть раз были у игрока { itemId: время } — для коллекций
   collections: {},  // забранные награды { caseId: время }
@@ -114,6 +115,7 @@ function migrate(s) {
   // v6 → v7: косметика (этап 9) — хватает значений по умолчанию; анонсы: старым игрокам показываем все
   // v7 → v8: бесплатные кейсы, колесо, задания недели — хватает значений по умолчанию
   // v8 → v9: гарант, избранные кейсы и автопродажа — хватает значений по умолчанию
+  // v9 → v10: наборы для батлов — хватает значения по умолчанию
   if (!hadNews) s.news = [];
   s.v = SAVE_VERSION;
   return s;

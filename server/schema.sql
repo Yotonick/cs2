@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS users (
   nick TEXT NOT NULL DEFAULT '',   -- ник из игры (пусто — имя из Telegram)
   look TEXT NOT NULL DEFAULT '{}', -- JSON надетого: { f: рамка, c: цвет, b: значок, t: { text, color } }
   banned INTEGER NOT NULL DEFAULT 0,
+  elo INTEGER NOT NULL DEFAULT 1000, -- рейтинг батлов
+  elo_games INTEGER NOT NULL DEFAULT 0,
   created INTEGER NOT NULL,
   updated INTEGER NOT NULL
 );
@@ -44,7 +46,9 @@ CREATE TABLE IF NOT EXISTS battles (
   status TEXT NOT NULL,            -- open | done | closed
   created INTEGER NOT NULL,
   start_at INTEGER,
-  result TEXT                      -- JSON { rounds, totals, winner, pot }
+  result TEXT,                     -- JSON { rounds, totals, winner, pot, elo }
+  emotes TEXT NOT NULL DEFAULT '[]', -- JSON [{ u: id игрока, e, t }]
+  rematch TEXT                     -- id комнаты реванша
 );
 CREATE INDEX IF NOT EXISTS battles_status ON battles (status, created DESC);
 
@@ -119,3 +123,9 @@ CREATE TABLE IF NOT EXISTS econ (
   plus REAL NOT NULL DEFAULT 0,
   PRIMARY KEY (day, kind, key)
 );
+
+-- Этап 10.4: батлы. Для уже созданной базы (один раз, ДО выкатки воркера):
+--   ALTER TABLE battles ADD COLUMN emotes TEXT NOT NULL DEFAULT '[]';   -- JSON [{ u: id игрока, e, t }]
+--   ALTER TABLE battles ADD COLUMN rematch TEXT;                        -- id комнаты реванша
+--   ALTER TABLE users ADD COLUMN elo INTEGER NOT NULL DEFAULT 1000;
+--   ALTER TABLE users ADD COLUMN elo_games INTEGER NOT NULL DEFAULT 0;

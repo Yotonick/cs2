@@ -1,9 +1,10 @@
-// Лидерборды: #top/<inv|best|knives|battles>. Данные с сервера; тап по игроку — карточка с витриной.
+// Лидерборды: #top/<inv|best|knives|battles|elo>. Данные с сервера; тап по игроку — карточка с витриной.
 
 import { TELEGRAM_BOT } from '../../config.js';
 import { getItem, imgUrl } from '../../core/catalog.js';
 import { isOnline, myBattleId, playerCard, topList } from '../../state/api.js';
 import { itemCard } from '../components/itemCard.js';
+import { eloBadge } from './battles.js';
 import { avatar, nameHtml, rankBadge } from '../components/player.js';
 import { $, esc, money, openModal, toast } from '../dom.js';
 
@@ -12,13 +13,14 @@ const TABS = [
   { id: 'best', name: 'Лучший дроп', col: 'best_price', fmt: money },
   { id: 'knives', name: 'Ножи', col: 'knives', fmt: (n) => `${n} ★` },
   { id: 'battles', name: 'Батлы', col: 'battles_won', fmt: (n) => `${n} побед` },
+  { id: 'elo', name: 'Рейтинг', col: 'elo', fmt: eloBadge },
 ];
 
 
 export function renderTop(root, [tab = 'inv']) {
   const t = TABS.find((x) => x.id === tab) || TABS[0];
   root.innerHTML = `<div class="sec"><h2>Топ игроков</h2></div>
-  <div class="tabs" id="ttabs">${TABS.map((x) => `<button data-t="${x.id}" class="${x.id === t.id ? 'on' : ''}">${x.name}</button>`).join('')}</div>
+  <div class="tabs gtabs" id="ttabs">${TABS.map((x) => `<button data-t="${x.id}" class="${x.id === t.id ? 'on' : ''}">${x.name}</button>`).join('')}</div>
   <div id="tv"><div class="empty">Загружаем…</div></div>`;
   $('#ttabs', root).addEventListener('click', (e) => {
     const b = e.target.closest('[data-t]');
@@ -54,6 +56,7 @@ export function renderTop(root, [tab = 'inv']) {
           <div><small class="mute">Открыто кейсов</small><b>${p.opened}</b></div>
           <div><small class="mute">Ножей</small><b>${p.knives}</b></div>
           <div><small class="mute">Побед в батлах</small><b>${p.battles_won}</b></div>
+          ${p.elo_games ? `<div><small class="mute">Рейтинг батлов</small>${eloBadge(p.elo)}</div>` : ''}
         </div>
         ${p.best_item && getItem(p.best_item.id) ? `<h4>Лучший дроп</h4><div class="items small">${itemCard(p.best_item, { price: p.best_price })}</div>` : ''}
         ${p.showcase.length ? `<h4>Витрина</h4><div class="items small">${p.showcase.filter((x) => getItem(x.id)).map((x) => itemCard(x)).join('')}</div>` : ''}

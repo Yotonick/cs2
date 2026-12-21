@@ -2,7 +2,7 @@
 // classic — у кого сумма дропа больше, тот забирает всё; reverse — наоборот, забирает тот, у кого меньше.
 // Крутится на сервере (server/worker.js), клиент только показывает анимацию. Чистые функции, без DOM.
 
-import { BATTLE } from '../config.js';
+import { BATTLE, ELO } from '../config.js';
 import { getCase } from './catalog.js';
 import { activeEvent, eventCase } from './events.js';
 import { customCase } from './custom.js';
@@ -47,3 +47,19 @@ export function rollBattle(b, market) {
 
 // Сколько длится анимация батла после startAt
 export const battleDuration = (b) => BATTLE.startDelayMs + b.cases.length * BATTLE.roundMs;
+
+// Рейтинг: победитель играет «матч» с каждым живым соперником. players: [{ id, bot, elo }] → { id: изменение }
+export function eloDeltas(players, winner) {
+  const w = players[winner], out = {};
+  const rivals = players.filter((p, i) => i !== winner && !p.bot);
+  if (w.bot || !rivals.length) return out;
+  out[w.id] = 0;
+  for (const p of rivals) {
+    const expected = 1 / (1 + Math.pow(10, ((p.elo ?? ELO.start) - (w.elo ?? ELO.start)) / 400));
+    const d = Math.max(1, Math.round((ELO.k * (1 - expected)) / Math.sqrt(rivals.length)));
+    out[p.id] = -d;
+    out[w.id] += d;
+  }
+  return out;
+}
+export const leagueOf = (elo) => ELO.leagues.reduce((a, l) => (elo >= l.from ? l : a), ELO.leagues[0]);

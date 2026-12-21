@@ -78,6 +78,8 @@ const wrap = (fn) => (...args) => (server ? call(fn, args) : A[fn](...args));
 export const openCase = wrap('openCase');
 export const sell = wrap('sell');
 export const toggleFavCase = wrap('toggleFavCase');
+export const saveBattleSet = wrap('saveBattleSet');
+export const deleteBattleSet = wrap('deleteBattleSet');
 export const toggleFav = wrap('toggleFav');
 export const toggleLock = wrap('toggleLock');
 export const equip = wrap('equip');
@@ -248,6 +250,13 @@ export const playerCard = (id) => req('/api/user/' + Number(id));
 export const myBattleId = () => tgUser?.id || 0;
 export const battleCost = (cases) => battleSetup({ cases, size: BATTLE.sizes[0], mode: BATTLE.modes[0] }, A.market()).cost;
 export const battleList = async () => (await req('/api/battles')).rows;
+export const battleHistory = () => req('/api/battles/history');
+export const battleRating = () => req('/api/battles/rating');
+// Во время и после батла: { emotes: новые после after, rematch, t } — лёгкий ответ без раундов
+export const battleLive = (id, after) => req(`/api/battles/${encodeURIComponent(id)}/live?after=${Number(after) || 0}`);
+export const battleEmote = (id, e) => req(`/api/battles/${encodeURIComponent(id)}/emote`, { method: 'POST', body: { e } });
+// Реванш: → { battle, created } — новая комната с теми же кейсами или та, что соперник уже открыл
+export async function battleRematch(id) { const r = apply(await req(`/api/battles/${encodeURIComponent(id)}/rematch`, { method: 'POST', body: {} })); return { battle: r.battle, created: !!r.created }; }
 export const battleGet = (id) => req('/api/battles/' + encodeURIComponent(id));
 
 async function battleCall(path, body) {

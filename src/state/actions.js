@@ -11,7 +11,8 @@ import { stickerCraftCheck, stickerCraftRoll, tradeupCheck, tradeupRoll, upgrade
 import { coinflip as flip, crashMult, crashPoint, rouletteSpin, scratchTicket } from '../core/games.js';
 import { CAPSULES, CASES, ITEMS, collectionItems, getCase, getItem, itemCase, slotOf, slotSides, wearRange } from '../core/catalog.js';
 import { isLuckyDrop, pityKind, pityLeft, pityNext } from '../core/pity.js';
-import { FAV_CASES_MAX, LIMITED } from '../config.js';
+import { BATTLE, FAV_CASES_MAX, LIMITED } from '../config.js';
+import { battleCase } from '../core/battle.js';
 import { instanceFromSeed, instanceInWear, rollCase, rollLucky } from '../core/drop.js';
 import { caseMultHistory, caseStatus, itemMultHistory, listingSeeds, lotChance, marketAt, orderChance, recentEvents, tickOf } from '../core/market.js';
 import { rand, uid as newUid } from '../core/rng.js';
@@ -1165,6 +1166,21 @@ function giveItems(s, items = [], money = 0, src = null) {
 // Получить предметы и деньги (сторона обмена)
 export function receiveItems(items, money, src) {
   act((s) => giveItems(s, items, money, src));
+}
+
+// Наборы кейсов для батлов
+export async function saveBattleSet(name, cases) {
+  name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+  if (!name) throw new Error('Назови набор');
+  if (!Array.isArray(cases) || !cases.length || cases.length > BATTLE.maxRounds) throw new Error('Добавь кейсы в набор');
+  cases = cases.map(String);
+  if (cases.some((id) => !battleCase(id))) throw new Error('Кейс не найден');
+  const old = getState().battleSets.filter((x) => x.name !== name); // то же имя — заменяем
+  if (old.length >= BATTLE.maxSets) throw new Error(`Не больше ${BATTLE.maxSets} наборов`);
+  mutate((s) => { s.battleSets = [...old, { name, cases }]; });
+}
+export async function deleteBattleSet(name) {
+  mutate((s) => { s.battleSets = s.battleSets.filter((x) => x.name !== String(name)); });
 }
 
 // Списать вход в батл

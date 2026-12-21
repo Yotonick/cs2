@@ -8,9 +8,9 @@
 // Другим игрокам вещи и деньги приходят через inbox: их забирает следующий запрос получателя.
 // Сборка: npm run server:build → server/dist/worker.js. Выкатка описана в docs/SERVER.md.
 
-import { BATTLE, COSMO, LEADERBOARD, LIMITED, TRADE } from '../src/config.js';
+import { BATTLE, COSMO, ELO, LEADERBOARD, LIMITED, TRADE } from '../src/config.js';
 import { getItem } from '../src/core/catalog.js';
-import { battleSetup, rollBattle } from '../src/core/battle.js';
+import { battleSetup, eloDeltas, rollBattle } from '../src/core/battle.js';
 import { marketAt } from '../src/core/market.js';
 import { makeBoost, setLive } from '../src/core/live.js';
 import { dayKey } from '../src/core/time.js';
@@ -198,7 +198,7 @@ const reply = (req, out, extra = {}) => json(req, {
 
 // Действия, которые клиент может вызвать (всё остальное — только чтение, его клиент считает сам)
 const ACTS = new Set([
-  'openCase', 'toggleFavCase', 'sell', 'toggleFav', 'toggleLock', 'equip', 'unequip', 'claimCollection',
+  'openCase', 'toggleFavCase', 'saveBattleSet', 'deleteBattleSet', 'sell', 'toggleFav', 'toggleLock', 'equip', 'unequip', 'claimCollection',
   'buyListing', 'listItem', 'cancelLot', 'placeOrder', 'cancelOrder', 'processMarket',
   'signTradeup', 'upgrade', 'applySticker', 'scrapeSticker', 'craftStickers', 'setNameTag', 'removeNameTag',
   'playCoinflip', 'playRoulette', 'playScratch', 'crashStart', 'crashPoll', 'crashCashout',
@@ -211,7 +211,7 @@ const ACTS = new Set([
 
 const parseBattle = (r) => r && ({
   id: r.id, creator: r.creator, cases: JSON.parse(r.cases), size: r.size, mode: r.mode, cost: r.cost,
-  players: JSON.parse(r.players), status: r.status, created: r.created, startAt: r.start_at, result: r.result ? JSON.parse(r.result) : null,
+  players: JSON.parse(r.players), status: r.status, created: r.created, startAt: r.start_at, result: r.result ? JSON.parse(r.result) : null, rematch: r.rematch || null,
 });
 
 const getBattle = async (env, id) => parseBattle(await env.DB.prepare('SELECT * FROM battles WHERE id = ?').bind(id).first());
@@ -225,10 +225,15 @@ function inboxInsert(env, rows, where) {
 }
 
 // Новый список игроков: если комната заполнилась — разыгрываем
-function fill(b, players) {
+async function fill(env, b, players) {
   if (players.length < b.size) return { players, status: 'open', startAt: null, result: null };
   const now = Date.now();
-  return { players, status: 'done', startAt: now + BATTLE.startDelayMs, result: rollBattle({ ...b, players }, marketAt(now)) };
+  const result = rollBattle({ ...b, players }, marketAt(now));
+  const ids = players.filter((p) => !p.bot).map((p) => Number(p.id));
+  const { results } = await env.DB.prepare(`SELECT id, elo FROM users WHERE id IN (${ids.join(',')})`).all();
+  const elo = new Map(results.map((x) => [x.id, x.elo]));
+  result.elo = eloDeltas(players.map((p) => ({ ...p, elo: elo.get(p.id) })), result.winner);
+  return { players, status: 'done', startAt: now + BATTLE.startDelayMs, result };
 }
 
 // Что записать, когда комната заполнилась: итоги каждому живому игроку (к концу анимации) и победу в топ.
@@ -247,6 +252,7 @@ function battleDoneStmts(env, b, f) {
     }, end]), guard));
   }
   const w = f.players[winner];
+  for (const [id, d] of Object.entries(f.result.elo || {})) out.push(env.DB.prepare(`UPDATE users SET elo = MAX(${ELO.min}, elo + ?), elo_games = elo_games + 1 WHERE id = ? AND ${guard}`).bind(d, Number(id)));
   if (!w.bot) out.push(env.DB.prepare(`UPDATE users SET battles_won = battles_won + 1 WHERE id = ? AND ${guard}`).bind(w.id));
   return out;
 }
@@ -267,6 +273,9 @@ async function expireBattles(env) {
 }
 
 const me = (u) => ({ id: u.id, name: u.name, photo: u.photo, bot: false, look: u.look });
+
+const insertBattle = (env, id, u, s, G) => env.DB.prepare(`INSERT INTO battles (id, creator, cases, size, mode, cost, players, status, created) SELECT ?, ?, ?, ?, ?, ?, ?, 'open', ? WHERE ${G}`)
+  .bind(id, u.id, JSON.stringify(s.cases), s.size, s.mode, s.cost, JSON.stringify([me(u)]), Date.now());
 
 // ---------- обмен ----------
 
@@ -444,10 +453,10 @@ async function handle(req, env) {
   // --- топ и игроки ---
 
   if (path === '/api/top' && m === 'GET') {
-    const col = { inv: 'inv_value', best: 'best_price', knives: 'knives', battles: 'battles_won' }[url.searchParams.get('by')] || 'inv_value';
-    const { results } = await env.DB.prepare(`SELECT id, name, nick, look, photo, rank, inv_value, best_price, best_item, knives, battles_won FROM users
-      WHERE ${col} > 0 ORDER BY ${col} DESC LIMIT ?`).bind(LEADERBOARD.size).all();
-    const mine = await env.DB.prepare(`SELECT ${col} AS v, (SELECT COUNT(*) FROM users WHERE ${col} > (SELECT ${col} FROM users WHERE id = ?1)) + 1 AS place FROM users WHERE id = ?1`).bind(u.id).first();
+    const col = { inv: 'inv_value', best: 'best_price', knives: 'knives', battles: 'battles_won', elo: 'elo' }[url.searchParams.get('by')] || 'inv_value';
+    const { results } = await env.DB.prepare(`SELECT id, name, nick, look, photo, rank, inv_value, best_price, best_item, knives, battles_won, elo FROM users
+      WHERE ${col === 'elo' ? 'elo_games' : col} > 0 ORDER BY ${col} DESC LIMIT ?`).bind(LEADERBOARD.size).all();
+    const mine = await env.DB.prepare(`SELECT ${col === 'elo' ? 'CASE WHEN elo_games > 0 THEN elo ELSE 0 END' : col} AS v, (SELECT COUNT(*) FROM users WHERE ${col === 'elo' ? 'elo_games > 0 AND ' : ''}${col} > (SELECT ${col} FROM users WHERE id = ?1)) + 1 AS place FROM users WHERE id = ?1`).bind(u.id).first();
     // Боты стоят в топе вместе с игроками (core/bots.js)
     const bots = botProfiles().filter((b) => b[col] > 0);
     if (mine) mine.place += bots.filter((b) => b[col] > mine.v).length;
@@ -474,7 +483,7 @@ async function handle(req, env) {
   }
   if (um && m === 'GET') {
     if (um[2]) return json(req, { items: await inventoryOf(env, Number(um[1])) });
-    const r = await env.DB.prepare('SELECT id, name, nick, look, username, photo, rank, inv_value, best_price, best_item, knives, opened, showcase, battles_won FROM users WHERE id = ?')
+    const r = await env.DB.prepare('SELECT id, name, nick, look, username, photo, rank, inv_value, best_price, best_item, knives, opened, showcase, battles_won, elo, elo_games FROM users WHERE id = ?')
       .bind(Number(um[1])).first();
     if (!r) throw new HttpError(404, 'Игрок не найден');
     return json(req, { ...pub(r), best_item: r.best_item ? JSON.parse(r.best_item) : null, showcase: JSON.parse(r.showcase) });
@@ -496,6 +505,73 @@ async function handle(req, env) {
       ORDER BY created DESC LIMIT ?2`).bind(Date.now() - 10 * 60 * 1000, BATTLE.listSize).all();
     return json(req, { rows: results.map(parseBattle) });
   }
+  // Мои сыгранные батлы (итог показываем только после конца анимации)
+  if (path === '/api/battles/history' && m === 'GET') {
+    const now = Date.now();
+    const { results } = await env.DB.prepare(`SELECT * FROM battles WHERE status = 'done' AND EXISTS (SELECT 1 FROM json_each(battles.players) p WHERE json_extract(p.value, '$.id') = ?1)
+      ORDER BY created DESC LIMIT ?2`).bind(u.id, BATTLE.historySize).all();
+    const rows = results.map(parseBattle).filter((b) => b.startAt + b.cases.length * BATTLE.roundMs <= now).map((b) => {
+      const { totals, winner, pot, elo } = b.result;
+      return { id: b.id, cases: b.cases, mode: b.mode, cost: b.cost, players: b.players, startAt: b.startAt, totals, winner, pot, elo: elo?.[u.id] ?? null };
+    });
+    return json(req, { rows });
+  }
+  if (path === '/api/battles/rating' && m === 'GET') {
+    return json(req, await env.DB.prepare(`SELECT elo, elo_games AS games, battles_won AS won FROM users WHERE id = ?`).bind(u.id).first());
+  }
+  const lm = path.match(/^\/api\/battles\/([\w-]+)\/(live|emote|rematch)$/);
+  if (lm) {
+    const row = await env.DB.prepare(`SELECT id, players, status, start_at, cases, emotes, rematch FROM battles WHERE id = ?`).bind(lm[1]).first();
+    if (!row) throw new HttpError(404, 'Батл не найден');
+    const players = JSON.parse(row.players), emotes = JSON.parse(row.emotes || '[]'), now = Date.now();
+    const end = (row.start_at || now) + JSON.parse(row.cases).length * BATTLE.roundMs;
+    const inRoom = players.some((p) => p.id === u.id);
+    if (lm[2] === 'live' && m === 'GET') {
+      const after = Number(url.searchParams.get('after')) || 0;
+      return json(req, { emotes: emotes.filter((x) => x.t > after), rematch: row.rematch || null, t: now });
+    }
+    if (m !== 'POST') throw new HttpError(405, 'Метод не поддерживается');
+    if (!inRoom) throw new HttpError(403, 'Только для участников батла');
+    if (lm[2] === 'emote') {
+      const { e } = await body(req);
+      if (!BATTLE.emotes.includes(e)) throw new HttpError(400, 'Нет такой эмоции');
+      if (row.status === 'closed' || now > end + BATTLE.chatMs) throw new HttpError(409, 'Батл уже закончился');
+      const mine = emotes.filter((x) => x.u === u.id).at(-1);
+      if (mine && now - mine.t < BATTLE.emoteGapMs) throw new HttpError(429, 'Не так быстро');
+      const one = { u: u.id, e, t: now };
+      // Дописываем на стороне базы: два игрока могут нажать одновременно. Храним последние 40
+      await env.DB.prepare(`UPDATE battles SET emotes = json_insert(CASE WHEN json_array_length(emotes) >= 40 THEN json_remove(emotes, '$[0]') ELSE emotes END, '$[#]', json(?)) WHERE id = ?`)
+        .bind(JSON.stringify(one), row.id).run();
+      return json(req, one);
+    }
+    // Реванш: первый нажавший открывает комнату с теми же кейсами, остальные попадают в неё же
+    if (row.status !== 'done' || now < end) throw new HttpError(409, 'Батл ещё не закончился');
+    if (now > end + BATTLE.rematchMs) throw new HttpError(409, 'Поздно для реванша, создай новый батл');
+    const existing = async () => {
+      const x = await env.DB.prepare('SELECT n.* FROM battles b JOIN battles n ON n.id = b.rematch WHERE b.id = ?').bind(row.id).first();
+      return x && x.status !== 'closed' ? parseBattle(x) : null;
+    };
+    const ready = await existing();
+    if (ready) return json(req, { battle: ready, created: false });
+    const old = await getBattle(env, row.id);
+    let setup;
+    try { setup = battleSetup(old, marketAt(now)); } catch (e) { throw new HttpError(400, e.message); }
+    const id = uid().slice(-10);
+    let out;
+    try {
+      out = await withState(env, u.id, () => A.payBattle(setup.cost), {
+        tag: 'battle',
+        cond: { sql: '(SELECT rematch FROM battles WHERE id = ?) IS ?', binds: [row.id, row.rematch] },
+        condMsg: 'Соперник успел раньше',
+        extra: (G) => [insertBattle(env, id, u, setup, G), env.DB.prepare(`UPDATE battles SET rematch = ? WHERE id = ? AND ${G}`).bind(id, row.id)],
+      });
+    } catch (e) {
+      const other = e.status === 409 && await existing();
+      if (other) return json(req, { battle: other, created: false });
+      throw e;
+    }
+    return reply(req, out, { battle: await getBattle(env, id), created: true });
+  }
   if (path === '/api/battles' && m === 'POST') {
     const b = await body(req);
     let setup;
@@ -503,8 +579,7 @@ async function handle(req, env) {
     const id = uid().slice(-10);
     const out = await withState(env, u.id, () => A.payBattle(setup.cost), {
       tag: 'battle',
-      extra: (G) => [env.DB.prepare(`INSERT INTO battles (id, creator, cases, size, mode, cost, players, status, created) SELECT ?, ?, ?, ?, ?, ?, ?, 'open', ? WHERE ${G}`)
-        .bind(id, u.id, JSON.stringify(setup.cases), setup.size, setup.mode, setup.cost, JSON.stringify([me(u)]), Date.now())],
+      extra: (G) => [insertBattle(env, id, u, setup, G)],
     });
     return reply(req, out, { battle: await getBattle(env, id) });
   }
@@ -527,7 +602,7 @@ async function handle(req, env) {
 
     if (act === 'join') {
       if (inRoom) return json(req, { battle: b });
-      const f = fill(b, [...b.players, me(u)]);
+      const f = await fill(env, b, [...b.players, me(u)]);
       const out = await withState(env, u.id, () => A.payBattle(b.cost), {
         tag: 'battle',
         cond: { sql: `(SELECT players FROM battles WHERE id = ? AND status = 'open') = ?`, binds: [b.id, oldPlayers] },
@@ -541,7 +616,7 @@ async function handle(req, env) {
       const taken = new Set(b.players.map((p) => p.name));
       const free = BATTLE.bots.filter((n) => !taken.has(n));
       const bots = Array.from({ length: b.size - b.players.length }, (_, i) => ({ id: -(i + 1), name: free[i] || `bot_${i + 1}`, photo: '', bot: true }));
-      const f = fill(b, [...b.players, ...bots]);
+      const f = await fill(env, b, [...b.players, ...bots]);
       const res = await env.DB.batch([save(f), ...battleDoneStmts(env, b, f)]);
       if (!res[0].meta.changes) throw new HttpError(409, 'Комната уже изменилась, попробуй ещё раз');
       return json(req, { battle: await getBattle(env, b.id) });
