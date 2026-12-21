@@ -1023,3 +1023,36 @@ nav .navmore{display:none}
 .npics{display:flex;justify-content:center;gap:6px}
 .npics img{width:30%;max-width:110px;object-fit:contain}
 .npics img:nth-child(2){transform:scale(1.2)}
+
+/* ---------- ивенты: полоса под лентой ---------- */
+.boosts{position:relative;z-index:1;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;background:#1d2025}
+.boosts[hidden]{display:none}
+.bst{color:var(--ink);flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:6px 14px;background:#5a3f12;border-bottom:3px solid var(--gold);font:600 15px var(--cond);white-space:nowrap}
+.bst i{font-style:normal}.bst span{color:#f2dcae;font-variant-numeric:tabular-nums}
+.bst.xp{background:var(--teal-bg);border-color:var(--teal)}.bst.xp span{color:#c9eef3}
+.bst.luck{background:var(--act-bg);border-color:var(--act)}.bst.luck span{color:#bfeccd}
+.bonuses .bonus.happy{border-left-color:var(--act)}
+.openrow s,.cc .pr s{opacity:.6;font-weight:400}
+
+/* ---------- админка: вкладки и инструменты ---------- */
+.atabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:12px}
+@media(max-width:720px){.atabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.atabs a{color:var(--ink);display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 4px;background:var(--panel4);border:2px solid var(--line2);font:600 15px var(--cond);text-transform:uppercase}
+.atabs a.on{background:var(--teal-bg);border-color:var(--teal-line);color:var(--teal)}
+.fl,.gform label{display:flex;flex-direction:column;gap:4px;margin-top:12px;font-size:14px}
+.fl select,.gform input{width:100%;min-width:0}
+.prow.b3{grid-template-columns:minmax(0,1fr) auto auto}
+.etab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.etab th,.etab td{padding:7px 4px;text-align:right;border-top:1px solid var(--line)}
+.etab th{border:0;color:var(--mute);font-weight:500;font-size:12px}
+.etab td:first-child{text-align:left}.etab .tot td{font-weight:700}
+#av .stats+.panel{margin-top:12px}
+.glist{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.gform{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}
+.gform .btn{margin-top:8px}
+@media(max-width:440px){.gform{grid-template-columns:112px minmax(0,1fr);gap:10px}}
+#adm details.panel{margin-top:12px}
+#adm details summary{cursor:pointer;font:600 18px var(--cond);text-transform:uppercase;min-height:28px}
+#adm details[open] summary{margin-bottom:8px}
+.atr{padding:10px 0;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.ltop .tnm{flex-wrap:wrap}.ltop .lk{flex-basis:100%;white-space:normal}

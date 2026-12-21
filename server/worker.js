@@ -12,6 +12,8 @@ import { BATTLE, COSMO, LEADERBOARD, TRADE } from '../src/config.js';
 import { getItem } from '../src/core/catalog.js';
 import { battleSetup, rollBattle } from '../src/core/battle.js';
 import { marketAt } from '../src/core/market.js';
+import { makeBoost, setLive } from '../src/core/live.js';
+import { dayKey } from '../src/core/time.js';
 import { uid } from '../src/core/rng.js';
 import { botById, botProfiles, botsOnline, isBotId } from '../src/core/bots.js';
 import * as A from '../src/state/actions.js';
@@ -65,6 +67,39 @@ async function body(req) {
 // Клиенту не отдаём поля с «_» (точка краша и т.п.)
 const publicState = (s) => JSON.parse(JSON.stringify(s, (k, v) => (k.startsWith('_') ? undefined : v)));
 
+// ---------- ивенты ----------
+
+// Что запущено из админки. Каждый изолят перечитывает раз в 10 секунд, чтобы не ходить в базу на каждый запрос
+let live = { boosts: [] }, liveAt = 0;
+async function loadLive(env, force = false) {
+  if (force || Date.now() - liveAt > 10000) {
+    const r = await env.DB.prepare(`SELECT value FROM settings WHERE key = 'live'`).first();
+    live = r ? JSON.parse(r.value) : { boosts: [] };
+    liveAt = Date.now();
+    setLive(live);
+  }
+  return live;
+}
+async function saveLive(env, boosts) {
+  boosts = boosts.filter((b) => b.until > Date.now());
+  await env.DB.prepare(`INSERT INTO settings (key, value) VALUES ('live', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1`).bind(JSON.stringify({ boosts })).run();
+  return loadLive(env, true);
+}
+
+// ---------- экономика ----------
+
+// Что действие сделало с деньгами → строки таблицы econ. a, b — баланс и бонусы до и после.
+function econRows(tag, a, b, result) {
+  const cents = (x) => Math.round(x * 100) / 100;
+  const bonus = cents(b.bonus - a.bonus), main = cents(b.balance - a.balance - bonus), rows = [];
+  if (main) rows.push(['flow', tag, 1, main < 0 ? -main : 0, main > 0 ? main : 0]);
+  if (bonus) rows.push(['flow', /^(claim|spin|promo|redeem)/.test(tag) ? tag : 'rewards', 1, 0, bonus]); // rewards — ранги и ачивки посреди другого действия
+  if (tag === 'openCase' && result?.cost) rows.push(['case', String(result.caseId).slice(0, 64), result.drops.length, result.cost, cents(result.drops.reduce((s, d) => s + d.price, 0))]);
+  return rows;
+}
+const econStmt = (env, rows, G) => env.DB.prepare(`INSERT INTO econ (day, kind, key, n, minus, plus) SELECT * FROM (VALUES ${rows.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')}) WHERE ${G}
+  ON CONFLICT(day, kind, key) DO UPDATE SET n = n + excluded.n, minus = minus + excluded.minus, plus = plus + excluded.plus`).bind(...rows.flatMap((x) => [dayKey(), ...x]));
+
 // ---------- состояние игрока ----------
 
 // Действия выполняются по одному на изолят: модуль store хранит одно «текущее» состояние
@@ -80,6 +115,7 @@ const parseInbox = (rows) => rows.map((r) => ({ id: r.id, kind: r.kind, payload:
 /**
  * Выполнить fn над состоянием игрока и сохранить.
  * opts.cond   — { sql, binds }: дополнительное условие к сохранению (например, «комната ещё открыта»); не выполнилось → 409
+ * opts.tag    — имя действия для статистики экономики
  * opts.extra  — (G, out) => [statements]: что ещё записать в той же транзакции; G — SQL-условие «наше сохранение прошло»
  * → { result, events, notices, state, rev, changed }
  */
@@ -98,12 +134,15 @@ async function withState(env, id, fn, opts = {}) {
       const notices = inbox.length ? A.applyInbox(inbox) : [];
       if (isOwner(env, id)) A.ensureOwnerPerks();
       const mid = JSON.stringify(getState());
+      const purse = () => ({ balance: getState().balance, bonus: getState().stats.bonusEarned });
+      const before = purse();
       let result, error = null;
       try { result = fn ? await fn() : undefined; } catch (e) { error = e; }
       const events = A.takeProgressEvents();
       const end = error ? mid : JSON.stringify(getState());
+      const econ = error || !opts.tag ? [] : econRows(opts.tag, before, purse(), result);
       if (error) useState(JSON.parse(mid));
-      return { result, error, events, notices, json: end, changed: end !== start, profile: A.publicProfile(), state: getState() };
+      return { result, error, econ, events, notices, json: end, changed: end !== start, profile: A.publicProfile(), state: getState() };
     });
     if (out.error && !inbox.length) throw out.error;
 
@@ -121,9 +160,10 @@ async function withState(env, id, fn, opts = {}) {
       env.DB.prepare(`UPDATE states SET state = ?, rev = rev + 1, tok = ?, updated = ? WHERE id = ? AND rev = ?${cond ? ' AND ' + cond.sql : ''}`)
         .bind(out.json, tok, now, id, row.rev, ...(cond ? cond.binds : [])),
       ...(inbox.length ? [env.DB.prepare(`DELETE FROM inbox WHERE id IN (${inbox.map((x) => Number(x.id)).join(',')}) AND ${G}`)] : []),
-      env.DB.prepare(`UPDATE users SET rank = ?, inv_value = ?, best_price = ?, best_item = ?, knives = ?, opened = ?, showcase = ?, nick = ?, look = ?, updated = ? WHERE id = ? AND ${G}`)
+      env.DB.prepare(`UPDATE users SET rank = ?, inv_value = ?, best_price = ?, best_item = ?, knives = ?, opened = ?, showcase = ?, nick = ?, look = ?, updated = ${opts.skipInbox ? 'MAX(updated, ? * 0)' : '?'} WHERE id = ? AND ${G}`)
         .bind(p.rank | 0, p.invValue, p.bestPrice, p.best ? JSON.stringify(p.best) : null, p.knives | 0, p.opened | 0, JSON.stringify(p.showcase),
           p.nick || '', JSON.stringify(p.look || {}), now, id),
+      ...(out.econ.length ? [econStmt(env, out.econ, G)] : []),
       ...extra,
     ];
     const res = await env.DB.batch(stmts);
@@ -287,9 +327,30 @@ function adminNote(b) {
     case 'revoke': return { icon: '📦', title: `У тебя забрали ${KIND_ACC[b.kind] || 'награду'} «${cosmoName(b.kind, b.id)}»` };
     case 'tag': return { icon: '🏷', title: `Тебе выдали тег ${String(b.text || '').trim().toUpperCase().slice(0, 8)}` };
     case 'untag': return { icon: '🏷', title: `Тег ${String(b.text || '').toUpperCase()} снят` };
+    case 'item': return { icon: '🔫', title: `Тебе выдали ${b.itemName}` };
+    case 'take': return { icon: '📦', title: `У тебя забрали ${b.itemName}` };
+    case 'case': return { icon: '📦', title: `Тебе подарили кейс «${b.caseName}»${b.n > 1 ? ` ×${Math.floor(b.n)}` : ''}` };
     case 'nick': return { icon: '✏️', title: b.nick ? `Твой ник теперь «${String(b.nick).trim()}»` : 'Твой ник сброшен на имя из Telegram' };
     default: return { icon: '✉️', title: 'Сообщение от разработчика' };
   }
+}
+
+const itemName = (inst) => { const it = getItem(inst.id); return `${inst.st ? 'StatTrak™ ' : ''}${it.n}${it.ph ? ` (${it.ph})` : ''}`; };
+
+// Кому уходит рассылка
+const GROUPS = {
+  all: '1',
+  new: 'created > ?1 - 604800000',
+  sleep: 'updated < ?1 - 604800000',
+  top: 'id IN (SELECT id FROM users ORDER BY inv_value DESC LIMIT 10)',
+};
+const BATCH = 25; // игроков за один запрос: у Cloudflare ограничено число обращений наружу
+
+// Сумма слива по видам: сохранённое в состоянии + мини-игры за всё время
+function lossOf(lost, games) {
+  const { since = 0, ...by } = lost || {};
+  if (games) by.game = Math.round((games.wagered - games.won) * 100) / 100;
+  return { since, by, total: Math.round(Object.values(by).reduce((a, x) => a + x, 0) * 100) / 100 };
 }
 
 // ---------- маршруты ----------
@@ -302,17 +363,23 @@ async function handle(req, env) {
   if (path === '' || path === '/api/health') return json(req, { ok: true, configured: !!env.BOT_TOKEN });
 
   const u = await auth(req, env);
+  await loadLive(env);
 
   if (path === '/api/me' && m === 'GET') return json(req, { id: u.id, name: u.name, startParam: u.startParam, owner: u.owner });
 
   // --- состояние ---
 
   if (path === '/api/state' && m === 'GET') {
-    const has = await env.DB.prepare('SELECT 1 FROM states WHERE id = ?').bind(u.id).first();
-    if (!has) return json(req, { state: null, owner: u.owner });
-    const out = await withState(env, u.id, null);
+    const has = await env.DB.prepare('SELECT rev FROM states WHERE id = ?').bind(u.id).first();
+    if (!has) return json(req, { state: null, owner: u.owner, live });
     const known = Number(url.searchParams.get('rev'));
-    return json(req, { owner: u.owner, rev: out.rev, notices: out.notices, events: out.events, ...(out.changed || known !== out.rev ? { state: publicState(out.state) } : {}) });
+    // Клиент спрашивает каждые 15 секунд. Ничего не изменилось и почты нет — отвечаем сразу, не разбирая сохранение
+    if (known === has.rev && !u.owner) {
+      const mail = await env.DB.prepare('SELECT 1 FROM inbox WHERE user_id = ? AND avail_at <= ? LIMIT 1').bind(u.id, Date.now()).first();
+      if (!mail) return json(req, { owner: u.owner, rev: known, live });
+    }
+    const out = await withState(env, u.id, null);
+    return json(req, { owner: u.owner, live, rev: out.rev, notices: out.notices, events: out.events, ...(out.changed || known !== out.rev ? { state: publicState(out.state) } : {}) });
   }
 
   // Первый вход онлайн: заводим новое сохранение. С телефона берём только настройки: баланс и предметы оттуда
@@ -323,7 +390,7 @@ async function handle(req, env) {
     Object.assign(s.settings, cleanSettings(b.settings || b.state?.settings));
     await env.DB.prepare(`INSERT INTO states (id, state, rev, tok, updated) VALUES (?, ?, 1, '', ?) ON CONFLICT(id) DO NOTHING`).bind(u.id, JSON.stringify(s), Date.now()).run();
     const out = await withState(env, u.id, null);
-    return json(req, { rev: out.rev, notices: out.notices, state: publicState(out.state) });
+    return json(req, { rev: out.rev, live, notices: out.notices, state: publicState(out.state) });
   }
 
   if (path === '/api/act' && m === 'POST') {
@@ -332,6 +399,7 @@ async function handle(req, env) {
     if (!ACTS.has(fn)) throw new HttpError(400, 'Нет такого действия');
     const args = Array.isArray(b.args) ? b.args.slice(0, 5) : [];
     const out = await withState(env, u.id, () => A[fn](...args), {
+      tag: fn,
       // Редкие дропы — в общую ленту (от «Засекреченного», без наклеек)
       extra: (G, o) => {
         if (fn !== 'openCase' || !o.result?.drops) return [];
@@ -392,7 +460,7 @@ async function handle(req, env) {
       FROM drops d LEFT JOIN users u ON u.id = d.user_id ORDER BY d.id DESC LIMIT ?`).bind(LEADERBOARD.feedSize).all();
     // Онлайн: кто заходил за последние 5 минут + боты «в сети»
     const on = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE updated > ?').bind(Date.now() - 5 * 60 * 1000).first();
-    return json(req, { rows: results.map((r) => ({ ...r, look: parseLook(r.look), item: JSON.parse(r.item) })), online: (on?.n || 0) + botsOnline() });
+    return json(req, { rows: results.map((r) => ({ ...r, look: parseLook(r.look), item: JSON.parse(r.item) })), live, online: (on?.n || 0) + botsOnline() });
   }
 
   // --- батлы ---
@@ -409,6 +477,7 @@ async function handle(req, env) {
     try { setup = battleSetup({ cases: b.cases, size: Number(b.size), mode: String(b.mode) }, marketAt(Date.now())); } catch (e) { throw new HttpError(400, e.message); }
     const id = uid().slice(-10);
     const out = await withState(env, u.id, () => A.payBattle(setup.cost), {
+      tag: 'battle',
       extra: (G) => [env.DB.prepare(`INSERT INTO battles (id, creator, cases, size, mode, cost, players, status, created) SELECT ?, ?, ?, ?, ?, ?, ?, 'open', ? WHERE ${G}`)
         .bind(id, u.id, JSON.stringify(setup.cases), setup.size, setup.mode, setup.cost, JSON.stringify([me(u)]), Date.now())],
     });
@@ -435,6 +504,7 @@ async function handle(req, env) {
       if (inRoom) return json(req, { battle: b });
       const f = fill(b, [...b.players, me(u)]);
       const out = await withState(env, u.id, () => A.payBattle(b.cost), {
+        tag: 'battle',
         cond: { sql: `(SELECT players FROM battles WHERE id = ? AND status = 'open') = ?`, binds: [b.id, oldPlayers] },
         condMsg: 'Комната уже изменилась, попробуй ещё раз',
         extra: (G) => [save(f, G), ...battleDoneStmts(env, b, f)],
@@ -474,6 +544,7 @@ async function handle(req, env) {
     const to = await userRow(env, b.to);
     if (to.id === u.id) throw new HttpError(400, 'Себе дарить нельзя');
     const out = await withState(env, u.id, () => A.takeItems(uidList(b.uids), money2(b.money)), {
+      tag: 'gift',
       extra: (G, o) => [inboxInsert(env, [[to.id, 'gift', { from: { id: u.id, name: u.name }, items: o.result.items, money: o.result.money }, 0]], G)],
     });
     return reply(req, { ...out, result: { to: to.name, count: out.result.items.length, money: out.result.money } });
@@ -487,10 +558,11 @@ async function handle(req, env) {
     if (!code) throw new HttpError(400, 'Введи промокод');
     const h = await A.promoHash(code);
     const p = await env.DB.prepare('SELECT * FROM promos WHERE hash = ?').bind(h).first();
-    if (!p) return reply(req, await withState(env, u.id, () => A.redeemPromo(code)));
+    if (!p) return reply(req, await withState(env, u.id, () => A.redeemPromo(code), { tag: 'promo' }));
     if (p.until && Date.now() > p.until) throw new HttpError(409, 'Промокод истёк');
     if (p.max_uses && p.uses >= p.max_uses) throw new HttpError(409, 'Промокод уже закончился');
     const out = await withState(env, u.id, () => A.grantPromo(h, p.money), {
+      tag: 'promo',
       cond: { sql: '(SELECT max_uses = 0 OR uses < max_uses FROM promos WHERE hash = ?) = 1', binds: [h] },
       condMsg: 'Промокод уже закончился',
       extra: (G) => [env.DB.prepare(`UPDATE promos SET uses = uses + 1 WHERE hash = ? AND ${G}`).bind(h)],
@@ -547,6 +619,71 @@ async function handle(req, env) {
         WHERE ${where} ORDER BY updated DESC LIMIT 30`).bind(...binds).all();
       return json(req, { rows: results.map((r) => ({ ...pub(r), tgName: r.name })) });
     }
+    // Ивенты: список, запуск, остановка
+    if (path === '/api/admin/live') {
+      if (m === 'POST') {
+        const b = await body(req);
+        const now = (await loadLive(env, true)).boosts;
+        if (b.act === 'stop') return json(req, await saveLive(env, now.filter((x) => x.id !== b.id)));
+        const boost = makeBoost(b);
+        // Второй такой же ивент заменяет первый
+        return json(req, await saveLive(env, now.filter((x) => !(x.kind === boost.kind && x.case === boost.case)).concat(boost)));
+      }
+      return json(req, await loadLive(env, true));
+    }
+
+    // Рассылка: клиент зовёт по кругу с after, пока не придёт next = null. dry — только посчитать получателей
+    if (path === '/api/admin/broadcast' && m === 'POST') {
+      const b = await body(req);
+      const cond = Object.hasOwn(GROUPS, b.group) ? GROUPS[b.group] : null;
+      if (!cond) throw new HttpError(400, 'Нет такой группы');
+      const where = `banned = 0 AND ?1 > 0 AND ${cond}`;
+      const at = Number(b.at) || Date.now(); // одно и то же время на всю рассылку, чтобы группа не поменялась по дороге
+      if (b.dry) return json(req, { n: (await env.DB.prepare(`SELECT COUNT(*) AS n FROM users WHERE ${where}`).bind(at).first()).n });
+      const text = String(b.text || '').trim().slice(0, 1000);
+      if (!text) throw new HttpError(400, 'Напиши текст сообщения');
+      const { results } = await env.DB.prepare(`SELECT id FROM users WHERE ${where} AND id > ?2 ORDER BY id LIMIT ${BATCH}`).bind(at, Number(b.after) || 0).all();
+      if (!results.length) return json(req, { next: null, n: 0, bot: 0 });
+      const note = { icon: '📣', title: 'Новости игры', text };
+      await env.DB.prepare(`INSERT INTO inbox (user_id, kind, payload, avail_at, created) SELECT id, 'admin', ?1, 0, ?2 FROM users WHERE id IN (${results.map((r) => Number(r.id)).join(',')})`)
+        .bind(JSON.stringify(note), Date.now()).run();
+      const sent = await Promise.all(results.map((r) => botSend(env, r.id, `📣 ${text}`)));
+      return json(req, { next: results.length === BATCH ? results.at(-1).id : null, n: results.length, bot: sent.filter(Boolean).length });
+    }
+
+    // Экономика за N дней: потоки денег и окупаемость кейсов
+    if (path === '/api/admin/econ' && m === 'GET') {
+      const days = Math.max(1, Math.min(30, Number(url.searchParams.get('days')) || 7));
+      const from = dayKey(new Date(Date.now() - (days - 1) * 86400000));
+      const { results: byDay } = await env.DB.prepare(`SELECT day, SUM(minus) AS minus, SUM(plus) AS plus FROM econ WHERE kind = 'flow' AND day >= ? GROUP BY day ORDER BY day`).bind(from).all();
+      const { results: rows } = await env.DB.prepare(`SELECT kind, key, SUM(n) AS n, SUM(minus) AS minus, SUM(plus) AS plus FROM econ WHERE day >= ? GROUP BY kind, key`).bind(from).all();
+      return json(req, { from, byDay, flows: rows.filter((r) => r.kind === 'flow'), cases: rows.filter((r) => r.kind === 'case') });
+    }
+
+    // Кто сколько слил (видит только владелец)
+    if (path === '/api/admin/losers' && m === 'GET') {
+      const { results } = await env.DB.prepare(`SELECT u.id, u.name, u.nick, u.look, u.photo, u.rank, json_extract(s.state, '$._lost') AS lost, json_extract(s.state, '$.stats.games') AS games
+        FROM states s JOIN users u ON u.id = s.id ORDER BY u.updated DESC LIMIT 300`).all();
+      const rows = results.map(({ lost, games, ...r }) => ({ ...pub(r), ...lossOf(lost && JSON.parse(lost), games && JSON.parse(games)) }));
+      return json(req, { rows: rows.sort((a, b) => b.total - a.total).slice(0, 50) });
+    }
+
+    // Подробности игрока: инвентарь, последние дропы, обмены, слив
+    const fm = path.match(/^\/api\/admin\/user\/(\d+)\/full$/);
+    if (fm && m === 'GET') {
+      const id = Number(fm[1]);
+      const row = await env.DB.prepare('SELECT state FROM states WHERE id = ?').bind(id).first();
+      if (!row) throw new HttpError(404, 'Сохранения ещё нет');
+      const { results: trades } = await env.DB.prepare('SELECT * FROM trades WHERE from_id = ?1 OR to_id = ?1 ORDER BY created DESC LIMIT 30').bind(id).all();
+      const s = await exclusive(() => {
+        useState(migrate(JSON.parse(row.state)));
+        const st = getState();
+        const inv = st.inv.filter((x) => getItem(x.id)).map((x) => ({ ...x, price: A.priceOf(x) })).sort((a, b) => b.price - a.price);
+        return { count: inv.length, inv: inv.slice(0, 300), history: st.history.filter((x) => getItem(x.id)), cases: st.cases, loss: lossOf(st._lost, st.stats.games) };
+      });
+      return json(req, { ...s, trades: trades.map(parseTrade) });
+    }
+
     const am = path.match(/^\/api\/admin\/user\/(\d+)$/);
     if (am) {
       const id = Number(am[1]);
@@ -573,6 +710,9 @@ async function handle(req, env) {
         tag: () => A.adminTag(b.text, b.color, { reserved: true }),
         untag: () => A.adminTag(b.text, '', { remove: true }),
         nick: () => A.adminNick(String(b.nick ?? '')),
+        item: () => { const r = A.adminItem(b.item); b.itemName = itemName(r.inst); return r; },
+        take: () => { const inst = A.adminTake(String(b.uid)); b.itemName = itemName(inst); return true; },
+        case: () => { const r = A.adminCase(String(b.case), b.n); b.caseName = r.name; return r; },
       };
       const comment = String(b.comment || '').trim().slice(0, 300);
       // Просто написать игроку (без выдачи)
@@ -585,8 +725,11 @@ async function handle(req, env) {
         return json(req, { bot, user: await card() });
       }
       if (!fns[b.act]) throw new HttpError(400, 'Нет такого действия');
-      const note = { ...adminNote(b), ...(comment ? { comment } : {}) };
-      const out = await withState(env, id, fns[b.act], { skipInbox: true, extra: (G) => [inboxInsert(env, [[id, 'admin', note, 0]], G)] });
+      let note;
+      const out = await withState(env, id, fns[b.act], { skipInbox: true, tag: 'admin', extra: (G) => {
+        note = { ...adminNote(b), ...(comment ? { comment } : {}) }; // после действия: название скина известно только тогда
+        return [inboxInsert(env, [[id, 'admin', note, 0]], G)];
+      } });
       const bot = await botSend(env, id, `${note.icon} ${note.title}${comment ? `\n\n💬 ${comment}` : ''}`);
       return json(req, { result: out.result, bot, user: await card() });
     }
@@ -617,6 +760,7 @@ async function handle(req, env) {
     if (!want.uids.length && !want.money) throw new HttpError(400, 'Выбери, что хочешь получить (или сделай подарок)');
     const id = uid().slice(-10);
     const out = await withState(env, u.id, () => A.takeItems(giveUids, giveMoney), {
+      tag: 'trade',
       extra: (G, o) => {
         const now = Date.now();
         return [env.DB.prepare(`INSERT INTO trades (id, from_id, to_id, from_name, to_name, give, want, status, created, updated) SELECT ?, ?, ?, ?, ?, ?, ?, 'open', ?, ? WHERE ${G}`)

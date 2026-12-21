@@ -3,6 +3,7 @@
 // Базовая цена детерминирована по id скина (у всех игроков одинаковая).
 // Множитель рынка пока 1 — живой рынок появится на этапе 3 (src/core/market.js).
 
+import { caseSale } from './live.js';
 import { ECONOMY, STICKERS, TRADEUP } from '../config.js';
 import { CASES, ITEMS, getCase, getItem, itemCapsule, itemCase, wearIndex } from './catalog.js';
 import { hash01 } from './rng.js';
@@ -155,7 +156,9 @@ export function casePrice(c, market = null) {
   return round2(p);
 }
 
-export const openCost = (c, market) => round2(casePrice(c, market) + (c.capsule || c.custom ? 0 : ECONOMY.keyPrice));
+// Цена открытия без ивентов и со скидкой ивента (core/live.js)
+export const fullCost = (c, market) => round2(casePrice(c, market) + (c.capsule || c.custom ? 0 : ECONOMY.keyPrice));
+export const openCost = (c, market) => { const k = caseSale(c.id); return k ? Math.max(0.01, round2(fullCost(c, market) * (1 - k))) : fullCost(c, market); };
 
 export const allCasePrices = () => CASES.map((c) => [c.n, casePrice(c), caseEV(c)]);
 

@@ -99,3 +99,23 @@ CREATE TABLE IF NOT EXISTS promos (
 --   ALTER TABLE users ADD COLUMN nick TEXT NOT NULL DEFAULT '';
 --   ALTER TABLE users ADD COLUMN look TEXT NOT NULL DEFAULT '{}';
 --   ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0;
+
+-- Этап 10.2: ивенты и экономика (применять ДО выкатки воркера)
+
+-- Общие настройки игры. key = 'live' — { boosts: [...] }, ивенты из админки (core/live.js)
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+-- Экономика по игровым дням. kind = 'flow': key — действие, minus/plus — сколько денег ушло у игроков и пришло.
+-- kind = 'case': key — кейс, n — открыто, minus — заплачено, plus — цена выпавшего.
+CREATE TABLE IF NOT EXISTS econ (
+  day TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  key TEXT NOT NULL,
+  n INTEGER NOT NULL DEFAULT 0,
+  minus REAL NOT NULL DEFAULT 0,
+  plus REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, kind, key)
+);

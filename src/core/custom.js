@@ -4,7 +4,7 @@
 // Как подбираются шансы: вес предмета = цена^(−α); α ищем так, чтобы средний выигрыш = price × rtp.
 // Так дешёвое падает часто, дорогое — редко, а окупаемость ровно заданная.
 
-import { CUSTOM } from '../config.js';
+import { CUSTOM, HAPPY } from '../config.js';
 import { ITEMS } from './catalog.js';
 import { itemEV } from './pricing.js';
 import { hash01 } from './rng.js';
@@ -144,3 +144,16 @@ export function customCases() {
 }
 
 export const customCase = (id) => customCases().find((c) => c.id === id) || null;
+
+// Тот же кейс с повышенными шансами (счастливый час и ивент «удача»): набор прежний, вероятности — под HAPPY.rtp
+const lucky = new Map();
+export function luckyVersion(c) {
+  if (!lucky.has(c.id)) {
+    const vals = c.items.map((x) => itemEV(x.id));
+    const spec = CUSTOM.cases.find((x) => 'x-' + x.id === c.id);
+    const target = c.price * HAPPY.rtp, win = Math.min(0.6, (spec?.win ?? CUSTOM.win) * HAPPY.win);
+    const p = solveOddsWin(vals, c.price, target, win) || solveOdds(vals, target);
+    lucky.set(c.id, { ...c, lucky: true, rtp: HAPPY.rtp, items: c.items.map((x, i) => ({ id: x.id, p: p[i] })) });
+  }
+  return lucky.get(c.id);
+}

@@ -40,7 +40,10 @@
 | GET/POST | `/api/promos`, DELETE `/api/promos/<hash>` | свои промокоды владельца; только для Telegram id из переменной `OWNER_ID` (plain_text в настройках воркера) |
 | GET | `/api/admin/stats` | админка владельца: игроки, онлайн, деньги, батлы и обмены за сутки |
 | GET | `/api/admin/users?q=`, `/api/admin/user/<id>` | поиск игроков (ник, имя, @username, id) и карточка с балансом и косметикой |
-| POST | `/api/admin/user/<id>` | `{ act: money\|grant\|revoke\|tag\|untag\|nick\|ban\|unban\|msg, comment }` — выдать деньги, рамку/цвет/значок, тег, сменить ник, бан, написать. Игроку уходит сообщение от бота (`sendMessage` с BOT_TOKEN) и карточка в игре через inbox (kind `admin`). Только владелец |
+| POST | `/api/admin/user/<id>` | `{ act: money\|item\|take\|case\|grant\|revoke\|tag\|untag\|nick\|ban\|unban\|msg, comment }` — выдать деньги, рамку/цвет/значок, тег, сменить ник, бан, написать. Игроку уходит сообщение от бота (`sendMessage` с BOT_TOKEN) и карточка в игре через inbox (kind `admin`). Только владелец |
+| GET/POST | `/api/admin/live` | ивенты: список; `{ act: start, kind: xp\|sale\|luck, x, case, minutes }` или `{ act: stop, id }` |
+| POST | `/api/admin/broadcast` | рассылка порциями: `{ group: all\|new\|sleep\|top, text, at, after }` → `{ next, n, bot }`; `dry: true` — только посчитать |
+| GET | `/api/admin/econ?days=`, `/api/admin/losers`, `/api/admin/user/<id>/full` | экономика, кто сколько слил, инвентарь и история игрока |
 | GET | `/api/feed` | последние 30 настоящих дропов и `online` (заходили за 5 минут + боты) |
 | GET/POST | `/api/battles` | список комнат / создать комнату |
 | GET | `/api/battles/<id>` | комната |

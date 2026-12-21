@@ -16,9 +16,11 @@ import { rand, uid as newUid } from '../core/rng.js';
 import { botFeed } from '../core/feed.js';
 import { FEED, ROULETTE } from '../config.js';
 import { activeEvent, eventCase } from '../core/events.js';
-import { customCase, customCases } from '../core/custom.js';
+import { customCase, customCases, luckyVersion } from '../core/custom.js';
+import { activeBoosts, caseSale, getLive, happyHour, isLucky, setLive, xpMult } from '../core/live.js';
+export { activeBoosts, caseSale, getLive, happyHour, setLive };
 export { customCases };
-import { casePrice, casePriceRaw, cheapestPrice, itemPrice, openCost, round2 } from '../core/pricing.js';
+import { casePrice, casePriceRaw, cheapestPrice, fullCost, itemPrice, openCost, round2 } from '../core/pricing.js';
 import { CALENDAR, WHEEL } from '../config.js';
 import { cleanSettings, getState, mutate } from './store.js';
 import { ACHIEVEMENT_STARS, PROMO, SEASON, WEEKLY, XP } from '../config.js';
@@ -72,7 +74,10 @@ export const caseName = (id) => findCase(id)?.n || '';
 // Бесплатные кейсы игрока: [{ c, n }]
 export const freeCases = () => Object.entries(getState().cases).map(([id, n]) => ({ c: findCase(id), n })).filter((x) => x.c && x.n > 0);
 
-const addXp = (s, kind, dollars) => { s.progress.xp = round2(s.progress.xp + Math.max(0, dollars) * XP.perDollar[kind]); };
+const addXp = (s, kind, dollars) => { s.progress.xp = round2(s.progress.xp + Math.max(0, dollars) * XP.perDollar[kind] * xpMult()); };
+// Кто сколько слил: сколько стоимости ушло в минус, по видам (отрицательное — игрок в плюсе). Поле с «_» игроку не отдаётся,
+// его видит только владелец в админке. Мини-игры считаются отдельно, из stats.games.
+const lose = (s, kind, x) => { s._lost ||= { since: Date.now() }; s._lost[kind] = round2((s._lost[kind] || 0) + x); };
 const addStars = (s, n) => { if (seasonActive(dayKey())) s.progress.season.stars += n; };
 
 function settleProgress(s) {
@@ -95,7 +100,7 @@ function settleProgress(s) {
 
 export function findCase(id) {
   const c = getCase(id) || customCase(id);
-  if (c) return c;
+  if (c) return c.custom && isLucky(c.id) ? luckyVersion(c) : c;
   const ev = activeEvent();
   const ec = eventCase(ev);
   return ec && ec.id === id ? ec : null;
@@ -113,6 +118,7 @@ export function market(now = Date.now()) {
 export const priceOf = (inst) => itemPrice(inst, market());              // рыночная цена
 export const sellPrice = (inst) => round2(priceOf(inst) * (1 - MARKET.sellFee)); // столько получишь при моментальной продаже
 export const caseCost = (c) => openCost(c, market());                     // кейс + ключ
+export const caseFullCost = (c) => fullCost(c, market());                 // то же без скидки ивента
 export const boxPrice = (c) => casePrice(c, market());                    // только кейс
 export const sellFee = () => MARKET.sellFee;
 
@@ -140,6 +146,7 @@ export async function openCase(caseId, count = 1, { free = false, ticket = false
     s.stats.opened += count;
     s.stats.spent = round2(s.stats.spent + cost);
     addXp(s, 'case', cost);
+    if (cost) lose(s, 'case', cost - drops.reduce((a, d) => a + d.price, 0));
     if (free) s.bonus.gifts[activeEvent().id] = today();
     else if (ticket && (s.cases[c.id] -= count) <= 0) delete s.cases[c.id];
     for (const { inst, price } of drops) {
@@ -167,6 +174,7 @@ export async function sell(uids) {
     s.inv = s.inv.filter((inst) => {
       if (!set.has(inst.uid) || inst.lock) return true;
       total += sellPrice(inst);
+      lose(s, 'fee', priceOf(inst) - sellPrice(inst));
       logTrade(s, 'sell', inst.id, sellPrice(inst));
       return false;
     });
@@ -454,6 +462,7 @@ export async function processMarket(now = Date.now()) {
     for (const lot of res.sold) {
       const net = round2(lot.price * (1 - MARKET.listingFee));
       lot.net = net;
+      lose(st, 'fee', lot.price - net);
       st.balance = round2(st.balance + net);
       st.stats.earned = round2(st.stats.earned + net);
       logTrade(st, 'lot', lot.inst.id, net);
@@ -507,7 +516,7 @@ export async function signTradeup(uids, covert = false) {
   if (!check.ok) throw new Error(check.error);
   const inst = tradeupRoll(check);
   const value = insts.reduce((a, x) => a + priceOf(x), 0);
-  act((s) => { swapItems(s, uids, inst, covert ? 'covert' : 'tradeup'); addXp(s, 'tradeup', value); });
+  act((s) => { swapItems(s, uids, inst, covert ? 'covert' : 'tradeup'); addXp(s, 'tradeup', value); lose(s, 'craft', value - priceOf(inst)); });
   return { inst, price: priceOf(inst) };
 }
 
@@ -584,6 +593,7 @@ export async function upgrade(uids, targetId, w) {
     unequipMissing(s);
     s.stats.upgrades++;
     addXp(s, 'upgrade', stake);
+    lose(s, 'upgrade', stake - (inst ? priceOf(inst) : 0));
     if (inst) { s.inv.push(inst); s.dex[inst.id] ??= inst.t; s.stats.upgradesWon++; }
   });
   return { ...roll, chance, inst, price: inst ? priceOf(inst) : 0 };
@@ -628,7 +638,7 @@ export async function craftStickers(uids) {
   if (!check.ok) throw new Error(check.error);
   const inst = stickerCraftRoll(check);
   const value = insts.reduce((a, x) => a + priceOf(x), 0);
-  act((s) => { swapItems(s, uids, inst, 'craft'); addXp(s, 'tradeup', value); });
+  act((s) => { swapItems(s, uids, inst, 'craft'); addXp(s, 'tradeup', value); lose(s, 'craft', value - priceOf(inst)); });
   return { inst, price: priceOf(inst) };
 }
 
@@ -1140,6 +1150,7 @@ export function applyInbox(entries) {
         // p = { id, cases, cost, mine: [inst…], won, items, pot }
         s.stats.opened += p.cases;
         addXp(s, 'case', p.cost);
+        lose(s, 'battle', p.cost - (p.won ? p.items.reduce((a, x) => a + priceOf(x), 0) : 0));
         s.stats.battles.played++;
         for (const inst of p.mine) {
           const it = getItem(inst.id);
@@ -1247,6 +1258,37 @@ export function adminMoney(amount) {
   if (!amount || Math.abs(amount) > 100000) throw new Error('Сумма от -100000 до 100000');
   act((s) => { s.balance = round2(Math.max(0, s.balance + amount)); });
   return getState().balance;
+}
+
+// Выдать скин: id из каталога, флоат внутри диапазона скина, паттерн 0–999, StatTrak — если бывает
+export function adminItem({ id, fl, pat, st } = {}) {
+  const it = getItem(String(id));
+  if (!it) throw new Error('Скин не найден');
+  const plain = it.fmin < 0;
+  fl = plain ? -1 : fl === '' || fl == null ? null : +fl;
+  if (!plain && fl !== null && !(fl >= it.fmin && fl <= it.fmax)) throw new Error(`Флоат этого скина от ${it.fmin} до ${it.fmax}`);
+  pat = plain || pat === '' || pat == null ? null : +pat;
+  if (pat !== null && !(Number.isInteger(pat) && pat >= 0 && pat <= 999)) throw new Error('Паттерн от 0 до 999');
+  if (st && !it.st) throw new Error('У этого предмета не бывает StatTrak');
+  const inst = makeInstance(String(id), { fl, pat, st: !!st, source: { type: 'admin' } });
+  act((s) => { s.inv.push(inst); s.dex[inst.id] ??= inst.t; });
+  return { inst, price: priceOf(inst) };
+}
+
+// Забрать предмет (если выдал не то)
+export function adminTake(uid) {
+  const inst = findInst(uid);
+  act((s) => { s.inv = s.inv.filter((x) => x.uid !== uid); unequipMissing(s); });
+  return inst;
+}
+
+// Подарить бесплатные открытия кейса
+export function adminCase(id, n) {
+  n = Math.floor(+n);
+  if (!(n >= 1 && n <= 50)) throw new Error('От 1 до 50 открытий');
+  if (!customCase(id) && !getCase(id)) throw new Error('Кейс не найден');
+  act((s) => { s.cases[id] = (s.cases[id] || 0) + n; });
+  return { name: caseName(id), n };
 }
 
 export function adminGrant(kind, id, on = true) {

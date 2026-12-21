@@ -6,7 +6,7 @@ import { clockIcon, leftText } from './cases.js';
 import { RARITIES, STICKER_RARITIES, WEARS, getItem, imgUrl, rarityName, splitName, wearIndex } from '../../core/catalog.js';
 import { itemPrice } from '../../core/pricing.js';
 import { patternInfo } from '../../core/patterns.js';
-import { bonusStatus, boxPrice, caseCost, caseHistory, caseMarketStatus, findCase, market, openCase, sell, sellPrice, setSetting } from '../../state/api.js';
+import { bonusStatus, boxPrice, caseCost, caseFullCost, caseHistory, activeBoosts, caseMarketStatus, findCase, market, openCase, sell, sellPrice, setSetting } from '../../state/api.js';
 import { changeHtml } from '../components/chart.js';
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
@@ -18,8 +18,12 @@ import { $, esc, money, openModal, toast } from '../dom.js';
 
 // Полоса статуса под картинкой кейса: ивент (LIMITED), новинка, в дропе, вне дропа
 function statusBar(c) {
-  if (c.capsule || c.custom) return '';
   const now = Date.now();
+  if (c.lucky) {
+    const b = activeBoosts().find((x) => x.kind === 'luck' && x.case === c.id);
+    return `<div class="limbar orange"><div>${b?.happy ? 'Счастливый час' : 'Удача'} · шансы выше${b ? ` ${clockIcon}${leftText(b.until - now)}` : ''}</div></div>`;
+  }
+  if (c.capsule || c.custom) return '';
   if (c.event) {
     const ev = activeEvent();
     return ev ? `<div class="limbar"><div>Limited ${clockIcon}${leftText(new Date(ev.to + 'T23:59:59') - now)}</div></div>` : '';
@@ -109,8 +113,9 @@ export function renderCase(root, [caseId]) {
 
   const refresh = () => {
     root.querySelectorAll('#count button').forEach((b) => b.classList.toggle('on', +b.dataset.n === count));
-    const cost = caseCost(c) * count;
-    openBtn.innerHTML = `Открыть${count > 1 ? ' ' + count + ' шт' : ''} <b>${money(cost)}</b>`;
+    const cost = caseCost(c) * count, full = caseFullCost(c) * count;
+    $('.openrow', root).classList.toggle('busy', spinning);
+    openBtn.innerHTML = `Открыть${count > 1 ? ' ' + count + ' шт' : ''} <b>${money(cost)}</b>${full > cost + 0.004 ? ` <s>${money(full)}</s>` : ''}`;
     openBtn.disabled = spinning || getState().balance + 1e-9 < cost;
     if (giftBtn) {
       const ready = bonusStatus().giftReady;
