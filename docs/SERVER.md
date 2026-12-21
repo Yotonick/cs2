@@ -48,6 +48,9 @@
 | GET/POST | `/api/battles` | список комнат / создать комнату |
 | GET | `/api/battles/<id>` | комната |
 | POST | `/api/battles/<id>/join\|bots\|leave` | войти / добавить ботов (только создатель) / выйти (создатель — отменить) |
+| GET | `/api/battles/history`, `/api/battles/rating` | мои сыгранные батлы (после конца анимации) и мой рейтинг |
+| GET | `/api/battles/<id>/live?after=` | новые эмоции и id комнаты реванша |
+| POST | `/api/battles/<id>/emote`, `/api/battles/<id>/rematch` | эмоция из списка; открыть реванш или попасть в уже открытый |
 
 ## Батлы
 

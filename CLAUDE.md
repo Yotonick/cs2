@@ -50,14 +50,14 @@ src/
     craft.js       контракты 10→1 и 5 «Тайных» → нож, апгрейд (шанс), крафт наклеек
     games.js       мини-игры: краш, монетка, рулетка цветов, скретч-билет
     progress.js    прогрессия: опыт и ранги, задания дня, недельный дроп, пропуск сезона, ачивки
-    battle.js      батлы: проверка комнаты, розыгрыш раундов (крутится на сервере)
+    battle.js      батлы: проверка комнаты, розыгрыш раундов, рейтинг Elo и лиги (крутится на сервере)
   state/
     store.js       состояние игрока + localStorage + миграции сохранений
     actions.js     все игровые действия над состоянием (open, sell, бонусы, крафт, игры...). Этот же код выполняет сервер.
     api.js         ЕДИНСТВЕННЫЙ вход для UI: в Telegram шлёт действия на сервер, в браузере зовёт actions.js локально; батлы, топ, обмен
     net.js         запросы к серверу cs2-sim с подписью Telegram
   ui/              интерфейс; зовёт только state/api.js и читает store
-    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #daily, #battles, #battles/new, #battle/<id>, #top/<вкладка>, #trade/<вкладка>[/<игрок>], #admin[/<вкладка>|/<id>] — только владельцу)
+    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #daily, #battles, #battles/new, #battles/history, #battle/<id>, #top/<вкладка>, #trade/<вкладка>[/<игрок>], #admin[/<вкладка>|/<id>] — только владельцу)
     components/    crate (картинка своего кейса), player (аватар в рамке, ник с цветом/значком/тегом, значок ранга), news (окно «Что нового» при входе, анонсы — NEWS в config.js), itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), boosts (полоса ивентов), scratch (слой краски для скретч-билета), dropCalc (калькулятор «сколько выбивать»), roulette, progressToasts (уведомления о ранге и ачивках)
     dom.js         esc(), money(), toast, модалки
   platform/        telegram.js — Telegram Mini App: вход, кнопка «Назад», вибрация, облачное сохранение (см. docs/TELEGRAM.md)
