@@ -1065,7 +1065,9 @@ nav .navmore{display:none}
 .openrow .check{min-height:44px}
 .openrow select{padding:6px 8px}
 button.ci{display:block;width:100%;text-align:left;font:inherit}
-.crate.knife img{transform:scale(1.15)}
+/* нож дня поверх ящика лимитки */
+.crate.lim-day{position:relative}
+.crate.lim-day .kn{position:absolute!important;right:-7%;bottom:-9%;width:56%!important;height:auto!important;filter:drop-shadow(0 3px 5px rgba(0,0,0,.75))}
 .tabs.gtabs button{padding-left:4px;padding-right:4px;min-width:0}
 .tabs.gtabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px}
 .ticket{position:relative;width:min(100%,300px);aspect-ratio:1;margin:0 auto;overflow:hidden;background:#23262d;border:3px solid #55595f;user-select:none;-webkit-user-select:none}
