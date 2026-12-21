@@ -5,7 +5,7 @@ import { msToNextDay } from '../../core/time.js';
 import { COSMO, RANKS, SEASON, TELEGRAM_BOT, WEEKLY, XP } from '../../config.js';
 import { RARITIES, getItem } from '../../core/catalog.js';
 import {
-  account, achievements, buyCosmo, equipCosmo, setNick, isOwner, claimDailyBonus, setSetting, claimDailyTask, claimSeasonLevel, pickWeekly, profileStats, progressStatus, rankStatus, redeemPromo, revealWeekly,
+  account, achievements, buyCosmo, caseName, claimWeekBonus, claimWeekTask, swapDailyTask, equipCosmo, setNick, isOwner, claimDailyBonus, setSetting, claimDailyTask, claimSeasonLevel, pickWeekly, profileStats, progressStatus, rankStatus, redeemPromo, revealWeekly,
 } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
@@ -49,7 +49,7 @@ export function renderProfile(root, [tab = 'stats']) {
   const draw = views[tab](el);
   const marks = () => {
     const p = progressStatus();
-    const tasks = p.daily.tasks.some((t) => t.done && !t.claimed) || (p.daily.allClaimed && !p.daily.bonusClaimed) || (p.weekly.unlocked && !p.weekly.picked);
+    const tasks = [...p.daily.tasks, ...p.weekTasks.tasks].some((t) => t.done && !t.claimed) || (p.weekTasks.allClaimed && !p.weekTasks.bonusClaimed) || (p.daily.allClaimed && !p.daily.bonusClaimed) || (p.weekly.unlocked && !p.weekly.picked);
     const pass = p.season.active && p.season.levels.some((l) => l.open && !l.claimed);
     root.querySelector('[data-tab="tasks"]').classList.toggle('ready', tasks);
     root.querySelector('[data-tab="pass"]').classList.toggle('ready', pass);
@@ -136,12 +136,18 @@ function statsView(el) {
 function tasksView(el) {
   let pick = new Set();
   el.innerHTML = `<div class="panel"><div class="row spread"><h3 style="margin:0">Задания дня</h3><span class="mute" style="font-size:13px" id="reset"></span></div><div id="daily"></div></div>
+    <div class="panel" style="margin-top:12px"><div class="row spread"><h3 style="margin:0">Задания недели</h3><span class="mute" style="font-size:13px">Новые в понедельник</span></div><div id="week"></div></div>
     <div class="weekly" id="weekly"></div>`;
 
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-task]');
     if (t) return run(() => claimDailyTask(+t.dataset.task), (r) => { sfx.coin(); toast(`+${money(r.money)} · +${r.stars} ★`); });
     if (e.target.closest('#dbonus')) return run(claimDailyBonus, (r) => { sfx.coins(); toast(`Все задания дня · +${money(r.money)} · +${r.stars} ★`, 'gold'); });
+    const wt = e.target.closest('[data-wtask]');
+    if (wt) return run(() => claimWeekTask(+wt.dataset.wtask), (r) => { sfx.coin(); toast(`+${money(r.money)} · +${r.stars} ★`); });
+    if (e.target.closest('#wbonus')) return run(claimWeekBonus, (r) => { sfx.coins(); toast(`Все задания недели · кейс «${r.box}» и +${r.stars} ★`, 'gold'); });
+    const sw = e.target.closest('[data-swap]');
+    if (sw) return run(() => swapDailyTask(+sw.dataset.swap), (r) => { sfx.toggle(); toast(`Новое задание: ${r.text}`); });
     if (e.target.closest('#wopen')) return run(revealWeekly, () => { sfx.open(); draw(); });
     const o = e.target.closest('[data-offer]');
     if (o) {
@@ -153,18 +159,25 @@ function tasksView(el) {
     if (e.target.closest('#wpick')) return run(() => pickWeekly([...pick]), () => { sfx.coins(); toast('Предметы в инвентаре', 'gold'); pick = new Set(); });
   });
 
-  const draw = () => {
-    const p = progressStatus();
-    $('#reset', el).textContent = `Новые через ${duration(msToNextDay())}`;
-    $('#daily', el).innerHTML = p.daily.tasks.map((t) => `<div class="task ${t.claimed ? 'claimed' : ''}">
+  // Список заданий (дня или недели): attr — что нажимают, bonus — награда за все
+  const taskRows = (list, attr, canSwap) => list.map((t) => `<div class="task ${t.claimed ? 'claimed' : ''}">
       <div class="tx"><b>${esc(t.text)}</b>
         <div class="row" style="gap:8px;font-size:13px"><span class="mute">${t.metric === 'soldSum' ? `${money(t.have)} / ${money(t.n)}` : `${fmt(t.have)} / ${t.n}`}</span><span class="money">+${money(t.money)}</span><span class="star">+${t.stars} ★</span></div>
         ${bar(t.have / t.n)}</div>
-      ${t.claimed ? '<span class="mute ok">Получено</span>' : `<button class="btn sm" data-task="${t.slot}" ${t.done ? '' : 'disabled'}>Забрать</button>`}
-    </div>`).join('') + `<div class="task bonus ${p.daily.bonusClaimed ? 'claimed' : ''}">
-      <div class="tx"><b>Все три задания</b><div class="row" style="gap:8px;font-size:13px"><span class="money">+${money(p.daily.bonus.money)}</span><span class="star">+${p.daily.bonus.stars} ★</span></div></div>
-      ${p.daily.bonusClaimed ? '<span class="mute ok">Получено</span>' : `<button class="btn sm gold" id="dbonus" ${p.daily.allClaimed ? '' : 'disabled'}>Забрать</button>`}
+      ${canSwap && !t.done && !t.claimed ? `<button class="btn ghost sm swap" data-swap="${t.slot}" aria-label="Заменить задание" title="Заменить задание">⟳</button>` : ''}
+      ${t.claimed ? '<span class="mute ok">Получено</span>' : `<button class="btn sm" data-${attr}="${t.slot}" ${t.done ? '' : 'disabled'}>Забрать</button>`}
+    </div>`).join('');
+  const bonusRow = (d, id, title, prize) => `<div class="task bonus ${d.bonusClaimed ? 'claimed' : ''}">
+      <div class="tx"><b>${title}</b><div class="row" style="gap:8px;font-size:13px"><span class="money">+${esc(prize)}</span><span class="star">+${d.bonus.stars} ★</span></div></div>
+      ${d.bonusClaimed ? '<span class="mute ok">Получено</span>' : `<button class="btn sm gold" id="${id}" ${d.allClaimed ? '' : 'disabled'}>Забрать</button>`}
     </div>`;
+
+  const draw = () => {
+    const p = progressStatus();
+    $('#reset', el).textContent = `Новые через ${duration(msToNextDay())}`;
+    $('#daily', el).innerHTML = taskRows(p.daily.tasks, 'task', p.daily.canSwap) + bonusRow(p.daily, 'dbonus', 'Все три задания', money(p.daily.bonus.money))
+      + `<div class="mute" style="font-size:12px">${p.daily.canSwap ? 'Не нравится задание? Одно в день можно заменить кнопкой ⟳.' : 'Замена на сегодня уже использована.'}</div>`;
+    $('#week', el).innerHTML = taskRows(p.weekTasks.tasks, 'wtask') + bonusRow(p.weekTasks, 'wbonus', 'Все три за неделю', `кейс «${caseName(p.weekTasks.bonus.case)}»`);
 
     // Недельный дроп — оранжевая панель с «?»-карточками, как на кейс-сайтах
     const w = p.weekly;

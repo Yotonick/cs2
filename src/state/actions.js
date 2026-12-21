@@ -19,9 +19,11 @@ import { activeEvent, eventCase } from '../core/events.js';
 import { customCase, customCases } from '../core/custom.js';
 export { customCases };
 import { casePrice, casePriceRaw, cheapestPrice, itemPrice, openCost, round2 } from '../core/pricing.js';
+import { CALENDAR, WHEEL } from '../config.js';
 import { cleanSettings, getState, mutate } from './store.js';
 import { ACHIEVEMENT_STARS, PROMO, SEASON, WEEKLY, XP } from '../config.js';
-import { RANK_COUNT, achievementList, dailyStatus, dayKey, metrics, newAchievements, rankOf, rankReward, seasonActive, seasonStatus, weekKey, weeklyStatus } from '../core/progress.js';
+import { RANK_COUNT, achievementList, dailyStatus, dayKey, metrics, newAchievements, rankCase, rankOf, rankReward, seasonActive, seasonStatus, swapOptions, weekKey, weekTasksStatus, weeklyStatus } from '../core/progress.js';
+import { msToNextDay } from '../core/time.js';
 import { makeInstance } from '../core/drop.js';
 import { COSMO, NEWS, TRADE } from '../config.js';
 import { checkNick, findCosmo, isOwned, listOf, lookOf } from '../core/cosmo.js';
@@ -47,7 +49,8 @@ function act(fn) {
 function rollPeriods(s) {
   const p = s.progress;
   const day = dayKey(), week = weekKey();
-  if (p.daily.day !== day) p.daily = { day, base: metrics(s), claimed: [], bonus: false };
+  if (p.daily.day !== day) p.daily = { day, base: metrics(s), claimed: [], bonus: false, swap: null };
+  if (p.weekTasks.week !== week) p.weekTasks = { week, base: metrics(s), claimed: [], bonus: false };
   if (p.weekly.week !== week) p.weekly = { week, xp0: p.xp, offers: null, picked: false };
   if (p.season.id !== SEASON.id) p.season = { id: SEASON.id, stars: 0, claimed: [] };
 }
@@ -58,6 +61,17 @@ function reward(s, money) {
   s.stats.bonusEarned = round2(s.stats.bonusEarned + money);
 }
 
+// Подарить бесплатное открытие кейса → название кейса (или null, если такого кейса нет)
+function giveCase(s, id) {
+  const c = id && findCase(id);
+  if (!c) return null;
+  s.cases[c.id] = (s.cases[c.id] || 0) + 1;
+  return c.n;
+}
+export const caseName = (id) => findCase(id)?.n || '';
+// Бесплатные кейсы игрока: [{ c, n }]
+export const freeCases = () => Object.entries(getState().cases).map(([id, n]) => ({ c: findCase(id), n })).filter((x) => x.c && x.n > 0);
+
 const addXp = (s, kind, dollars) => { s.progress.xp = round2(s.progress.xp + Math.max(0, dollars) * XP.perDollar[kind]); };
 const addStars = (s, n) => { if (seasonActive(dayKey())) s.progress.season.stars += n; };
 
@@ -67,8 +81,9 @@ function settleProgress(s) {
   while (p.rank < target) {
     p.rank++;
     const money = rankReward(p.rank);
+    const box = giveCase(s, rankCase(p.rank));
     reward(s, money);
-    progressEvents.push({ type: 'rank', rank: p.rank, money });
+    progressEvents.push({ type: 'rank', rank: p.rank, money, box });
   }
   for (const a of newAchievements(s)) {
     p.ach[a.id] = Date.now();
@@ -101,7 +116,7 @@ export const caseCost = (c) => openCost(c, market());                     // к�
 export const boxPrice = (c) => casePrice(c, market());                    // только кейс
 export const sellFee = () => MARKET.sellFee;
 
-export async function openCase(caseId, count = 1, { free = false } = {}) {
+export async function openCase(caseId, count = 1, { free = false, ticket = false } = {}) {
   const c = findCase(caseId);
   if (!c) throw new Error('Кейс не найден');
   count = Math.max(1, Math.min(ECONOMY.maxOpenAtOnce, count | 0));
@@ -110,8 +125,8 @@ export async function openCase(caseId, count = 1, { free = false } = {}) {
     if (!ev || c.event !== ev.id) throw new Error('Бесплатное открытие недоступно');
     if (getState().bonus.gifts[ev.id] === today()) throw new Error('Подарок на сегодня уже забран');
     count = 1;
-  }
-  const cost = free ? 0 : round2(caseCost(c) * count);
+  } else if (ticket && !((getState().cases[c.id] || 0) >= count)) throw new Error('Бесплатных открытий этого кейса нет');
+  const cost = free || ticket ? 0 : round2(caseCost(c) * count);
   if (getState().balance + 1e-9 < cost) throw new Error('Недостаточно средств');
 
   const drops = [];
@@ -126,6 +141,7 @@ export async function openCase(caseId, count = 1, { free = false } = {}) {
     s.stats.spent = round2(s.stats.spent + cost);
     addXp(s, 'case', cost);
     if (free) s.bonus.gifts[activeEvent().id] = today();
+    else if (ticket && (s.cases[c.id] -= count) <= 0) delete s.cases[c.id];
     for (const { inst, price } of drops) {
       s.inv.push(inst);
       s.dex[inst.id] ??= inst.t;
@@ -139,7 +155,7 @@ export async function openCase(caseId, count = 1, { free = false } = {}) {
     }
     s.history.length = Math.min(s.history.length, 100);
   });
-  if (!free) dropCosmo(count);
+  if (cost) dropCosmo(count);
   return { drops, cost, caseId: c.id };
 }
 
@@ -725,15 +741,20 @@ export async function crashCashout() {
 export function bonusStatus(now = Date.now()) {
   const b = getState().bonus;
   const ev = activeEvent();
-  const dailyReady = now - b.dailyAt >= BONUS.daily.cooldownMs;
-  const streakAlive = now - b.dailyAt < BONUS.daily.streakBreakMs;
-  const nextStreak = dailyReady ? (streakAlive ? Math.min(b.streak + 1, BONUS.daily.maxStreak) : 1) : b.streak;
+  // Календарь: забрать можно раз в игровой день; забирал вчера — следующий день круга, иначе снова первый
+  const day = dayKey(new Date(now));
+  const last = b.dailyAt ? dayKey(new Date(b.dailyAt)) : '';
+  const dailyReady = last !== day;
+  const alive = !dailyReady || last === dayKey(new Date(now - 86400000));
+  const streak = alive ? b.streak : 0;                                // сколько дней круга уже забрано
+  const nextStreak = dailyReady ? (streak % CALENDAR.length) + 1 : streak; // какой день сегодня
   return {
     hourlyIn: Math.max(0, b.hourlyAt + BONUS.hourly.cooldownMs - now),
-    dailyIn: Math.max(0, b.dailyAt + BONUS.daily.cooldownMs - now),
-    streak: b.streak,
+    dailyIn: dailyReady ? 0 : msToNextDay(now),
+    streak,
     nextStreak,
-    dailyAmount: BONUS.daily.base + BONUS.daily.perStreak * (nextStreak - 1),
+    dailyReward: CALENDAR[nextStreak - 1] || CALENDAR[0],
+    wheelIn: b.wheelDay === day ? msToNextDay(now) : 0,
     hourlyAmount: BONUS.hourly.amount,
     giftReady: !!ev?.giftCase && b.gifts[ev.id] !== today(),
   };
@@ -752,14 +773,32 @@ export async function claimHourly() {
 
 export async function claimDaily() {
   const st = bonusStatus();
-  if (st.dailyIn > 0) throw new Error('Ежедневный бонус ещё не готов');
+  if (st.dailyIn > 0) throw new Error('Сегодня уже забрал, приходи завтра');
+  const r = st.dailyReward;
+  let box = null;
   act((s) => {
     s.bonus.dailyAt = Date.now();
     s.bonus.streak = st.nextStreak;
-    s.balance = round2(s.balance + st.dailyAmount);
-    s.stats.bonusEarned = round2(s.stats.bonusEarned + st.dailyAmount);
+    reward(s, r.money);
+    box = giveCase(s, r.case);
   });
-  return { amount: st.dailyAmount, streak: st.nextStreak };
+  return { amount: r.money || 0, box, streak: st.nextStreak };
+}
+
+// Колесо фортуны: → { index, sector } — на каком секторе остановилось (награда уже начислена, интерфейс только крутит)
+export async function spinWheel() {
+  if (bonusStatus().wheelIn > 0) throw new Error('Сегодня уже крутил, приходи завтра');
+  const list = WHEEL.sectors, total = list.reduce((a, x) => a + x.w, 0);
+  let u = rand() * total, index = 0;
+  while (index < list.length - 1 && u >= list[index].w) u -= list[index++].w;
+  const w = list[index];
+  act((s) => {
+    s.bonus.wheelDay = today();
+    reward(s, w.money);
+    if (w.xp) s.progress.xp = round2(s.progress.xp + w.xp);
+    giveCase(s, w.case);
+  });
+  return { index, sector: w };
 }
 
 // Кликер. Ограничение по частоте — защита от автокликера (~15 кликов/сек)
@@ -801,13 +840,16 @@ export function progressStatus() {
   const day = dayKey();
   const daily = dailyStatus(s, day);
   const weekly = weeklyStatus(s, weekKey());
+  const weekTasks = weekTasksStatus(s, weekKey());
   const season = seasonStatus(s, day);
   const claimable =
+    weekTasks.tasks.some((t) => t.done && !t.claimed) ||
+    (weekTasks.allClaimed && !weekTasks.bonusClaimed) ||
     daily.tasks.some((t) => t.done && !t.claimed) ||
     (daily.allClaimed && !daily.bonusClaimed) ||
     (weekly.unlocked && !weekly.picked) ||
     (season.active && season.levels.some((l) => l.open && !l.claimed));
-  return { rank: rankStatus(), daily, weekly, season, claimable };
+  return { rank: rankStatus(), daily, weekTasks, weekly, season, claimable };
 }
 
 export const achievements = () => achievementList(getState());
@@ -835,6 +877,46 @@ export async function claimDailyBonus() {
     addStars(s, d.bonus.stars);
   });
   return d.bonus;
+}
+
+// Заменить одно задание дня на другое (раз в игровой день, пока награда за него не получена)
+export async function swapDailyTask(slot) {
+  const d = dailyStatus(getState(), dayKey());
+  const t = d.tasks.find((x) => x.slot === slot);
+  if (!t) throw new Error('Задание не найдено');
+  if (!d.canSwap) throw new Error('Сегодня ты уже менял задание');
+  if (t.claimed || t.done) throw new Error('Это задание уже выполнено');
+  act((s) => {
+    const list = swapOptions(s, dayKey());
+    s.progress.daily.swap = { slot, i: list[Math.floor(rand() * list.length)] };
+  });
+  return dailyStatus(getState(), dayKey()).tasks.find((x) => x.slot === slot);
+}
+
+export async function claimWeekTask(slot) {
+  const t = weekTasksStatus(getState(), weekKey()).tasks.find((x) => x.slot === slot);
+  if (!t) throw new Error('Задание не найдено');
+  if (t.claimed) throw new Error('Награда уже получена');
+  if (!t.done) throw new Error(`Выполнено ${t.have} из ${t.n}`);
+  act((s) => {
+    s.progress.weekTasks.claimed.push(slot);
+    reward(s, t.money);
+    addStars(s, t.stars);
+  });
+  return t;
+}
+
+export async function claimWeekBonus() {
+  const w = weekTasksStatus(getState(), weekKey());
+  if (w.bonusClaimed) throw new Error('Награда уже получена');
+  if (!w.allClaimed) throw new Error('Сначала выполни все задания недели');
+  let box = null;
+  act((s) => {
+    s.progress.weekTasks.bonus = true;
+    box = giveCase(s, w.bonus.case);
+    addStars(s, w.bonus.stars);
+  });
+  return { box, stars: w.bonus.stars };
 }
 
 // Случайный скин редкости r из случайного кейса

@@ -1,12 +1,10 @@
-// Шапка: баланс, навигация, кнопка бонусов (+ модалка бонусов), звук.
+// Шапка: баланс, навигация, кнопка бонусов (ведёт на #daily), звук.
 
 import { GAME_NAME } from '../config.js';
-import { bonusStatus, claimDaily, claimHourly, isOwner, progressStatus, setSetting } from '../state/api.js';
+import { bonusStatus, freeCases, isOwner, progressStatus, setSetting } from '../state/api.js';
 import { rankBadge } from './views/profile.js';
 import { getState, subscribe } from '../state/store.js';
-import { activeEvent, eventCase } from '../core/events.js';
-import { sfx } from '../audio/sfx.js';
-import { $, duration, esc, money, openModal, toast } from './dom.js';
+import { $, esc, money, openModal } from './dom.js';
 import { holdProgress, releaseProgress } from './components/progressToasts.js';
 
 // Иконки нижнего меню на телефоне (простые контурные SVG)
@@ -62,7 +60,7 @@ export function renderHeader() {
     if (n) location.hash = n.dataset.nav;
     if (e.target.closest('#navMore')) openMore();
   });
-  $('#bonusBtn').addEventListener('click', openBonuses);
+  $('#bonusBtn').addEventListener('click', () => { location.hash = 'daily'; });
   $('#rankBtn').addEventListener('click', () => { location.hash = 'profile'; });
   $('#soundBtn').addEventListener('click', () => setSetting('sound', !getState().settings.sound));
 
@@ -72,7 +70,7 @@ export function renderHeader() {
     $('#soundBtn').innerHTML = svg(s.settings.sound ? 'sndOn' : 'sndOff');
     $('#soundBtn').setAttribute('aria-label', s.settings.sound ? 'Выключить звук' : 'Включить звук');
     const b = bonusStatus();
-    $('#bonusBtn').classList.toggle('ready', b.hourlyIn === 0 || b.dailyIn === 0 || b.giftReady);
+    $('#bonusBtn').classList.toggle('ready', b.hourlyIn === 0 || b.dailyIn === 0 || b.wheelIn === 0 || b.giftReady || freeCases().length > 0);
     const p = progressStatus();
     $('#rankBtn').innerHTML = `${rankBadge(p.rank.rank)}<span class="xpbar"><i style="width:${p.rank.progress * 100}%"></i></span>${p.claimable ? '<i class="dot"></i>' : ''}`;
   };
@@ -99,45 +97,4 @@ function openMore() {
       const b = e.target.closest('[data-go]');
       if (b) { close(); location.hash = b.dataset.go; }
     }));
-}
-
-function bonusHtml() {
-  const b = bonusStatus();
-  const ev = activeEvent();
-  const ec = eventCase(ev);
-  return `<h3>Бонусы</h3>
-  <div class="bonuses">
-    <div class="bonus">
-      <b>Часовой бонус</b><span class="mute">${money(b.hourlyAmount)} каждый час</span>
-      <button class="btn" data-b="hourly" ${b.hourlyIn ? 'disabled' : ''}>${b.hourlyIn ? duration(b.hourlyIn) : 'Забрать'}</button>
-    </div>
-    <div class="bonus">
-      <b>Ежедневный бонус</b><span class="mute">Серия: ${b.streak} · сегодня ${money(b.dailyAmount)}</span>
-      <div class="streak">${Array.from({ length: 7 }, (_, i) => `<i class="${i < (b.dailyIn ? b.streak : b.nextStreak - 1) ? 'on' : ''}"></i>`).join('')}</div>
-      <button class="btn" data-b="daily" ${b.dailyIn ? 'disabled' : ''}>${b.dailyIn ? duration(b.dailyIn) : 'Забрать'}</button>
-    </div>
-    ${ec ? `<div class="bonus event">
-      <b>${esc(ev.title)}</b><span class="mute">Бесплатный «${esc(ec.n)}» раз в день</span>
-      <button class="btn" data-b="gift" ${b.giftReady ? '' : 'disabled'}>${b.giftReady ? 'Открыть' : 'Завтра'}</button>
-    </div>` : ''}
-  </div>
-  <p class="mute" style="font-size:13px;margin:12px 0 0">Деньги закончились совсем? На главной есть кликер.</p>`;
-}
-
-export function openBonuses() {
-  openModal(bonusHtml(), (box, close) => {
-    const timer = setInterval(() => { if (box.isConnected && box.querySelector('.bonuses')) box.innerHTML = bonusHtml(); }, 1000);
-    box.addEventListener('click', async (e) => {
-      const k = e.target.closest('[data-b]')?.dataset.b;
-      if (!k) return;
-      try {
-        if (k === 'hourly') { const a = await claimHourly(); sfx.coin(); toast(`+${money(a)}`); }
-        if (k === 'daily') { const r = await claimDaily(); sfx.coin(); toast(`+${money(r.amount)} · серия ${r.streak}`); }
-        if (k === 'gift') { close(); location.hash = 'case/' + eventCase(activeEvent()).id; return; }
-        box.innerHTML = bonusHtml();
-      } catch (err) { sfx.error(); toast(err.message, 'bad'); }
-    });
-    const obs = new MutationObserver(() => { if (!box.isConnected || !$('#modal').classList.contains('on')) { clearInterval(timer); obs.disconnect(); } });
-    obs.observe($('#modal'), { attributes: true });
-  });
 }

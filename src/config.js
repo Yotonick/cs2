@@ -109,8 +109,31 @@ export const CUSTOM = {
 
 export const BONUS = {
   hourly: { amount: 2, cooldownMs: 60 * 60 * 1000 },
-  daily: { base: 5, perStreak: 1, maxStreak: 7, cooldownMs: 20 * 60 * 60 * 1000, streakBreakMs: 48 * 60 * 60 * 1000 },
   click: { amount: 0.02 },  // кликер — копейки, но на ключ насобирать можно
+};
+
+// Календарь: награда за каждый день подряд (игровой день, см. DAY). После последнего дня круг начинается заново,
+// пропустил день — снова с первого. money — деньги, case — бесплатный кейс (id из core/custom.js: 'x-' + id в CUSTOM)
+export const CALENDAR = [
+  { money: 5 }, { money: 6 }, { money: 7 }, { money: 8 }, { money: 9 }, { money: 10 },
+  { money: 5, case: 'x-gift' },
+];
+
+// Колесо фортуны: раз в игровой день бесплатно. w — шанс в процентах (в сумме 100), сектора на колесе одинаковые, шансы пишем рядом.
+// В среднем за прокрутку выходит около $2 и немного опыта.
+export const WHEEL = {
+  spinMs: 4800,
+  turns: 5,
+  sectors: [
+    { w: 30, money: 1 },
+    { w: 12, case: 'x-minion' },
+    { w: 25, money: 2 },
+    { w: 0.5, money: 50, top: true },
+    { w: 15, xp: 25 },
+    { w: 5, case: 'x-deepsea' },
+    { w: 10, money: 5 },
+    { w: 2.5, money: 10 },
+  ],
 };
 
 export const ROULETTE = {
@@ -360,6 +383,8 @@ export const RANKS = {
   stepBase: 150,
   stepGrow: 75,             // до Global Elite всего ~12 750 XP
   reward: { base: 2, perRank: 1.5 },
+  // Бесплатный кейс за новый ранг: берём последнюю строку, до которой дорос ранг [с какого ранга, кейс]
+  cases: [[1, 'x-minion'], [6, 'x-deepsea'], [10, 'x-gift'], [14, 'x-void'], [17, 'x-nebula']],
 };
 
 // Ежедневные задания: каждый день 3 разных шаблона, выбираются по дате (у всех игроков одинаковые).
@@ -378,6 +403,23 @@ export const DAILY = {
     { metric: 'classified', n: [1], reward: [3], text: 'Выбей скин «Засекреченного» качества или выше' },
     { metric: 'stickers', n: [1], reward: [1.5], text: 'Наклей наклейку на оружие' },
     { metric: 'market', n: [1], reward: [1.5], text: 'Купи скин на рынке' },
+  ],
+};
+
+// Задания на неделю: 3 шаблона, одинаковые у всех, меняются в понедельник. За все три — бесплатный кейс
+export const WEEK_TASKS = {
+  count: 3,
+  starsEach: 1,
+  allBonus: { case: 'x-gift', stars: 1 },
+  pool: [
+    { metric: 'opened', n: [30, 50], reward: [5, 8], text: 'Открой {n} кейсов' },
+    { metric: 'crafts', n: [4], reward: [6], text: 'Подпиши контрактов или крафтов: {n}' },
+    { metric: 'upgrades', n: [10, 15], reward: [5, 7], text: 'Сделай апгрейдов: {n}' },
+    { metric: 'upgradesWon', n: [4], reward: [6], text: 'Выиграй апгрейдов: {n}' },
+    { metric: 'soldSum', n: [40, 80], reward: [4, 7], text: 'Продай предметов на ${n}' },
+    { metric: 'classified', n: [3], reward: [7], text: 'Выбей скинов «Засекреченного» качества или выше: {n}' },
+    { metric: 'covert', n: [1], reward: [10], text: 'Выбей «Тайное», нож или перчатки' },
+    { metric: 'market', n: [3], reward: [4], text: 'Купи скинов на рынке: {n}' },
   ],
 };
 
@@ -440,6 +482,20 @@ export const ACHIEVEMENT_STARS = 1;
 // Анонсы «Что нового»: окно при входе, один раз на игрока (сохранение → news). bonus — деньги за прочтение.
 // Новый анонс — добавить сверху. Показывается самый свежий непрочитанный.
 export const NEWS = [
+  {
+    id: 'daily-1', bonus: 5,
+    tag: 'Обновление',
+    title: 'Бонусы каждый день',
+    sub: 'Заходи и забирай: деньги, опыт и бесплатные кейсы',
+    pics: ['minion', 'gift', 'deepsea'],
+    items: [
+      { icon: '📅', t: 'Календарь', d: '7 дней подряд, на седьмой кейс', c: '#2fd66e' },
+      { icon: '🎡', t: 'Колесо', d: 'Крути раз в день, до $50', c: '#e4ae39' },
+      { icon: '🎯', t: 'Задания', d: 'Ещё и на неделю. Одно в день можно заменить', c: '#3fd3e6' },
+      { icon: '🎖', t: 'Кейс за ранг', d: 'За каждый новый ранг', c: '#eb4b4b' },
+    ],
+    cta: { text: 'К бонусам', hash: 'daily' },
+  },
   {
     id: 'style-1', bonus: 10,
     tag: 'Обновление',

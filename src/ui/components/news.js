@@ -43,8 +43,8 @@ export function showNews() {
   openModal(`<div class="wnew">
     <div class="nhero">
       <span class="lim">${esc(n.tag || 'Новое')}</span>
-      <div class="nshow">${side('diamond', '', 'A')}${avatar(me, 'big')}${side('galaxy', '', 'K')}</div>
-      <div class="nm">${nameHtml(me, 'span')}</div>
+      ${n.pics ? `<div class="npics">${n.pics.map((p) => `<img src="${import.meta.env.BASE_URL}cases/${esc(p)}.webp" alt="">`).join('')}</div>` : `<div class="nshow">${side('diamond', '', 'A')}${avatar(me, 'big')}${side('galaxy', '', 'K')}</div>
+      <div class="nm">${nameHtml(me, 'span')}</div>`}
       <h3>${esc(n.title)}</h3>
       ${n.sub ? `<p>${esc(n.sub)}</p>` : ''}
     </div>

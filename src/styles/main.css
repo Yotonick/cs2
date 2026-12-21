@@ -987,3 +987,39 @@ nav .navmore{display:none}
 .acard .acom i{font-style:normal}
 .wnew .nbtns.one{grid-template-columns:1fr}
 .amsg textarea{width:100%;min-height:90px;resize:vertical;font:16px var(--body)}
+
+/* ---------- бонусы (#daily) ---------- */
+.btn.wide{width:100%;min-height:48px;margin-top:14px}
+#app .panel+.panel{margin-top:12px}
+.cal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.cday{position:relative;min-height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px 10px;background:var(--tile);border-bottom:4px solid #7d8087;text-align:center}
+.cday small{font-size:12px;color:#e2e3e6}
+.cday b{font:600 22px/1.05 var(--cond)}
+.cday em{font-style:normal;font-size:13px}
+.cday.big{grid-column:span 2;border-bottom-color:var(--gold)}
+.cday.big b{font-size:18px}
+.cday .cpic{width:84px;height:62px;display:flex;align-items:center;justify-content:center}
+.cday .cpic img{max-width:100%;max-height:62px;object-fit:contain}
+.cday.now{border-bottom-color:var(--act);outline:2px solid var(--act);outline-offset:-2px}
+.cday.got>*:not(.ck){opacity:.42}
+.cday .ck{position:absolute;top:6px;right:8px;font-style:normal;font-weight:700;color:var(--act2)}
+@media(min-width:760px){.cal{grid-template-columns:repeat(6,minmax(0,1fr)) minmax(0,1.6fr)}.cday.big{grid-column:auto}}
+.wheelbox{text-align:center}
+.wheel{position:relative;width:min(100%,320px);aspect-ratio:1;margin:18px auto 0}
+.wheel .disc{position:absolute;inset:0;will-change:transform}
+.wheel svg{display:block;width:100%;height:100%}
+.wheel text{font:600 14px var(--cond);fill:#fff}
+.wheel text.top{font-size:17px}
+.wheel .wptr{position:absolute;left:50%;top:-10px;margin-left:-13px;border:13px solid transparent;border-top:22px solid var(--act);border-bottom:0;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+.wheel .hub{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#30343b;border:4px solid #7d8087}
+.wres{min-height:24px;margin-top:12px;font-weight:600}
+.wheelbox .btn.wide{max-width:420px}
+.wodds{margin-top:12px;font-size:14px}
+.wodds summary{cursor:pointer;color:var(--mute);padding:8px}
+.wodds div{display:grid;gap:4px;max-width:420px;margin:6px auto 0;text-align:left}
+.wodds span{display:flex;justify-content:space-between;gap:12px;padding:6px 10px;background:rgba(0,0,0,.2)}
+.wodds b{font-weight:500}.wodds i{font-style:normal;color:var(--mute)}
+.task .swap{min-width:44px;font-size:18px;padding:4px 8px}
+.npics{display:flex;justify-content:center;gap:6px}
+.npics img{width:30%;max-width:110px;object-fit:contain}
+.npics img:nth-child(2){transform:scale(1.2)}
