@@ -129,3 +129,12 @@ CREATE TABLE IF NOT EXISTS econ (
 --   ALTER TABLE battles ADD COLUMN rematch TEXT;                        -- id комнаты реванша
 --   ALTER TABLE users ADD COLUMN elo INTEGER NOT NULL DEFAULT 1000;
 --   ALTER TABLE users ADD COLUMN elo_games INTEGER NOT NULL DEFAULT 0;
+
+-- Этап 10.6: друзья. Строка (a, b) — «a добавил b»; есть обе строки — друзья, одна — заявка (применять ДО выкатки воркера)
+CREATE TABLE IF NOT EXISTS friends (
+  a INTEGER NOT NULL,
+  b INTEGER NOT NULL,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (a, b)
+);
+CREATE INDEX IF NOT EXISTS friends_b ON friends (b);

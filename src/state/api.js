@@ -126,6 +126,7 @@ export const claimSeasonLevel = wrap('claimSeasonLevel');
 export const buyCosmo = wrap('buyCosmo');
 export const equipCosmo = wrap('equipCosmo');
 export const setNick = wrap('setNick');
+export const setAchShow = wrap('setAchShow');
 export const claimNews = wrap('claimNews');
 const redeemLocal = wrap('redeemPromo');
 // Онлайн промокод проверяет сервер: и коды из config.js, и созданные владельцем в игре
@@ -244,6 +245,7 @@ export async function refreshLiveDrops() {
     const r = await req('/api/feed');
     if (typeof r.online === 'number') onlineCount = r.online;
     gotLive(r.live, r.limited);
+    if (typeof r.freq === 'number') setFriendReq(r.freq);
     A.setLiveDrops(r.rows, tgUser?.id || 0);
   } catch { /* лента подождёт */ }
 }
@@ -252,8 +254,22 @@ export async function refreshLiveDrops() {
 export const onlineNow = () => onlineCount ?? botsOnline();
 
 // Лидерборд: by = inv | best | knives | battles → { rows, me: { v, place } }
-export const topList = (by) => req('/api/top?by=' + encodeURIComponent(by));
+export const topList = (by, friends = false) => req(`/api/top?by=${encodeURIComponent(by)}${friends ? '&friends=1' : ''}`);
 export const playerCard = (id) => req('/api/user/' + Number(id));
+
+// ---------- друзья ----------
+
+// → { friends, incoming, outgoing }: строки игроков; у друзей ещё seen — когда заходил
+export async function friendList() { const r = await req('/api/friends'); setFriendReq(r.incoming.length); return r; }
+// rel после действия: '' | out (заявка отправлена) | in | friend
+export const friendAdd = async (id) => (await req('/api/friends/' + Number(id), { method: 'POST', body: { act: 'add' } })).rel;
+export const friendRemove = async (id) => (await req('/api/friends/' + Number(id), { method: 'POST', body: { act: 'remove' } })).rel;
+let reqCount = null;
+export const friendReq = () => reqCount || 0;
+function setFriendReq(n) {
+  if (reqCount !== null && n > reqCount) { notices.push({ text: 'Новая заявка в друзья: Профиль → Друзья', kind: 'gold' }); noticeFn?.(); }
+  reqCount = n;
+}
 
 // ---------- батлы: деньги списывает и начисляет сервер ----------
 

@@ -581,6 +581,10 @@ export const COSMO = {
     { id: 'toxic', n: 'Токсик', how: 'drop' },
     { id: 'diamond', n: 'Бриллиант', how: 'buy', price: 150 },
     { id: 'global', n: 'Глобал', how: 'rank', rank: 17 },
+    { id: 'radar', n: 'Радар', how: 'buy', price: 60 },
+    { id: 'bomb', n: 'Бомба', how: 'buy', price: 90 },
+    { id: 'aurora', n: 'Сияние', how: 'rank', rank: 12 },
+    { id: 'lava', n: 'Лава', how: 'drop' },
     { id: 'dev', n: 'Разработчик', how: 'admin' },
   ],
   colors: [
@@ -605,7 +609,28 @@ export const COSMO = {
     { id: 'gem', n: 'Алмаз', icon: '💎', how: 'buy', price: 40 },
     { id: 'crown', n: 'Корона', icon: '👑', how: 'rank', rank: 16 },
   ],
+  // Фоны шапки профиля: рисует CSS (.pbg.bg-<id>)
+  bgs: [
+    { id: 'steel', n: 'Сталь', how: 'rank', rank: 1 },
+    { id: 'camo', n: 'Камуфляж', how: 'buy', price: 10 },
+    { id: 'dust', n: 'Пустыня', how: 'buy', price: 15 },
+    { id: 'carbon', n: 'Карбон', how: 'buy', price: 15 },
+    { id: 'hazard', n: 'Опасная зона', how: 'buy', price: 20 },
+    { id: 'peaks', n: 'Горы', how: 'buy', price: 25 },
+    { id: 'embers', n: 'Угли', how: 'buy', price: 45 },
+    { id: 'sweep', n: 'Радар', how: 'buy', price: 60 },
+    { id: 'damask', n: 'Дамаск', how: 'knives', knives: 2 },
+    { id: 'snowfall', n: 'Снегопад', how: 'drop' },
+    { id: 'reactor', n: 'Реактор', how: 'drop' },
+    { id: 'elite', n: 'Элита', how: 'rank', rank: 17 },
+  ],
+  achShow: 3,                              // сколько ачивок можно выставить в профиле
 };
+
+// Друзья: сколько всего (вместе с отправленными заявками) и сколько после последнего запроса игрок считается «в игре»
+export const FRIENDS = { max: 100, onlineMs: 2 * 60 * 1000 };
+// Сколько дней храним в графике открытий
+export const HISTORY_DAYS = 30;
 
 // Промокоды. Храним не сами коды, а SHA-256 от кода в верхнем регистре (посчитать: npm run promo -- КОД).
 // Каждый код — один раз на игрока. На этапе 6 проверка переедет на сервер.

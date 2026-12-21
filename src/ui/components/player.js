@@ -2,7 +2,7 @@
 // p — строка игрока с сервера: { id, name, photo, bot, look: { f, c, b, t: { text, color } } }.
 // Рамки рисует CSS (.avf.fr-<id>), список — config.js → COSMO.
 
-import { RANKS } from '../../config.js';
+import { RANKS, TELEGRAM_BOT } from '../../config.js';
 import { findCosmo } from '../../core/cosmo.js';
 import { esc } from '../dom.js';
 
@@ -32,6 +32,28 @@ export function nameHtml(p, tagName = 'b') {
   const badge = look.b ? findCosmo('badge', look.b) : null;
   return `${tagHtml(look.t)}<${tagName} class="pnm ${col?.c === 'shine' ? 'shine' : ''}"${style}>${esc(p?.name || '')}</${tagName}>${badge ? `<span class="pbadge" title="${esc(badge.n)}">${badge.icon}</span>` : ''}`;
 }
+
+// Шапка профиля с фоном игрока; inner — что лежит поверх
+export function coverHtml(p, inner) {
+  const g = p?.look?.g && findCosmo('bg', p.look.g) ? p.look.g : '';
+  return `<div class="pcover"><div class="pbg ${g ? 'bg-' + g : ''}" aria-hidden="true"></div><div class="lookme">${inner}</div></div>`;
+}
+
+// «В игре» или сколько назад заходил (сервер отдаёт это только друзьям)
+export function seenText(r) {
+  if (r.online) return 'В игре';
+  const m = Math.max(1, Math.floor((Date.now() - r.seen) / 60000));
+  if (m < 60) return `${m} мин назад`;
+  if (m < 1440) return `${Math.floor(m / 60)} ч назад`;
+  return `${Math.floor(m / 1440)} дн. назад`;
+}
+
+// Строка игрока в списке: ведёт в профиль (или по href), справа — tail
+export const playerRow = (r, { href = `#player/${r.id}`, sub = '', tail = '' } = {}) => `<a class="trow" href="${href}">${avatar(r)}
+  <span class="tnm">${nameHtml(r)}${sub || (r.username ? `<small class="mute">@${esc(r.username)}</small>` : '')}${rankBadge(r.rank)}</span>${tail}</a>`;
+
+export const offlinePanel = (title, text) => `<div class="panel offline"><b>${esc(title)}</b><p class="mute">${esc(text)}</p>
+  <a class="btn" href="https://t.me/${esc(TELEGRAM_BOT)}?startapp" target="_blank" rel="noopener">Открыть в Telegram</a></div>`;
 
 // ---------- значки рангов: свои эмблемы (без картинок Valve), цвет — по группе рангов ----------
 

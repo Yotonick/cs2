@@ -4,12 +4,12 @@
 import { TELEGRAM_BOT, TRADE } from '../../config.js';
 import { getItem } from '../../core/catalog.js';
 import {
-  findPlayers, isOnline, myBattleId, playerCard, playerInventory, priceOf, sendGift, tradeAccept, tradeCancel, tradeCreate, tradeList, tradable,
+  findPlayers, friendList, isOnline, myBattleId, playerCard, playerInventory, priceOf, sendGift, tradeAccept, tradeCancel, tradeCreate, tradeList, tradable,
 } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
-import { avatar, nameHtml, rankBadge } from '../components/player.js';
+import { avatar, nameHtml, playerRow, rankBadge } from '../components/player.js';
 import { $, confirmModal, esc, money, toast } from '../dom.js';
 
 const TABS = [
@@ -110,16 +110,21 @@ function searchView(el) {
     <div class="findrow toolbar"><input id="xq" placeholder="@ник или имя" aria-label="Ник или имя" autocomplete="off"></div>
     <div id="xres"></div>
   </div>`;
-  let timer = 0;
+  let timer = 0, friends = '';
+  const pickRows = (rows) => `<div class="tlist">${rows.map((r) => playerRow(r, { href: `#trade/new/${r.id}`, tail: '<span class="btn sm">Выбрать</span>' })).join('')}</div>`;
+  // Пока ничего не ищут — друзья под рукой
+  friendList().then((d) => {
+    if (d.friends.length) friends = `<h3>Друзья</h3>${pickRows(d.friends)}`;
+    if (!$('#xq', el)?.value.trim() && $('#xres', el)) $('#xres', el).innerHTML = friends;
+  }).catch(() => {});
   $('#xq', el).addEventListener('input', (e) => {
     clearTimeout(timer);
     const q = e.target.value.trim();
     timer = setTimeout(async () => {
-      if (q.replace(/^@/, '').length < 2) { $('#xres', el).innerHTML = ''; return; }
+      if (q.replace(/^@/, '').length < 2) { $('#xres', el).innerHTML = friends; return; }
       try {
         const rows = await findPlayers(q);
-        $('#xres', el).innerHTML = rows.length ? `<div class="tlist">${rows.map((r) => `<a class="trow" href="#trade/new/${r.id}">${avatar(r)}
-          <span class="tnm">${nameHtml(r)}${r.username ? `<small class="mute">@${esc(r.username)}</small>` : ''}${rankBadge(r.rank)}</span><span class="btn sm">Выбрать</span></a>`).join('')}</div>`
+        $('#xres', el).innerHTML = rows.length ? pickRows(rows)
           : '<div class="empty">Никого не нашли</div>';
       } catch (err) { $('#xres', el).innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
     }, 300);
