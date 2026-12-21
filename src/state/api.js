@@ -8,6 +8,7 @@ import * as A from './actions.js';
 import { BATTLE, GAMES } from '../config.js';
 import { crashMult } from '../core/games.js';
 export { charmPacks, souvenirPacks } from '../core/packs.js';
+import { tickOf } from '../core/market.js';
 import { battleSetup } from '../core/battle.js';
 import { tgUser } from '../platform/telegram.js';
 import { online, req } from './net.js';
@@ -48,7 +49,7 @@ function gotLive(live, limited, goal) {
 function apply(r) {
   if (typeof r.owner === 'boolean') owner = r.owner;
   gotLive(r.live, r.limited, r.goal);
-  if (r.state) { rev = r.rev; setServerState(r.state); }
+  if (r.state && r.rev >= rev) { rev = r.rev; setServerState(r.state); } // фоновый ответ мог опоздать — старое состояние не берём
   if (r.events?.length) A.pushProgressEvents(r.events);
   if (r.notices?.length) { notices.push(...r.notices); noticeFn?.(); }
   return r;
@@ -97,7 +98,9 @@ export const cancelLot = wrap('cancelLot');
 export const placeOrder = wrap('placeOrder');
 export const cancelOrder = wrap('cancelOrder');
 // Лотов и ордеров нет — серверу считать нечего, не дёргаем его зря
-export const processMarket = async () => (server && !getState().lots.length && !getState().orders.length ? { sold: [], filled: [] } : server ? call('processMarket', []) : A.processMarket());
+// Серверу есть что считать, только если есть лоты или ордера и начался новый тик рынка
+const marketIdle = () => (!getState().lots.length && !getState().orders.length) || tickOf(Date.now()) <= getState().market.lastTick;
+export const processMarket = async () => (server && marketIdle() ? { sold: [], filled: [] } : server ? call('processMarket', []) : A.processMarket());
 export const signTradeup = wrap('signTradeup');
 export const upgrade = wrap('upgrade');
 export const applySticker = wrap('applySticker');
@@ -247,15 +250,16 @@ export async function crashCashout() {
 // ---------- живая лента и топ ----------
 
 let onlineCount = null;
-export async function refreshLiveDrops() {
-  if (!online) return;
+let lastDrop = 0;
+// Всё фоновое одним запросом: своё состояние и почта (если что-то изменилось), лента, онлайн, ивенты, лимитка, цель, заявки в друзья
+export async function poll() {
+  if (!server) return;
   try {
-    const r = await req('/api/feed');
-    if (typeof r.online === 'number') onlineCount = r.online;
-    gotLive(r.live, r.limited, r.goal);
-    if (typeof r.freq === 'number') setFriendReq(r.freq);
-    A.setLiveDrops(r.rows, tgUser?.id || 0);
-  } catch { /* лента подождёт */ }
+    const r = apply(await req(`/api/poll?rev=${rev}&drop=${lastDrop}`));
+    onlineCount = r.online;
+    setFriendReq(r.freq);
+    if (r.rows) { lastDrop = r.rows[0]?.id || 0; A.setLiveDrops(r.rows, tgUser?.id || 0); }
+  } catch { /* в следующий раз */ }
 }
 
 // Сколько людей в сети: с сервера (игроки за 5 минут + боты), без сервера — только боты

@@ -112,11 +112,12 @@ function settleProgress(s) {
 
 // Лимитка: сколько осталось сегодня. Знает только сервер; null — гость, лимитки нет
 let limitedInfo = null;
-export function setLimited(x) { limitedInfo = x && Number.isInteger(x.left) ? { day: x.day, left: x.left } : null; }
+// Счётчики за день и неделю только убывают/растут: если пришло число постарше, оставляем своё
+export function setLimited(x) { limitedInfo = x && Number.isInteger(x.left) ? { day: x.day, left: limitedInfo?.day === x.day ? Math.min(x.left, limitedInfo.left) : x.left } : null; }
 export const limitedLeft = () => (!limitedInfo ? null : limitedInfo.day === dayKey() ? limitedInfo.left : LIMITED.perDay);
 // Общая цель недели: сколько открыли все вместе. Знает только сервер; null — гость
 let goalInfo = null;
-export function setGoal(x) { goalInfo = x && Number.isInteger(x.n) ? { week: x.week, n: x.n } : null; }
+export function setGoal(x) { goalInfo = x && Number.isInteger(x.n) ? { week: x.week, n: goalInfo?.week === x.week ? Math.max(x.n, goalInfo.n) : x.n } : null; }
 export function bumpGoal(n) { if (goalInfo?.week === weekKey()) goalInfo.n += n; } // пока сервер не прислал свежее число
 export const goalStatus = () => (goalInfo ? goalStatusOf(getState(), weekKey(), goalInfo.week === weekKey() ? goalInfo.n : 0) : null);
 export async function claimGoal(i) {

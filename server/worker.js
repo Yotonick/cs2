@@ -8,7 +8,7 @@
 // Другим игрокам вещи и деньги приходят через inbox: их забирает следующий запрос получателя.
 // Сборка: npm run server:build → server/dist/worker.js. Выкатка описана в docs/SERVER.md.
 
-import { BATTLE, COSMO, ELO, FRIENDS, LEADERBOARD, LIMITED, TRADE } from '../src/config.js';
+import { BATTLE, COSMO, ELO, FRIENDS, LEADERBOARD, LIMITED, ONLINE, TRADE } from '../src/config.js';
 import { getItem } from '../src/core/catalog.js';
 import { battleExpiresAt, battleSetup, eloDeltas, rollBattle } from '../src/core/battle.js';
 import { marketAt } from '../src/core/market.js';
@@ -43,8 +43,12 @@ async function auth(req, env) {
   const u = h.startsWith('tma ') ? await checkInitData(h.slice(4), env.BOT_TOKEN) : null;
   if (!u) throw new HttpError(401, 'Открой игру через Telegram');
   const now = Date.now();
-  const r = await env.DB.prepare(`INSERT INTO users (id, name, username, photo, created, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?5)
-    ON CONFLICT(id) DO UPDATE SET name = ?2, username = ?3, photo = ?4, updated = ?5 RETURNING nick, look, banned`).bind(u.id, u.name, u.username, u.photo, now).first();
+  // Записи в базу дороже чтения и кончаются первыми, поэтому «был в игре» обновляем раз в ONLINE.touchMs, а не на каждый запрос
+  let r = await env.DB.prepare('SELECT nick, look, banned, name, username, photo, updated FROM users WHERE id = ?').bind(u.id).first();
+  if (!r || now - r.updated > ONLINE.touchMs || r.name !== u.name || r.username !== u.username || r.photo !== u.photo) {
+    r = await env.DB.prepare(`INSERT INTO users (id, name, username, photo, created, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+      ON CONFLICT(id) DO UPDATE SET name = ?2, username = ?3, photo = ?4, updated = ?5 RETURNING nick, look, banned`).bind(u.id, u.name, u.username, u.photo, now).first();
+  }
   u.owner = isOwner(env, u.id);
   if (r?.banned && !u.owner) throw new HttpError(403, 'Аккаунт заблокирован');
   u.tgName = u.name;
@@ -109,6 +113,24 @@ async function loadLimited(env) {
   const x = { day: dayKey(), left: Math.max(0, LIMITED.perDay - (Number(r?.value) || 0)) };
   A.setLimited(x);
   return x;
+}
+
+// ---------- общее для всех ----------
+
+// Лента, онлайн, цель и лимитка одинаковы для всех игроков: читаем из базы раз в ONLINE.sharedMs на изолят
+let shared = null;
+async function loadShared(env) {
+  const now = Date.now();
+  if (shared && now - shared.at < ONLINE.sharedMs && shared.day === dayKey()) return shared;
+  const [drops, on, goal, limited] = await Promise.all([
+    env.DB.prepare(`SELECT d.id, d.user_id, COALESCE(NULLIF(u.nick, ''), d.name) AS name, u.look, d.item, d.price, d.case_id, d.t
+      FROM drops d LEFT JOIN users u ON u.id = d.user_id ORDER BY d.id DESC LIMIT ?`).bind(LEADERBOARD.feedSize).all(),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE updated > ?').bind(now - 5 * 60 * 1000).first(), // кто заходил за 5 минут
+    loadGoal(env), loadLimited(env),
+  ]);
+  // Кладём только готовое: чужой незавершённый запрос ждать нельзя — оборвётся тот, оборвёмся и мы
+  shared = { at: now, day: dayKey(), rows: drops.results.map((r) => ({ ...r, look: parseLook(r.look), item: JSON.parse(r.item) })), on: on?.n || 0, goal, limited };
+  return shared;
 }
 
 // ---------- экономика ----------
@@ -185,9 +207,11 @@ async function withState(env, id, fn, opts = {}) {
       env.DB.prepare(`UPDATE states SET state = ?, rev = rev + 1, tok = ?, updated = ? WHERE id = ? AND rev = ?${cond ? ' AND ' + cond.sql : ''}`)
         .bind(out.json, tok, now, id, row.rev, ...(cond ? cond.binds : [])),
       ...(inbox.length ? [env.DB.prepare(`DELETE FROM inbox WHERE id IN (${inbox.map((x) => Number(x.id)).join(',')}) AND ${G}`)] : []),
-      env.DB.prepare(`UPDATE users SET rank = ?, inv_value = ?, best_price = ?, best_item = ?, knives = ?, opened = ?, showcase = ?, nick = ?, look = ?, updated = ${opts.skipInbox ? 'MAX(updated, ? * 0)' : '?'} WHERE id = ? AND ${G}`)
+      // Профиль для топа пишем, только если в нём что-то поменялось (клики и ставки его не меняют)
+      env.DB.prepare(`UPDATE users SET rank = ?1, inv_value = ?2, best_price = ?3, best_item = ?4, knives = ?5, opened = ?6, showcase = ?7, nick = ?8, look = ?9 WHERE id = ?10 AND ${G}
+        AND (rank IS NOT ?1 OR inv_value IS NOT ?2 OR best_price IS NOT ?3 OR best_item IS NOT ?4 OR knives IS NOT ?5 OR opened IS NOT ?6 OR showcase IS NOT ?7 OR nick IS NOT ?8 OR look IS NOT ?9)`)
         .bind(p.rank | 0, p.invValue, p.bestPrice, p.best ? JSON.stringify(p.best) : null, p.knives | 0, p.opened | 0, JSON.stringify(p.showcase),
-          p.nick || '', JSON.stringify(p.look || {}), now, id),
+          p.nick || '', JSON.stringify(p.look || {}), id),
       ...(out.econ.length ? [econStmt(env, out.econ, G)] : []),
       ...extra,
     ];
@@ -478,10 +502,12 @@ async function handle(req, env) {
           ...take,
           env.DB.prepare(`INSERT INTO drops (user_id, name, item, price, case_id, t) SELECT * FROM (VALUES ${rare.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')}) WHERE ${G}`)
             .bind(...rare.flatMap(({ inst, price }) => [u.id, u.name, JSON.stringify(inst), price, String(o.result.caseId).slice(0, 64), now])),
-          env.DB.prepare('DELETE FROM drops WHERE id <= (SELECT id FROM drops ORDER BY id DESC LIMIT 1 OFFSET 500)'),
+          // Старые дропы чистим изредка: сама проверка читает 500 строк
+          ...(Math.random() < 0.05 ? [env.DB.prepare('DELETE FROM drops WHERE id <= (SELECT id FROM drops ORDER BY id DESC LIMIT 1 OFFSET 500)')] : []),
         ];
       },
     });
+    if (fn === 'openCase') shared = null; // счётчики изменились — следующий опрос прочитает свежие
     return reply(req, out, lim ? { limited: await loadLimited(env) } : {});
   }
 
@@ -559,13 +585,21 @@ async function handle(req, env) {
     throw new HttpError(400, 'Нет такого действия');
   }
 
-  if (path === '/api/feed' && m === 'GET') {
-    const { results } = await env.DB.prepare(`SELECT d.id, d.user_id, COALESCE(NULLIF(u.nick, ''), d.name) AS name, u.look, d.item, d.price, d.case_id, d.t
-      FROM drops d LEFT JOIN users u ON u.id = d.user_id ORDER BY d.id DESC LIMIT ?`).bind(LEADERBOARD.feedSize).all();
-    // Онлайн: кто заходил за последние 5 минут + боты «в сети»
-    const on = await env.DB.prepare(`SELECT COUNT(*) AS n, (SELECT COUNT(*) FROM friends f JOIN users x ON x.id = f.a AND x.banned = 0
-      WHERE f.b = ?2 AND NOT EXISTS (SELECT 1 FROM friends g WHERE g.a = ?2 AND g.b = f.a)) AS freq FROM users WHERE updated > ?1`).bind(Date.now() - 5 * 60 * 1000, u.id).first();
-    return json(req, { rows: results.map((r) => ({ ...r, look: parseLook(r.look), item: JSON.parse(r.item) })), live, goal: await loadGoal(env), limited: await loadLimited(env), online: (on?.n || 0) + botsOnline(), freq: on?.freq || 0 });
+  // Фоновый опрос: всё одним запросом. Обычно это два чтения базы и ни одной записи.
+  // /api/feed — то же без состояния, для тех, у кого ещё открыта старая версия игры
+  if ((path === '/api/poll' || path === '/api/feed') && m === 'GET') {
+    const all = path === '/api/feed', now = Date.now();
+    const [x, sh] = await Promise.all([
+      env.DB.prepare(`SELECT (SELECT rev FROM states WHERE id = ?1) AS rev, EXISTS(SELECT 1 FROM inbox WHERE user_id = ?1 AND avail_at <= ?2) AS mail,
+        (SELECT COUNT(*) FROM friends f JOIN users x ON x.id = f.a AND x.banned = 0 WHERE f.b = ?1 AND NOT EXISTS (SELECT 1 FROM friends g WHERE g.a = ?1 AND g.b = f.a)) AS freq`).bind(u.id, now).first(),
+      loadShared(env),
+    ]);
+    const { rows, on, goal, limited } = sh;
+    const out = { live, goal, limited, online: on + botsOnline(), freq: x.freq, owner: u.owner, ...(all || rows[0]?.id !== Number(url.searchParams.get('drop')) ? { rows } : {}) };
+    const known = Number(url.searchParams.get('rev'));
+    if (all || x.rev === null || (known === x.rev && !x.mail)) return json(req, out);
+    const st = await withState(env, u.id, null);
+    return json(req, { ...out, rev: st.rev, notices: st.notices, events: st.events, ...(st.changed || known !== st.rev ? { state: publicState(st.state) } : {}) });
   }
 
   // --- батлы ---

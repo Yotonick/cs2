@@ -21,7 +21,7 @@ async function load() {
 export default {
   async fetch(req, env, ctx) {
     try {
-      app ??= load();
+      if (!app) { app = load(); ctx.waitUntil(app.catch(() => {})); } // игрок отключился во время запуска — загрузку всё равно доводим
       return (await app).fetch(req, env, ctx);
     } catch (e) {
       app = null;
