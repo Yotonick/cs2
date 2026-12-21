@@ -43,3 +43,48 @@ export function scratchTicket() {
   for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
   return { mult, cells };
 }
+
+// ---------- мины ----------
+
+// Множитель, если открыто k безопасных клеток при m минах
+export function minesMult(m, k) {
+  const { cells, edge, maxMult } = GAMES.mines;
+  let p = 1;
+  for (let i = 0; i < k; i++) p *= (cells - m - i) / (cells - i);
+  return k ? Math.min(maxMult, Math.floor(((1 - edge) / p) * 100) / 100) : 1;
+}
+// Мина ли в клетке, решается в момент открытия: шанс = мин / закрытых клеток. Это то же самое, что расставить мины заранее,
+// зато подсмотреть расклад негде: его ещё нет
+export const mineHit = (m, opened) => rand() < m / (GAMES.mines.cells - opened);
+// Где лежали мины — для показа в конце. hit — клетка, на которой взорвались (или −1)
+export function mineLayout(m, open, hit = -1) {
+  const free = Array.from({ length: GAMES.mines.cells }, (_, i) => i).filter((i) => !open.includes(i) && i !== hit);
+  const out = hit >= 0 ? [hit] : [];
+  while (out.length < m) out.push(free.splice(Math.floor(rand() * free.length), 1)[0]);
+  return out;
+}
+
+// ---------- башня ----------
+
+export const towerLevel = (id) => GAMES.tower.levels.find((x) => x.id === id);
+export const towerMult = (level, floor) => (floor ? Math.floor(((1 - GAMES.tower.edge) / Math.pow(1 - 1 / towerLevel(level).tiles, floor)) * 100) / 100 : 1);
+// Шаг: → { ok, trap } — trap: плитка с ловушкой на этом этаже
+export function towerStep(level, tile) {
+  const n = towerLevel(level).tiles;
+  if (rand() < 1 / n) return { ok: false, trap: tile };
+  const other = Array.from({ length: n }, (_, i) => i).filter((i) => i !== tile);
+  return { ok: true, trap: pick(other) };
+}
+
+// ---------- плинко ----------
+
+export const plinkoLevel = (id) => GAMES.plinko.levels.find((x) => x.id === id);
+export function plinkoTable(id) {
+  const { rows } = GAMES.plinko, t = plinkoLevel(id).table;
+  return Array.from({ length: rows + 1 }, (_, i) => t[Math.min(i, rows - i)]);
+}
+export function plinkoDrop(id) {
+  const path = Array.from({ length: GAMES.plinko.rows }, () => (rand() < 0.5 ? 0 : 1));
+  const slot = path.reduce((a, x) => a + x, 0);
+  return { path, slot, mult: plinkoTable(id)[slot] };
+}

@@ -1,9 +1,10 @@
-// Мини-игры на виртуальные деньги: краш, коинфлип, рулетка цветов, скретч-билеты. Исход решает state/api.js в момент ставки,
+// Мини-игры на виртуальные деньги: краш, коинфлип, рулетка цветов, скретч-билеты; мины, башня и плинко — в gamesRounds.js. Исход решает state/api.js в момент ставки,
 // здесь — только ставка и анимация. Пока крутится анимация, баланс в шапке не спойлерит результат.
 
-import { GAMES } from '../../config.js';
-import { click, crashCashout, crashStart, crashState, playCoinflip, playRoulette, playScratch } from '../../state/api.js';
-import { getState } from '../../state/store.js';
+import { CLICKER, GAMES } from '../../config.js';
+import { minesView, plinkoView, towerView } from './gamesRounds.js';
+import { autoStatus, buyClicker, claimAuto, click, clickAmount, clickerPrice, crashCashout, crashStart, crashState, playCoinflip, playRoulette, playScratch } from '../../state/api.js';
+import { getState, subscribe } from '../../state/store.js';
 import { scratchLayer } from '../components/scratch.js';
 import { sfx } from '../../audio/sfx.js';
 import { holdBalance, releaseBalance } from '../header.js';
@@ -15,10 +16,13 @@ const TABS = [
   { id: 'coinflip', name: 'Монетка' },
   { id: 'roulette', name: 'Рулетка' },
   { id: 'scratch', name: 'Скретч' },
+  { id: 'mines', name: 'Мины' },
+  { id: 'tower', name: 'Башня' },
+  { id: 'plinko', name: 'Плинко' },
 ];
 
 let bet = 1, autoCash = '';
-const history = { crash: [], coinflip: [], roulette: [], scratch: [] };
+const history = { crash: [], coinflip: [], roulette: [], scratch: [], mines: [], tower: [], plinko: [] };
 const pushHist = (k, v) => { history[k].unshift(v); history[k].length = Math.min(history[k].length, 16); };
 
 export function renderGames(root, [tab = 'crash']) {
@@ -35,7 +39,7 @@ export function renderGames(root, [tab = 'crash']) {
     if (b) location.hash = 'games/' + b.dataset.tab;
   });
   const el = $('#game', root);
-  const stop = { clicker: clickerView, crash: crashView, coinflip: coinView, roulette: rouletteView, scratch: scratchView }[tab](el);
+  const stop = { clicker: clickerView, crash: crashView, coinflip: coinView, roulette: rouletteView, scratch: scratchView, mines: minesView, tower: towerView, plinko: plinkoView }[tab](el, { html: betHtml, bind: bindBet }, { push: pushHist, html: multHist });
   return () => { stop?.(); releaseBalance(); };
 }
 
@@ -63,6 +67,7 @@ function bindBet(el) {
   });
   return () => { set(+input.value || GAMES.minBet); return bet; };
 }
+const multHist = (k) => histHtml(k, (m) => `<span style="color:${m >= 1 ? 'var(--good)' : 'var(--mute)'}">${m ? '×' + m : '—'}</span>`);
 const histHtml = (k, fmt) => history[k].map(fmt).join('');
 
 // ---------- Краш ----------
@@ -285,24 +290,48 @@ function scratchView(el) {
 
 function clickerView(el) {
   el.innerHTML = `<div class="panel clicker big">
-    <b>Нет денег на кейс?</b><span class="mute">Тапай по монете: каждый клик приносит пару центов</span>
+    <b>Нет денег на кейс?</b><span class="mute" id="clickHint"></span>
     <button id="clickBtn" class="clickbtn" aria-label="Кликер"><span>+$</span></button>
     <span class="mute" id="clickStat"></span>
-  </div>`;
-  const stat = $('#clickStat', el);
-  const showStat = () => (stat.textContent = `Накликано: ${money(getState().stats.clickEarned)}`);
-  showStat();
+  </div>
+  <div class="panel" style="margin-top:12px"><h3>Улучшения</h3><div id="cup"></div></div>`;
+  const cents = (x) => `${(x * 100).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ¢`;
+  const show = () => {
+    const s = getState(), c = s.clicker, a = autoStatus();
+    $('#clickStat', el).textContent = `Накликано: ${money(s.stats.clickEarned)}`;
+    $('#clickHint', el).textContent = `Тапай по монете: каждый клик приносит ${cents(clickAmount())}`;
+    const up = (kind, name, now, next) => {
+      const p = clickerPrice(kind), max = CLICKER[kind].max;
+      return `<div class="task"><div class="tx"><b>${name} <small class="mute">${c[kind]} / ${max}</small></b><span class="mute" style="font-size:13px">${now}${p === null ? '' : ` → ${next}`}</span></div>
+        ${p === null ? '<span class="ok">Максимум</span>' : `<button class="btn sm" data-up="${kind}" ${s.balance + 1e-9 < p ? 'disabled' : ''}>${money(p)}</button>`}</div>`;
+    };
+    $('#cup', el).innerHTML = up('power', 'Сила клика', cents(clickAmount()), cents(clickAmount() + CLICKER.power.add))
+      + up('auto', 'Автоклик', c.auto ? `${money(a.perHour)} в час` : 'сам приносит деньги', `${money(a.perHour + CLICKER.auto.perHour)} в час`)
+      + (c.auto ? `<div class="task"><div class="tx"><b>Накопилось ${money(a.have)}</b><span class="mute" style="font-size:13px">Копится до ${money(a.cap)}, это ${CLICKER.autoHours} часов</span><div class="prog"><i style="width:${Math.min(100, (a.have / a.cap) * 100)}%"></i></div></div><button class="btn sm" id="cauto" ${a.have < 0.01 ? 'disabled' : ''}>Забрать</button></div>` : '');
+  };
+  show();
   const btn = $('#clickBtn', el);
   btn.addEventListener('click', async (e) => {
     const a = await click();
     if (!a) return;
     sfx.click();
-    showStat();
     const f = document.createElement('i');
     f.className = 'float';
-    f.textContent = '+' + money(a);
+    f.textContent = '+' + cents(a);
     f.style.left = (e.offsetX || 40) + 'px';
     btn.appendChild(f);
     setTimeout(() => f.remove(), 700);
   });
+  $('#cup', el).addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-up], #cauto');
+    if (!b) return;
+    b.disabled = true;
+    try {
+      if (b.id === 'cauto') { const x = await claimAuto(); sfx.coin(); toast(`Автоклик · +${money(x)}`); }
+      else { await buyClicker(b.dataset.up); sfx.coins(); toast('Улучшено'); }
+    } catch (err) { sfx.error(); toast(err.message, 'bad'); }
+    show();
+  });
+  const unsub = subscribe(show), t = setInterval(show, 10000);
+  return () => { unsub(); clearInterval(t); };
 }
