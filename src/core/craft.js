@@ -3,6 +3,7 @@
 import { STICKERS, TRADEUP, UPGRADE } from '../config.js';
 import { getCase, getItem, itemCapsule, itemCase } from './catalog.js';
 import { makeInstance } from './drop.js';
+import { avgPatternMult } from './patterns.js';
 import { rand } from './rng.js';
 
 const pctNorm = (inst, it) => (it.fmax > it.fmin ? (inst.fl - it.fmin) / (it.fmax - it.fmin) : 0);
@@ -54,15 +55,21 @@ export function tradeupRoll(check) {
 
 // --- апгрейд ---
 
-export function upgradeChance(stake, target) {
+// id цели нужен для скинов с редкими паттернами (Case Hardened и т.п.): в среднем они дороже показанной цены,
+// без поправки такой апгрейд был бы выгоднее 100%.
+export function upgradeChance(stake, target, id) {
   if (!(target > 0)) return 0;
-  return Math.min(UPGRADE.maxChance, (stake / target) * (1 - UPGRADE.houseEdge)); // ниже minChance апгрейд запрещён (см. api.upgrade)
+  const value = target * Math.max(1, avgPatternMult(id));
+  return Math.min(UPGRADE.maxChance, (stake / value) * (1 - UPGRADE.houseEdge)); // ниже minChance апгрейд запрещён (см. api.upgrade)
 }
 
 // Крутим колесо: зелёный сектор от 0 до chance·360°. Возвращает угол стрелки и результат.
+// Результат решает только u; угол лишь чуть отодвигаем от границ сектора, чтобы было видно, куда попала стрелка.
 export function upgradeRoll(chance) {
-  const u = rand();
-  return { win: u < chance, angle: u * 360 };
+  const u = rand(), win = u < chance, edge = chance * 360;
+  const [from, to] = win ? [0, edge] : [edge, 360];
+  const gap = Math.min(UPGRADE.edgeGapDeg, (to - from) / 3);
+  return { win, angle: Math.min(to - gap, Math.max(from + gap, u * 360)) };
 }
 
 // --- наклейки ---

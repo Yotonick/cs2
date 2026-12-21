@@ -11,10 +11,11 @@ export const SERVER_URL = 'https://cs2-sim.yotonick.workers.dev';
 export const ECONOMY = {
   startBalance: 20,
   keyPrice: 2.49,          // цена ключа, как в CS2
-  targetRTP: 0.7,          // средняя окупаемость кейса (0.7 = в среднем возвращается 70% от стоимости открытия)
+  targetRTP: 0.82,         // средняя окупаемость кейса (0.82 = в среднем возвращается 82% от стоимости открытия)
   minCasePrice: 0.03,
-  // Шансы редкостей, канон CS2: Mil-Spec, Restricted, Classified, Covert, Rare Special
-  rarityOdds: [0.7992, 0.1598, 0.032, 0.0064, 0.0026],
+  // Шансы редкостей: Mil-Spec, Restricted, Classified, Covert, Rare Special. Щедрее канона (решение владельца 21.12.2026);
+  // канон CS2 — [0.7992, 0.1598, 0.032, 0.0064, 0.0026]. Чем чаще дорогое, тем дороже кейс (цена считается от targetRTP).
+  rarityOdds: [0.74, 0.205, 0.043, 0.0085, 0.0035],
   stattrakChance: 0.1,
   maxOpenAtOnce: 5,
 };
@@ -29,13 +30,13 @@ const SMGS = ['MP9', 'MAC-10', 'MP7', 'MP5-SD', 'UMP-45', 'P90', 'PP-Bizon'];
 const SHOTGUNS = ['Nova', 'XM1014', 'Sawed-Off', 'MAG-7', 'M249', 'Negev'];
 const RIFLES = ['AK-47', 'M4A4', 'M4A1-S', 'FAMAS', 'Galil AR', 'AUG', 'SG 553'];
 export const CUSTOM = {
-  rtp: 0.82,
+  rtp: 0.87,
   floor: 0.35,      // основной набор не дешевле 30% цены кейса (меньше «пыли»)
   cheapFrom: 0.15,  // если в наборе нет дешёвого — добавляем cheapCount скинов за 15–50% цены, иначе окупаемость не удержать
   cheapCount: 4,
   maxX: 40,         // самый дорогой предмет не дороже 40 цен кейса
   alphaMax: 2.5,    // насколько резко дорогие предметы становятся реже (больше — реже ножи, чаще «окуп»)
-  win: 0.33,        // с таким шансом выпадает предмет не дешевле кейса («окуп»), как на кейс-сайтах
+  win: 0.36,        // с таким шансом выпадает предмет не дешевле кейса («окуп»), как на кейс-сайтах
   // Разделы на главной — по уровню кейса (картинки кейсов — public/cases/<id>.webp)
   sections: [
     { id: 'common', name: 'Обычные', tag: 'Common', color: '#8a8f98' },
@@ -45,40 +46,40 @@ export const CUSTOM = {
     { id: 'legendary', name: 'Легендарные', tag: 'Legendary', color: '#d39a2c' },
   ],
   cases: [
-    // обычные: дешёвые, окупаемость 85%
-    { id: 'rusty', n: 'Rusty', sec: 'common', price: 0.15, r: [0, 1], kw: 'Rust|Corrod|Oxide|Patina|Scorch|Worn|Copper|Grime', rtp: 0.85 },
-    { id: 'cardboard', n: 'Cardboard', sec: 'common', price: 0.19, r: [0], rtp: 0.85 },
-    { id: 'scrapwood', n: 'Scrap Wood', sec: 'common', price: 0.25, r: [0, 1], kw: 'Wood|Forest|Tree|Bamboo|Walnut|Oak|Timber|Bark|Branch', rtp: 0.85 },
-    { id: 'camoplastic', n: 'Camo Plastic', sec: 'common', price: 0.35, r: [0, 1, 2], kw: 'Camo|Jungle|Woodland|Army|Tiger|Desert|Sand|Safari|Predator', rtp: 0.85 },
-    { id: 'crimsonleaf', n: 'Crimson Leaf', sec: 'common', price: 0.49, r: [0, 1, 2], kw: 'Crimson|Red|Blood|Leaf|Autumn|Maple|Ruby|Cherry', rtp: 0.85 },
-    { id: 'graffiti', n: 'Graffiti', sec: 'common', price: 0.59, r: [0, 1, 2], kw: 'Graffiti|Spray|Wildstyle|Street|Paint|Splash|Sticker|Doodle|Vandal|Kill Confirmed', rtp: 0.85 },
-    { id: 'pixel', n: 'Pixel', sec: 'common', price: 0.69, r: [0, 1, 2], kw: 'Pixel|Digital|Grid|Circuit|Code|Glitch|Arcade|Game|Bit|Hex', rtp: 0.85 },
-    { id: 'exhibition', n: 'Exhibition', sec: 'common', price: 0.79, w: PISTOLS, r: [0, 1, 2, 3], rtp: 0.85 },
-    { id: 'morpheus', n: 'Morpheus', sec: 'common', price: 0.89, r: [0, 1, 2, 3], kw: 'Toxic|Acid|Bio|Venom|Snake|Serpent|Viper|Cobra|Poison|Green', rtp: 0.85 },
-    { id: 'minion', n: 'Minion', sec: 'common', price: 0.99, r: [0, 1, 2, 3], kw: 'Yellow|Banana|Monkey|Duck|Toy|Cartoon|Bunny|Goo|Fun|Candy', rtp: 0.85 },
-    // необычные: 84%
-    { id: 'carbon', n: 'Carbon', sec: 'uncommon', price: 1.19, r: [1, 2, 3], kw: 'Carbon|Black|Graphite|Dark|Night|Shadow|Ink|Fiber|Onyx', rtp: 0.84 },
-    { id: 'forest', n: 'Forest', sec: 'uncommon', price: 1.39, r: [1, 2, 3], kw: 'Forest|Jungle|Leaf|Moss|Fern|Woodland|Boreal|Leaves|Green', rtp: 0.84 },
-    { id: 'vintage', n: 'Vintage', sec: 'uncommon', price: 1.59, r: [1, 2, 3], kw: 'Vintage|Antique|Retro|Old|Classic|Leather|Brass|Bronze|Royal', rtp: 0.84 },
-    { id: 'summerset', n: 'Summer Set', sec: 'uncommon', price: 1.69, r: [1, 2, 3], kw: 'Summer|Sun|Beach|Palm|Trop|Ocean|Wave|Coral|Sunset|Fade', rtp: 0.84 },
-    { id: 'honeycomb', n: 'Honeycomb', sec: 'uncommon', price: 1.89, r: [1, 2, 3], kw: 'Honey|Hive|Bee|Amber|Yellow|Hex|Gold', rtp: 0.84 },
-    { id: 'steampunk', n: 'Steampunk', sec: 'uncommon', price: 2.19, r: [1, 2, 3], kw: 'Steam|Gear|Clock|Mecha|Machine|Bronze|Copper|Brass|Engine|Mechan', rtp: 0.84 },
-    { id: 'cobblestone', n: 'Cobblestone', sec: 'uncommon', price: 2.29, r: [1, 2, 3], kw: 'Stone|Brick|Rock|Granite|Marble|Concrete|Urban|Wall|Castle|Cobble', rtp: 0.84 },
-    { id: 'rainyevening', n: 'Rainy Evening', sec: 'uncommon', price: 2.49, r: [1, 2, 3], kw: 'Rain|Storm|Cloud|Thunder|Lightning|Blue|Mist|Fog|Night|Water', rtp: 0.84 },
-    { id: 'neonpulse', n: 'Neon Pulse', sec: 'uncommon', price: 2.79, r: [1, 2, 3], kw: 'Neon|Electric|Pulse|Laser|Cyber|Glow|Light|Rider|Hyper', rtp: 0.84 },
-    { id: 'deepsea', n: 'Deep Sea', sec: 'uncommon', price: 3.19, r: [1, 2, 3], kw: 'Sea|Ocean|Water|Wave|Kraken|Shark|Fish|Aqua|Abyss|Coral|Hydro', rtp: 0.84 },
-    // редкие: 83%, уже бывают ножи
-    { id: 'malibu', n: 'Malibu', sec: 'rare', price: 3.49, r: [1, 2, 3], kw: 'Pink|Neon|Palm|Sunset|Miami|Beach|Flamingo|Vapor|Fade', rtp: 0.83 },
-    { id: 'inferno', n: 'Inferno', sec: 'rare', price: 3.79, r: [1, 2, 3], kw: 'Fire|Flame|Inferno|Blaze|Heat|Burn|Lava|Magma|Hell|Ember|Dragon', rtp: 0.83 },
-    { id: 'spider', n: 'Spider', sec: 'rare', price: 3.99, r: [1, 2, 3], kw: 'Spider|Web|Widow|Venom|Red|Crimson', plus: { k: [1], n: 2 }, maxX: 200, rtp: 0.83 },
-    { id: 'santa', n: 'Santa', sec: 'rare', price: 4.19, r: [1, 2, 3], kw: 'Winter|Snow|Frost|Ice|Christmas|Candy|Red|Gift|Holiday|Santa', rtp: 0.83 },
-    { id: 'autumn', n: 'Whisper of Autumn', sec: 'rare', price: 4.49, r: [1, 2, 3], kw: 'Autumn|Leaf|Fall|Orange|Harvest|Copper|Amber|Wood|Bronze', rtp: 0.83 },
-    { id: 'jason', n: 'Jason', sec: 'rare', price: 4.79, r: [1, 2, 3], kw: 'Blue|Vice|Crime|Gang|Street|Heist|Cartel|Bullet|Gunsmoke', plus: { k: [1], n: 2 }, maxX: 200, rtp: 0.83 },
-    { id: 'radioactive', n: 'Radioactive', sec: 'rare', price: 5.19, r: [1, 2, 3], kw: 'Radio|Nuclear|Toxic|Hazard|Atomic|Acid|Bio|Waste|Green|Fallout', rtp: 0.83 },
-    { id: 'lucia', n: 'Lucia', sec: 'rare', price: 5.49, r: [1, 2, 3], kw: 'Pink|Rose|Heart|Love|Lady|Queen|Princess|Bloom|Flower', plus: { k: [1], n: 2 }, maxX: 200, rtp: 0.83 },
-    { id: 'burgundy', n: 'Burgundy', sec: 'rare', price: 5.99, r: [1, 2, 3], kw: 'Wine|Crimson|Maroon|Red|Ruby|Velvet|Blood|Cherry', rtp: 0.83 },
-    { id: 'quarantine', n: 'Operation Quarantine', sec: 'rare', price: 6.49, r: [1, 2, 3], kw: 'Virus|Plague|Bio|Hazard|Toxic|Mask|Medic|Outbreak|Zombie|Infect|Orange', plus: { k: [1, 2], n: 3 }, maxX: 200, rtp: 0.83 },
-    // эпические: 82%, ножи и перчатки чаще
+    // обычные: дешёвые, окупаемость 90%
+    { id: 'rusty', n: 'Rusty', sec: 'common', price: 0.15, r: [0, 1], kw: 'Rust|Corrod|Oxide|Patina|Scorch|Worn|Copper|Grime', rtp: 0.9 },
+    { id: 'cardboard', n: 'Cardboard', sec: 'common', price: 0.19, r: [0], rtp: 0.9 },
+    { id: 'scrapwood', n: 'Scrap Wood', sec: 'common', price: 0.25, r: [0, 1], kw: 'Wood|Forest|Tree|Bamboo|Walnut|Oak|Timber|Bark|Branch', rtp: 0.9 },
+    { id: 'camoplastic', n: 'Camo Plastic', sec: 'common', price: 0.35, r: [0, 1, 2], kw: 'Camo|Jungle|Woodland|Army|Tiger|Desert|Sand|Safari|Predator', rtp: 0.9 },
+    { id: 'crimsonleaf', n: 'Crimson Leaf', sec: 'common', price: 0.49, r: [0, 1, 2], kw: 'Crimson|Red|Blood|Leaf|Autumn|Maple|Ruby|Cherry', rtp: 0.9 },
+    { id: 'graffiti', n: 'Graffiti', sec: 'common', price: 0.59, r: [0, 1, 2], kw: 'Graffiti|Spray|Wildstyle|Street|Paint|Splash|Sticker|Doodle|Vandal|Kill Confirmed', rtp: 0.9 },
+    { id: 'pixel', n: 'Pixel', sec: 'common', price: 0.69, r: [0, 1, 2], kw: 'Pixel|Digital|Grid|Circuit|Code|Glitch|Arcade|Game|Bit|Hex', rtp: 0.9 },
+    { id: 'exhibition', n: 'Exhibition', sec: 'common', price: 0.79, w: PISTOLS, r: [0, 1, 2, 3], rtp: 0.9 },
+    { id: 'morpheus', n: 'Morpheus', sec: 'common', price: 0.89, r: [0, 1, 2, 3], kw: 'Toxic|Acid|Bio|Venom|Snake|Serpent|Viper|Cobra|Poison|Green', rtp: 0.9 },
+    { id: 'minion', n: 'Minion', sec: 'common', price: 0.99, r: [0, 1, 2, 3], kw: 'Yellow|Banana|Monkey|Duck|Toy|Cartoon|Bunny|Goo|Fun|Candy', rtp: 0.9 },
+    // необычные: 89%
+    { id: 'carbon', n: 'Carbon', sec: 'uncommon', price: 1.19, r: [1, 2, 3], kw: 'Carbon|Black|Graphite|Dark|Night|Shadow|Ink|Fiber|Onyx', rtp: 0.89 },
+    { id: 'forest', n: 'Forest', sec: 'uncommon', price: 1.39, r: [1, 2, 3], kw: 'Forest|Jungle|Leaf|Moss|Fern|Woodland|Boreal|Leaves|Green', rtp: 0.89 },
+    { id: 'vintage', n: 'Vintage', sec: 'uncommon', price: 1.59, r: [1, 2, 3], kw: 'Vintage|Antique|Retro|Old|Classic|Leather|Brass|Bronze|Royal', rtp: 0.89 },
+    { id: 'summerset', n: 'Summer Set', sec: 'uncommon', price: 1.69, r: [1, 2, 3], kw: 'Summer|Sun|Beach|Palm|Trop|Ocean|Wave|Coral|Sunset|Fade', rtp: 0.89 },
+    { id: 'honeycomb', n: 'Honeycomb', sec: 'uncommon', price: 1.89, r: [1, 2, 3], kw: 'Honey|Hive|Bee|Amber|Yellow|Hex|Gold', rtp: 0.89 },
+    { id: 'steampunk', n: 'Steampunk', sec: 'uncommon', price: 2.19, r: [1, 2, 3], kw: 'Steam|Gear|Clock|Mecha|Machine|Bronze|Copper|Brass|Engine|Mechan', rtp: 0.89 },
+    { id: 'cobblestone', n: 'Cobblestone', sec: 'uncommon', price: 2.29, r: [1, 2, 3], kw: 'Stone|Brick|Rock|Granite|Marble|Concrete|Urban|Wall|Castle|Cobble', rtp: 0.89 },
+    { id: 'rainyevening', n: 'Rainy Evening', sec: 'uncommon', price: 2.49, r: [1, 2, 3], kw: 'Rain|Storm|Cloud|Thunder|Lightning|Blue|Mist|Fog|Night|Water', rtp: 0.89 },
+    { id: 'neonpulse', n: 'Neon Pulse', sec: 'uncommon', price: 2.79, r: [1, 2, 3], kw: 'Neon|Electric|Pulse|Laser|Cyber|Glow|Light|Rider|Hyper', rtp: 0.89 },
+    { id: 'deepsea', n: 'Deep Sea', sec: 'uncommon', price: 3.19, r: [1, 2, 3], kw: 'Sea|Ocean|Water|Wave|Kraken|Shark|Fish|Aqua|Abyss|Coral|Hydro', rtp: 0.89 },
+    // редкие: 88%, уже бывают ножи
+    { id: 'malibu', n: 'Malibu', sec: 'rare', price: 3.49, r: [1, 2, 3], kw: 'Pink|Neon|Palm|Sunset|Miami|Beach|Flamingo|Vapor|Fade', rtp: 0.88 },
+    { id: 'inferno', n: 'Inferno', sec: 'rare', price: 3.79, r: [1, 2, 3], kw: 'Fire|Flame|Inferno|Blaze|Heat|Burn|Lava|Magma|Hell|Ember|Dragon', rtp: 0.88 },
+    { id: 'spider', n: 'Spider', sec: 'rare', price: 3.99, r: [1, 2, 3], kw: 'Spider|Web|Widow|Venom|Red|Crimson', plus: { k: [1], n: 2 }, maxX: 200, rtp: 0.88 },
+    { id: 'santa', n: 'Santa', sec: 'rare', price: 4.19, r: [1, 2, 3], kw: 'Winter|Snow|Frost|Ice|Christmas|Candy|Red|Gift|Holiday|Santa', rtp: 0.88 },
+    { id: 'autumn', n: 'Whisper of Autumn', sec: 'rare', price: 4.49, r: [1, 2, 3], kw: 'Autumn|Leaf|Fall|Orange|Harvest|Copper|Amber|Wood|Bronze', rtp: 0.88 },
+    { id: 'jason', n: 'Jason', sec: 'rare', price: 4.79, r: [1, 2, 3], kw: 'Blue|Vice|Crime|Gang|Street|Heist|Cartel|Bullet|Gunsmoke', plus: { k: [1], n: 2 }, maxX: 200, rtp: 0.88 },
+    { id: 'radioactive', n: 'Radioactive', sec: 'rare', price: 5.19, r: [1, 2, 3], kw: 'Radio|Nuclear|Toxic|Hazard|Atomic|Acid|Bio|Waste|Green|Fallout', rtp: 0.88 },
+    { id: 'lucia', n: 'Lucia', sec: 'rare', price: 5.49, r: [1, 2, 3], kw: 'Pink|Rose|Heart|Love|Lady|Queen|Princess|Bloom|Flower', plus: { k: [1], n: 2 }, maxX: 200, rtp: 0.88 },
+    { id: 'burgundy', n: 'Burgundy', sec: 'rare', price: 5.99, r: [1, 2, 3], kw: 'Wine|Crimson|Maroon|Red|Ruby|Velvet|Blood|Cherry', rtp: 0.88 },
+    { id: 'quarantine', n: 'Operation Quarantine', sec: 'rare', price: 6.49, r: [1, 2, 3], kw: 'Virus|Plague|Bio|Hazard|Toxic|Mask|Medic|Outbreak|Zombie|Infect|Orange', plus: { k: [1, 2], n: 3 }, maxX: 200, rtp: 0.88 },
+    // эпические: 87%, ножи и перчатки чаще
     { id: 'xmaslights', n: 'Christmas Lights', sec: 'epic', price: 6.99, r: [2, 3], kw: 'Light|Glow|Neon|Candy|Winter|Snow|Holiday|Color|Festive', plus: { k: [1], n: 3 }, maxX: 150 },
     { id: 'gift', n: 'Gift', sec: 'epic', price: 7.99, r: [2, 3], kw: 'Gift|Present|Gold|Red|Ribbon|Candy|Winter|Snow', plus: { k: [1, 2], n: 4 }, maxX: 150 },
     { id: 'obsidian', n: 'Obsidian', sec: 'epic', price: 9.49, r: [2, 3], kw: 'Obsidian|Black|Lava|Magma|Crystal|Dark|Void|Shadow|Night', plus: { k: [1], n: 4 }, maxX: 120 },
@@ -89,17 +90,17 @@ export const CUSTOM = {
     { id: 'snowflake', n: 'Snowflake', sec: 'epic', price: 19.49, r: [2, 3], kw: 'Snow|Ice|Frost|Winter|Arctic|Glacier|Cold|Blue|Crystal', plus: { k: [1, 2], n: 4 }, maxX: 80 },
     { id: 'gta6ultimate', n: 'GTA 6 Ultimate', sec: 'epic', price: 20.99, r: [3], kw: 'Gold|Neon|Royal|Luxury|Pink|Vice|Fade', plus: { k: [1, 2], n: 5 }, maxX: 80 },
     { id: 'heavenly', n: 'Heavenly', sec: 'epic', price: 24.99, r: [3], kw: 'Angel|Heaven|Wing|Halo|Holy|Divine|Light|White|Sky|Cloud', plus: { k: [1, 2], n: 5 }, maxX: 60 },
-    // легендарные: 80%, в основном ножи и перчатки
-    { id: 'nebula', n: 'Nebula', sec: 'legendary', price: 29.99, r: [3, 4], k: [0, 1], kw: 'Galaxy|Space|Cosmic|Nebula|Star|Doppler|Gamma|Ultraviolet', maxX: 50, rtp: 0.8 },
-    { id: 'sunsetclub', n: 'Sunset Club', sec: 'legendary', price: 32.99, r: [3, 4], k: [0, 1, 2], kw: 'Sunset|Fade|Beach|Palm|Trop|Summer|Vice', maxX: 50, rtp: 0.8 },
-    { id: 'premiumcache', n: 'Premium Cache', sec: 'legendary', price: 39.99, r: [3, 4], k: [1, 2], maxX: 40, rtp: 0.8 },
-    { id: 'goldenhour', n: 'Golden Hour', sec: 'legendary', price: 44.99, r: [3, 4], k: [0, 1, 2], kw: 'Gold|Fade|Amber|Sun|Lore|Bronze|Tiger', maxX: 40, rtp: 0.8 },
-    { id: 'caviar', n: 'Caviar', sec: 'legendary', price: 59.99, r: [4], k: [1, 2], kw: 'Black|Night|Pearl|Dark|Ultraviolet|Slaughter|Marble|Stained', maxX: 30, rtp: 0.8 },
-    { id: 'diamond', n: 'Diamond', sec: 'legendary', price: 69.99, r: [4], k: [1, 2], kw: 'Doppler|Crystal|Diamond|Marble|Sapphire|Fade|Damascus|Freehand', maxX: 30, rtp: 0.8 },
-    { id: 'royalsapphire', n: 'Royal Sapphire', sec: 'legendary', price: 79.99, r: [4], k: [1, 2], kw: 'Sapphire|Blue|Doppler|Royal|Gamma|Steel|Night', maxX: 30, rtp: 0.8 },
-    { id: 'oasis', n: 'Oasis', sec: 'legendary', price: 84.99, r: [4], k: [1, 2], kw: 'Desert|Oasis|Sand|Palm|Lore|Emerald|Tiger|Safari', maxX: 25, rtp: 0.8 },
-    { id: 'champagne', n: 'Champagne', sec: 'legendary', price: 99.99, r: [4], k: [1, 2], kw: 'Gold|Fade|Pearl|Marble|Lore|Doppler|Amber', maxX: 25, rtp: 0.8 },
-    { id: 'emperor', n: 'Emperor Eternity', sec: 'legendary', price: 174.99, r: [4], k: [1, 2], maxX: 20, rtp: 0.8 },
+    // легендарные: 85%, в основном ножи и перчатки
+    { id: 'nebula', n: 'Nebula', sec: 'legendary', price: 29.99, r: [3, 4], k: [0, 1], kw: 'Galaxy|Space|Cosmic|Nebula|Star|Doppler|Gamma|Ultraviolet', maxX: 50, rtp: 0.85 },
+    { id: 'sunsetclub', n: 'Sunset Club', sec: 'legendary', price: 32.99, r: [3, 4], k: [0, 1, 2], kw: 'Sunset|Fade|Beach|Palm|Trop|Summer|Vice', maxX: 50, rtp: 0.85 },
+    { id: 'premiumcache', n: 'Premium Cache', sec: 'legendary', price: 39.99, r: [3, 4], k: [1, 2], maxX: 40, rtp: 0.85 },
+    { id: 'goldenhour', n: 'Golden Hour', sec: 'legendary', price: 44.99, r: [3, 4], k: [0, 1, 2], kw: 'Gold|Fade|Amber|Sun|Lore|Bronze|Tiger', maxX: 40, rtp: 0.85 },
+    { id: 'caviar', n: 'Caviar', sec: 'legendary', price: 59.99, r: [4], k: [1, 2], kw: 'Black|Night|Pearl|Dark|Ultraviolet|Slaughter|Marble|Stained', maxX: 30, rtp: 0.85 },
+    { id: 'diamond', n: 'Diamond', sec: 'legendary', price: 69.99, r: [4], k: [1, 2], kw: 'Doppler|Crystal|Diamond|Marble|Sapphire|Fade|Damascus|Freehand', maxX: 30, rtp: 0.85 },
+    { id: 'royalsapphire', n: 'Royal Sapphire', sec: 'legendary', price: 79.99, r: [4], k: [1, 2], kw: 'Sapphire|Blue|Doppler|Royal|Gamma|Steel|Night', maxX: 30, rtp: 0.85 },
+    { id: 'oasis', n: 'Oasis', sec: 'legendary', price: 84.99, r: [4], k: [1, 2], kw: 'Desert|Oasis|Sand|Palm|Lore|Emerald|Tiger|Safari', maxX: 25, rtp: 0.85 },
+    { id: 'champagne', n: 'Champagne', sec: 'legendary', price: 99.99, r: [4], k: [1, 2], kw: 'Gold|Fade|Pearl|Marble|Lore|Doppler|Amber', maxX: 25, rtp: 0.85 },
+    { id: 'emperor', n: 'Emperor Eternity', sec: 'legendary', price: 174.99, r: [4], k: [1, 2], maxX: 20, rtp: 0.85 },
   ],
 };
 
@@ -316,12 +317,13 @@ export const TRADEUP = {
 
 // Апгрейд: ставишь предметы на более дорогой скин. Шанс = стоимость ставки / цена цели × (1 − комиссия)
 export const UPGRADE = {
-  houseEdge: 0.1,
-  maxChance: 0.8,
+  houseEdge: 0.05,
+  maxChance: 0.85,
   minChance: 0.01,
   maxItems: 6,
   multipliers: [1.5, 2, 3, 5, 10],
   spinMs: 4200,
+  edgeGapDeg: 3, // стрелка не останавливается ближе к границе сектора: иначе на глаз не понять, зашло или нет
 };
 
 // Мини-игры на виртуальную валюту

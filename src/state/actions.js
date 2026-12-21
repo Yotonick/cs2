@@ -504,7 +504,7 @@ export function tradeupEligible(inst, covert = false) {
 }
 
 // Апгрейд
-export const upgradeOdds = (stake, target) => upgradeChance(stake, target);
+export const upgradeOdds = (stake, target, id) => upgradeChance(stake, target, id);
 
 // Цель по множителю: скин, цена которого ближе всего к ставке × mult
 export function upgradeTarget(stake, mult, exclude = []) {
@@ -540,7 +540,7 @@ export function upgradeTargets(stake, query = "", limit = Infinity) {
     const r = w >= 0 ? wearRange(it, w) : null;
     const price = itemPrice({ id, fl: r ? (r[0] + r[1]) / 2 : -1, st: false }, mk);
     if (stake > 0 && (price <= stake || price > maxPrice)) continue;
-    out.push({ id, w, price, chance: stake > 0 ? upgradeChance(stake, price) : 0 });
+    out.push({ id, w, price, chance: stake > 0 ? upgradeChance(stake, price, id) : 0 });
   }
   return out.sort((a, b) => a.price - b.price).slice(0, limit);
 }
@@ -558,7 +558,7 @@ export async function upgrade(uids, targetId, w) {
   const stake = insts.reduce((a, x) => a + priceOf(x), 0);
   const tp = targetPrice(targetId, w);
   if (!(tp > stake)) throw new Error('Цель должна быть дороже ставки');
-  const chance = upgradeChance(stake, tp);
+  const chance = upgradeChance(stake, tp, targetId);
   if (chance < UPGRADE.minChance) throw new Error(`Цель слишком дорогая: шанс меньше ${UPGRADE.minChance * 100}%`);
   const roll = upgradeRoll(chance);
   const inst = roll.win ? (getItem(targetId).fmin < 0 ? makeInstanceSafe(targetId) : instanceInWear(targetId, w, { type: 'upgrade' })) : null;
