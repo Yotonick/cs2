@@ -214,7 +214,7 @@ function upSlot(x, label, hint, extra = '') {
 }
 
 function upgradeView(el) {
-  let spinning = false, angle = 0, invQuery = '', tgQuery = '', invCheap = false, tgDesc = false, tab = 'inv', shownT = 60, lastResult = '', lastChance = 0;
+  let spinning = false, angle = 0, invQuery = '', tgQuery = '', invCheap = false, tgDesc = false, tab = 'inv', shownT = 60, cash = 0, lastResult = '', lastChance = 0;
   // lastChance — шанс последней прокрутки: сектор остаётся на кольце, чтобы было видно, куда попала стрелка
   const clearResult = () => { lastResult = ''; lastChance = 0; };
 
@@ -231,6 +231,8 @@ function upgradeView(el) {
     </div>
     <div class="wears" id="wears"></div>
     <div class="mults" id="mults">${UPGRADE.multipliers.map((m) => `<button data-m="${m}">×${m}</button>`).join('')}</div>
+    <div class="upcash" id="cash" hidden><span class="mute">Доплатить</span><input id="cashIn" type="number" inputmode="decimal" min="0" step="0.01" placeholder="$0" aria-label="Доплата">
+      <button class="chip" data-to="0.5">до 50%</button><button class="chip" data-to="${UPGRADE.maxChance}">до ${UPGRADE.maxChance * 100}%</button><button class="chip" data-to="0">без</button></div>
     <button class="btn big upgo" id="go">Апгрейд</button>
     <div class="upres" id="res"></div>
   </div>
@@ -244,7 +246,7 @@ function upgradeView(el) {
       <div class="items small" id="tg"></div>
       <div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" id="tmore" hidden>Показать ещё</button></div></div>
   </div>
-  <div class="mute" style="font-size:12px;margin-top:12px;text-align:center">Шанс = ставка ÷ цена цели × ${Math.round((1 - UPGRADE.houseEdge) * 100)}%, не больше ${UPGRADE.maxChance * 100}%. У скинов с редкими паттернами (Case Hardened и т.п.) шанс чуть ниже. При проигрыше предметы сгорают.</div>`;
+  <div class="mute" style="font-size:12px;margin-top:12px;text-align:center">Шанс = ставка ÷ цена цели × ${Math.round((1 - UPGRADE.houseEdge) * 100)}%, не больше ${UPGRADE.maxChance * 100}%. У скинов с редкими паттернами (Case Hardened и т.п.) шанс чуть ниже. При проигрыше предметы и доплата сгорают.</div>`;
 
   const ptr = $('#ptr', el);
   const setPtr = (a) => { ptr.style.transform = `rotate(${a}deg)`; };
@@ -256,6 +258,14 @@ function upgradeView(el) {
   };
   const stake = () => current().reduce((a, x) => a + priceOf(x), 0);
 
+  // Сколько доплатить, чтобы шанс стал c (не больше баланса и не дороже самой цели)
+  const cashFor = (c) => {
+    const items = stake(), tp = upTarget ? targetPrice(upTarget.id, upTarget.w) : 0;
+    if (!tp || !items) return 0;
+    const perDollar = upgradeOdds(tp / 1000, tp, upTarget.id) / (tp / 1000);
+    return Math.max(0, Math.floor(Math.min(c / perDollar - items, tp - items - 0.01, getState().balance) * 100) / 100);
+  };
+
   const drawRing = (chance) => {
     $('#arc', el).setAttribute('stroke-dasharray', ringArc(chance));
     $('#arc', el).style.opacity = chance ? 1 : 0;
@@ -264,17 +274,20 @@ function upgradeView(el) {
 
   const drawArena = () => {
     const cur = current().map((x) => ({ x, p: priceOf(x) })).sort((a, b) => b.p - a.p);
-    const s = cur.reduce((a, c) => a + c.p, 0);
-    if (s > 0 && (!upTarget || upTarget.auto)) {
-      const t = upgradeTarget(s, upMult);
+    const items = cur.reduce((a, c) => a + c.p, 0);
+    if (items > 0 && (!upTarget || upTarget.auto)) {
+      const t = upgradeTarget(items, upMult);
       upTarget = t ? { id: t.id, w: t.w, auto: true } : null;
     }
-    if (!s && upTarget?.auto) upTarget = null;
+    if (!items && upTarget?.auto) upTarget = null;
+    $('#cash', el).hidden = !items || !upTarget;
+    if (!items || !upTarget) cash = 0;
+    const s = items ? items + cash : 0;
     const tp = upTarget ? targetPrice(upTarget.id, upTarget.w) : 0;
     const chance = s > 0 && tp > s ? upgradeOdds(s, tp, upTarget.id) : 0;
     const ok = chance >= UPGRADE.minChance;
     $('#mine', el).className = 'upslot' + (cur.length ? '' : ' empty');
-    $('#mine', el).innerHTML = upSlot(cur[0] && { id: cur[0].x.id, price: s }, cur.length > 1 ? `Ставка · ${cur.length} шт` : "Ваша ставка", 'Выбери предметы ниже');
+    $('#mine', el).innerHTML = upSlot(cur[0] && { id: cur[0].x.id, price: s }, cash ? `Ставка + ${money(cash)}` : cur.length > 1 ? `Ставка · ${cur.length} шт` : "Ваша ставка", 'Выбери предметы ниже');
     const it = upTarget && getItem(upTarget.id);
     const wears = it && it.fmin >= 0 ? [0, 1, 2, 3, 4].filter((w) => wearRange(it, w)) : [];
     $('#tgt', el).className = 'upslot' + (upTarget ? '' : ' empty');
@@ -323,6 +336,15 @@ function upgradeView(el) {
   drawTabs(); draw();
   const unsub = subscribe(draw);
 
+  const setCash = (v) => { cash = Math.max(0, Math.min(getState().balance, Math.round((+v || 0) * 100) / 100)); clearResult(); $('#ring', el).className = 'ring'; drawArena(); };
+  $('#cashIn', el).addEventListener('input', (e) => { if (!spinning) setCash(e.target.value); });
+  $('#cash', el).addEventListener('click', (e) => {
+    const t = e.target.closest('[data-to]');
+    if (!t || spinning) return;
+    setCash(+t.dataset.to ? cashFor(+t.dataset.to) : 0);
+    $('#cashIn', el).value = cash || '';
+    sfx.click();
+  });
   $('#utabs', el).addEventListener('click', (e) => { const t = e.target.closest('[data-t]')?.dataset.t; if (t) { tab = t; sfx.click(); drawTabs(); } });
   $('#iq', el).addEventListener('input', (e) => { invQuery = e.target.value; drawInv(); });
   $('#isort', el).addEventListener('click', () => { invCheap = !invCheap; drawInv(); });
@@ -366,8 +388,9 @@ function upgradeView(el) {
     const target = { ...upTarget };
     spinning = true; // до вызова api: иначе подписчик стора перерисует пустую арену посреди прокрутки
     holdProgress();
-    try { res = await upgrade(picked.upgrade, target.id, target.w); } catch (err) { spinning = false; releaseProgress(); sfx.error(); return toast(err.message, 'bad'); }
+    try { res = await upgrade(picked.upgrade, target.id, target.w, cash); } catch (err) { spinning = false; releaseProgress(); sfx.error(); return toast(err.message, 'bad'); }
     picked.upgrade = [];
+    cash = 0; $('#cashIn', el).value = '';
     $('#go', el).disabled = true;
     $('#ring', el).className = 'ring spin';
     clearResult();

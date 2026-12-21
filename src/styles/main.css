@@ -1107,3 +1107,30 @@ button.ci{display:block;width:100%;text-align:left;font:inherit}
 @keyframes emo{0%{opacity:0;transform:translate(-50%,14px) scale(.7)}8%{opacity:1;transform:translate(-50%,0) scale(1.08)}14%{transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}
 .bwin .bel{color:var(--ink)}
 .bwin .btn.gold{animation:none}
+
+/* ---------- мины, башня, плинко, доплата ---------- */
+.gopt{justify-content:center;align-items:center;margin:0 0 12px}.gopt.off{opacity:.5;pointer-events:none}
+#mbet[hidden],#tbet[hidden]{display:none}
+.mfield{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:min(100%,340px);margin:0 auto}
+.mfield button,.tfl button{background:#3c4048;border-bottom:4px solid #2a2d33;color:var(--ink);font-size:24px;line-height:1;min-width:0}
+.mfield button{aspect-ratio:1}
+.mfield button:disabled,.tfl button:disabled{opacity:1}
+#mgo,#tgo2{margin-top:12px}
+.mfield.live button:not(:disabled),.tfl.now button{background:var(--tile);border-bottom-color:#7d8087}
+.mfield .safe,.tfl .safe{background:var(--act-bg);border-bottom-color:var(--act);color:var(--act2)}
+.mfield .mine,.tfl .mine{background:#4a2626;border-bottom-color:#7a3a3a;color:#ff8a8a}
+.mfield .boom,.tfl .boom{background:var(--red);border-bottom-color:#8d2020;color:#fff}
+.tower{display:flex;flex-direction:column;gap:5px;width:min(100%,340px);margin:0 auto}
+.tfl{display:grid;grid-template-columns:58px 1fr;align-items:center;gap:8px}
+.tfl small{font-size:13px;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}.tfl.now small{color:var(--act2);font-weight:700}
+.tfl div{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:5px}
+.tfl button{height:44px}
+.plk{width:min(100%,380px);margin:0 auto}
+.plk canvas{display:block;width:100%;height:auto}
+.pslots{display:grid;grid-template-columns:repeat(11,1fr);gap:2px}
+.pslots span{padding:7px 0;font:600 12px var(--cond);text-align:center}
+.pslots .hit{animation:phit .45s}
+@keyframes phit{40%{transform:translateY(7px);filter:brightness(1.6)}}
+.upcash{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:10px 0}
+.upcash[hidden]{display:none}
+.upcash input{width:96px;text-align:center}

@@ -5,7 +5,7 @@
 // Функции только для чтения (цены, статусы, превью) работают одинаково: читают store.
 
 import * as A from './actions.js';
-import { BATTLE, BONUS, GAMES } from '../config.js';
+import { BATTLE, GAMES } from '../config.js';
 import { crashMult } from '../core/games.js';
 import { battleSetup } from '../core/battle.js';
 import { tgUser } from '../platform/telegram.js';
@@ -102,6 +102,15 @@ export const removeNameTag = wrap('removeNameTag');
 export const playCoinflip = wrap('playCoinflip');
 export const playRoulette = wrap('playRoulette');
 export const playScratch = wrap('playScratch');
+export const playPlinko = wrap('playPlinko');
+export const minesStart = wrap('minesStart');
+export const minesOpen = wrap('minesOpen');
+export const minesCashout = wrap('minesCashout');
+export const towerStart = wrap('towerStart');
+export const towerPick = wrap('towerPick');
+export const towerCashout = wrap('towerCashout');
+export const buyClicker = wrap('buyClicker');
+export const claimAuto = wrap('claimAuto');
 export const claimHourly = wrap('claimHourly');
 export const claimDaily = wrap('claimDaily');
 export const spinWheel = wrap('spinWheel');
@@ -166,9 +175,10 @@ export async function click() {
   lastTap = now;
   clicks++;
   // Сразу показываем деньги; ответ сервера всё равно заменит состояние
-  mutate((s) => { s.balance = Math.round((s.balance + BONUS.click.amount) * 100) / 100; s.stats.clicks++; });
+  const a = A.clickAmount();
+  mutate((s) => { s.balance = Math.round((s.balance + a) * 100) / 100; s.stats.clicks++; });
   clickTimer ||= setTimeout(flushClicks, 1000);
-  return BONUS.click.amount;
+  return a;
 }
 async function flushClicks() {
   clickTimer = 0;

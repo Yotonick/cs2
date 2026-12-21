@@ -106,9 +106,9 @@ export function sendTab(el) {
 
 const FLOW = {
   Кейсы: ['openCase'], Рынок: ['sell', 'buyListing', 'processMarket', 'placeOrder', 'cancelOrder'],
-  'Мини-игры': ['playCoinflip', 'playRoulette', 'playScratch', 'crashStart', 'crashPoll', 'crashCashout'],
+  'Мини-игры': ['playCoinflip', 'playRoulette', 'playScratch', 'playPlinko', 'minesStart', 'minesOpen', 'minesCashout', 'towerStart', 'towerPick', 'towerCashout', 'crashStart', 'crashPoll', 'crashCashout'],
   Бонусы: ['claimHourly', 'claimDaily', 'spinWheel', 'claimDailyTask', 'claimDailyBonus', 'claimWeekTask', 'claimWeekBonus', 'claimSeasonLevel', 'claimNews', 'claimCollection', 'rewards'],
-  Кликер: ['clickBatch'], Промокоды: ['promo', 'redeemPromo'], 'Стиль и бирки': ['buyCosmo', 'setNameTag'], Админка: ['admin'],
+  Кликер: ['clickBatch', 'claimAuto', 'buyClicker'], 'Доплата в апгрейде': ['upgrade'], Промокоды: ['promo', 'redeemPromo'], 'Стиль и бирки': ['buyCosmo', 'setNameTag'], Админка: ['admin'],
 };
 // Переводы между игроками и входы в батлы: деньги не появляются и не сгорают, показываем отдельно
 const MOVES = ['gift', 'trade', 'battle'];

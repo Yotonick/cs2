@@ -8,7 +8,8 @@
 import { cloudAvailable, inTelegram, tgUser } from '../platform/telegram.js';
 import { BONUS, COLLECTIONS, ECONOMY, GAMES, MARKET, NAME_TAG, STICKERS, TRADEUP, UPGRADE } from '../config.js';
 import { stickerCraftCheck, stickerCraftRoll, tradeupCheck, tradeupRoll, upgradeChance, upgradeRoll } from '../core/craft.js';
-import { coinflip as flip, crashMult, crashPoint, rouletteSpin, scratchTicket } from '../core/games.js';
+import { CLICKER } from '../config.js';
+import { coinflip as flip, crashMult, crashPoint, mineHit, mineLayout, minesMult, plinkoDrop, plinkoLevel, rouletteSpin, scratchTicket, towerLevel, towerMult, towerStep } from '../core/games.js';
 import { CAPSULES, CASES, ITEMS, collectionItems, getCase, getItem, itemCase, slotOf, slotSides, wearRange } from '../core/catalog.js';
 import { isLuckyDrop, pityKind, pityLeft, pityNext } from '../core/pity.js';
 import { BATTLE, FAV_CASES_MAX, LIMITED } from '../config.js';
@@ -613,11 +614,15 @@ export function targetPrice(id, w) {
   return wearPrice(id, w);
 }
 
-export async function upgrade(uids, targetId, w) {
+// money — доплата с баланса: складывается с ценой предметов и поднимает шанс
+export async function upgrade(uids, targetId, w, money = 0) {
   const insts = pickInsts(uids);
   if (!insts.length) throw new Error('Выбери предметы для апгрейда');
   if (insts.length > UPGRADE.maxItems) throw new Error(`Не больше ${UPGRADE.maxItems} предметов`);
-  const stake = insts.reduce((a, x) => a + priceOf(x), 0);
+  money = round2(+money || 0);
+  if (money < 0) throw new Error('Неверная сумма');
+  if (getState().balance + 1e-9 < money) throw new Error('Недостаточно средств');
+  const stake = insts.reduce((a, x) => a + priceOf(x), 0) + money;
   const tp = targetPrice(targetId, w);
   if (!(tp > stake)) throw new Error('Цель должна быть дороже ставки');
   const chance = upgradeChance(stake, tp, targetId);
@@ -628,6 +633,7 @@ export async function upgrade(uids, targetId, w) {
     const set = new Set(uids);
     s.inv = s.inv.filter((x) => !set.has(x.uid));
     unequipMissing(s);
+    s.balance = round2(s.balance - money);
     s.stats.upgrades++;
     addXp(s, 'upgrade', stake);
     lose(s, 'upgrade', stake - (inst ? priceOf(inst) : 0));
@@ -738,6 +744,81 @@ export async function playScratch(bet) {
   const payout = round2(bet * t.mult);
   act((s) => settle(s, bet, payout));
   return { ...t, bet, payout };
+}
+
+// Плинко
+export async function playPlinko(bet, level) {
+  if (!plinkoLevel(level)) throw new Error('Неверный риск');
+  bet = takeBet(bet);
+  const d = plinkoDrop(level);
+  const payout = round2(bet * d.mult);
+  act((s) => settle(s, bet, payout));
+  return { ...d, bet, payout };
+}
+
+// Мины и башня: раунд из нескольких шагов лежит в состоянии (s.mines, s.tower) — ушёл со страницы, вернулся и доиграл.
+// Ставка списана на старте, выигрыш приходит, когда забираешь.
+const payRound = (s, x) => { s.balance = round2(s.balance + x); s.stats.games.won = round2(s.stats.games.won + x); };
+
+export async function minesStart(bet, count) {
+  if (getState().mines) throw new Error('Раунд уже идёт');
+  if (!GAMES.mines.counts.includes(count)) throw new Error('Неверное число мин');
+  bet = takeBet(bet);
+  act((s) => { settle(s, bet, 0); s.mines = { bet, count, open: [] }; });
+  return getState().mines;
+}
+export async function minesOpen(cell) {
+  const g = getState().mines;
+  if (!g) throw new Error('Раунд не идёт');
+  if (!Number.isInteger(cell) || cell < 0 || cell >= GAMES.mines.cells || g.open.includes(cell)) throw new Error('Эта клетка уже открыта');
+  if (mineHit(g.count, g.open.length)) {
+    const mines = mineLayout(g.count, g.open, cell);
+    act((s) => { s.mines = null; });
+    return { hit: true, mines, open: g.open };
+  }
+  const open = [...g.open, cell];
+  act((s) => { s.mines.open = open; });
+  // Открыты все безопасные — забираем сами
+  if (open.length === GAMES.mines.cells - g.count) return minesCashout();
+  return { hit: false, open, mult: minesMult(g.count, open.length) };
+}
+export async function minesCashout() {
+  const g = getState().mines;
+  if (!g) throw new Error('Раунд не идёт');
+  if (!g.open.length) throw new Error('Открой хотя бы одну клетку');
+  const mult = minesMult(g.count, g.open.length), payout = round2(g.bet * mult);
+  act((s) => { payRound(s, payout); s.mines = null; });
+  return { cashed: true, mult, payout, mines: mineLayout(g.count, g.open), open: g.open };
+}
+
+export async function towerStart(bet, level) {
+  if (getState().tower) throw new Error('Раунд уже идёт');
+  if (!towerLevel(level)) throw new Error('Неверная сложность');
+  bet = takeBet(bet);
+  act((s) => { settle(s, bet, 0); s.tower = { bet, level, picks: [] }; });
+  return getState().tower;
+}
+export async function towerPick(tile) {
+  const g = getState().tower;
+  if (!g) throw new Error('Раунд не идёт');
+  if (!Number.isInteger(tile) || tile < 0 || tile >= towerLevel(g.level).tiles) throw new Error('Нет такой плитки');
+  const { ok, trap } = towerStep(g.level, tile);
+  const picks = [...g.picks, { tile, trap }];
+  if (!ok) {
+    act((s) => { s.tower = null; });
+    return { hit: true, picks };
+  }
+  act((s) => { s.tower.picks = picks; });
+  if (picks.length === GAMES.tower.floors) return towerCashout();
+  return { hit: false, picks, mult: towerMult(g.level, picks.length) };
+}
+export async function towerCashout() {
+  const g = getState().tower;
+  if (!g) throw new Error('Раунд не идёт');
+  if (!g.picks.length) throw new Error('Пройди хотя бы один этаж');
+  const mult = towerMult(g.level, g.picks.length), payout = round2(g.bet * mult);
+  act((s) => { payRound(s, payout); s.tower = null; });
+  return { cashed: true, mult, payout, picks: g.picks };
 }
 
 // Краш: раунд хранится в состоянии (s._crash), точку краша видит только сервер. Ставка списывается сразу.
@@ -860,16 +941,51 @@ export async function spinWheel() {
 // Кликер. Ограничение по частоте — защита от автокликера (~15 кликов/сек)
 const CLICK_GAP = 66;
 export async function click() {
-  return (await clickBatch(1)) ? BONUS.click.amount : 0;
+  return clickBatch(1);
 }
+// Сколько даёт один клик с улучшениями
+export const clickAmount = () => BONUS.click.amount + CLICKER.power.add * getState().clicker.power;
+export const clickerPrice = (kind) => { const c = CLICKER[kind], lv = getState().clicker[kind]; return lv >= c.max ? null : Math.round(c.base * Math.pow(c.grow, lv)); };
+// Автодоход: сколько накопилось и потолок
+export function autoStatus(now = Date.now()) {
+  const c = getState().clicker, perHour = CLICKER.auto.perHour * c.auto, cap = perHour * CLICKER.autoHours;
+  const got = c.auto ? c.bank + (Math.max(0, now - c.at) / 3600000) * perHour : 0;
+  return { perHour, cap, have: Math.floor(Math.min(cap, got) * 100) / 100 };
+}
+export async function buyClicker(kind) {
+  if (kind !== 'power' && kind !== 'auto') throw new Error('Нет такого улучшения');
+  const price = clickerPrice(kind);
+  if (price === null) throw new Error('Уже максимум');
+  if (getState().balance + 1e-9 < price) throw new Error('Недостаточно средств');
+  const { have } = autoStatus();
+  act((s) => {
+    s.balance = round2(s.balance - price);
+    if (kind === 'auto') { s.clicker.bank = have; s.clicker.at = Date.now(); } // накопленное — по старой ставке
+    s.clicker[kind]++;
+  });
+  return getState().clicker[kind];
+}
+export async function claimAuto() {
+  const { have } = autoStatus();
+  if (have < 0.01) throw new Error('Пока ничего не накопилось');
+  act((s) => {
+    s.clicker.bank = 0; s.clicker.at = Date.now();
+    s.balance = round2(s.balance + have);
+    s.stats.clickEarned = round2(s.stats.clickEarned + have);
+  });
+  return have;
+}
+
 // Пачка кликов (онлайн клиент копит клики и шлёт раз в секунду): засчитываем не больше, чем можно успеть по времени
 export async function clickBatch(n) {
   const now = Date.now();
   const last = getState()._clickAt || 0;
   const ok = Math.max(0, Math.min(n | 0, 40, Math.floor((now - last) / CLICK_GAP)));
   if (!ok) return 0;
-  const a = round2(BONUS.click.amount * ok);
+  // Полцента за клик не округляем поштучно: остаток копится до целого цента
+  const raw = clickAmount() * ok + (getState()._clickRest || 0), a = Math.floor(raw * 100 + 1e-6) / 100;
   act((s) => {
+    s._clickRest = Math.max(0, raw - a);
     s._clickAt = Math.max(last + ok * CLICK_GAP, now - 1000);
     s.balance = round2(s.balance + a);
     s.stats.clicks += ok;

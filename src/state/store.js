@@ -6,7 +6,7 @@ import { getItem } from '../core/catalog.js';
 import { rollPattern } from '../core/drop.js';
 import { rankOf } from '../core/progress.js';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 const fresh = () => ({
   v: SAVE_VERSION,
@@ -37,6 +37,9 @@ const fresh = () => ({
   bonus: { hourlyAt: 0, dailyAt: 0, streak: 0, gifts: {}, wheelDay: '' }, // streak — какой день календаря забран последним
   pity: { red: 0, own: 0 }, // гарант: сколько потрачено с последней удачи (core/pity.js)
   favCases: [],     // избранные кейсы
+  clicker: { power: 0, auto: 0, at: 0, bank: 0 }, // улучшения кликера: уровни, с какого момента копится автодоход, накоплено раньше
+  mines: null,      // начатый раунд { bet, count, open }
+  tower: null,      // начатый раунд { bet, level, picks: [{ tile, trap }] }
   battleSets: [],   // сохранённые наборы для батлов [{ name, cases }]
   cases: {},        // бесплатные открытия { caseId: сколько } — календарь, колесо, ранги, задания недели
   dex: {},          // какие скины хоть раз были у игрока { itemId: время } — для коллекций
@@ -78,6 +81,7 @@ function migrate(s) {
     loadout: { ...base.loadout, ...s.loadout },
     market: { ...base.market, ...s.market },
     progress: { ...base.progress, ...s.progress },
+    clicker: { ...base.clicker, ...s.clicker },
     cosmo: { ...base.cosmo, ...s.cosmo },
   };
   s.cosmo.owned = { ...base.cosmo.owned, ...s.cosmo.owned };
@@ -116,6 +120,7 @@ function migrate(s) {
   // v7 → v8: бесплатные кейсы, колесо, задания недели — хватает значений по умолчанию
   // v8 → v9: гарант, избранные кейсы и автопродажа — хватает значений по умолчанию
   // v9 → v10: наборы для батлов — хватает значения по умолчанию
+  // v10 → v11: улучшения кликера, мины и башня — хватает значений по умолчанию
   if (!hadNews) s.news = [];
   s.v = SAVE_VERSION;
   return s;
