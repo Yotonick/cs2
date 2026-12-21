@@ -158,7 +158,7 @@ export function casePrice(c, market = null) {
 
 // Цена открытия без ивентов и со скидкой ивента (core/live.js)
 export const fullCost = (c, market) => round2(casePrice(c, market) + (c.capsule || c.custom ? 0 : ECONOMY.keyPrice));
-export const openCost = (c, market) => { const k = caseSale(c.id); return k ? Math.max(0.01, round2(fullCost(c, market) * (1 - k))) : fullCost(c, market); };
+export const openCost = (c, market) => { const k = c.limited ? 0 : caseSale(c.id); return k ? Math.max(0.01, round2(fullCost(c, market) * (1 - k))) : fullCost(c, market); };
 
 export const allCasePrices = () => CASES.map((c) => [c.n, casePrice(c), caseEV(c)]);
 

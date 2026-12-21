@@ -5,7 +5,8 @@
 // 4) StatTrak с шансом 10% (у перчаток не бывает)
 // 5) паттерн — равномерный сид 0–999 (у ванильных ножей сида нет)
 
-import { ECONOMY } from '../config.js';
+import { ECONOMY, PITY } from '../config.js';
+import { itemEV, itemPrice } from './pricing.js';
 import { getItem, wearRange } from './catalog.js';
 import { rand, randInt, pick, uid } from './rng.js';
 import { PATTERN_MAX } from './patterns.js';
@@ -71,6 +72,26 @@ function rollCustom(c) {
 export function rollCase(c) {
   const id = c.custom ? rollCustom(c) : pick(c.pool[rollRarity(c)]);
   return makeInstance(id, { source: { type: 'case', id: c.id } });
+}
+
+// Гарантированная удача (core/pity.js). Кейсы CS2 — «Тайное» (изредка ★); свои — предмет не дешевле кейса.
+// null — в кейсе такого нет, тогда открываем как обычно
+export function rollLucky(c, market) {
+  const source = { type: 'case', id: c.id };
+  if (!c.custom) {
+    const r = c.pool[4].length && rand() < PITY.red.knife ? 4 : 3;
+    return c.pool[r].length ? makeInstance(pick(c.pool[r]), { source }) : null;
+  }
+  const good = c.items.filter((x) => itemEV(x.id) >= c.price);
+  const total = good.reduce((a, x) => a + x.p, 0);
+  if (!total) return null;
+  for (let k = 0; k < 40; k++) { // цена зависит от износа и рынка, поэтому проверяем сам экземпляр
+    let u = rand() * total, i = 0;
+    while (i < good.length - 1 && u >= good[i].p) u -= good[i++].p;
+    const inst = makeInstance(good[i].id, { source });
+    if (itemPrice(inst, market) >= c.price) return inst;
+  }
+  return null;
 }
 
 // Случайный предмет для «массовки» в ленте рулетки (по тем же шансам, без флоата)

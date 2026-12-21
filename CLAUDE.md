@@ -39,6 +39,7 @@ src/
     drop.js        канон дропа: редкость → скин → флоат → StatTrak
     pricing.js     модель цен (базовая цена по хэшу id × износ × StatTrak × паттерн × рынок), цена кейса по targetRTP
     patterns.js    паттерны (сид 0–999), редкие сиды и их множители
+    pity.js        гарант: красное в кейсах CS2 не позже 100-го открытия, в своих кейсах — «окуп» не позже 10-го
     live.js        ивенты «сейчас»: x2 опыт, скидка, удача в кейсе (из админки) и счастливый час (сам, по дате)
     events.js      сезонные ивенты и ивентовые кейсы
     feed.js        лента live-дропов ботов (детерминированно по времени, чаще из своих кейсов)
@@ -57,7 +58,7 @@ src/
     net.js         запросы к серверу cs2-sim с подписью Telegram
   ui/              интерфейс; зовёт только state/api.js и читает store
     views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #daily, #battles, #battles/new, #battle/<id>, #top/<вкладка>, #trade/<вкладка>[/<игрок>], #admin[/<вкладка>|/<id>] — только владельцу)
-    components/    crate (картинка своего кейса), player (аватар в рамке, ник с цветом/значком/тегом, значок ранга), news (окно «Что нового» при входе, анонсы — NEWS в config.js), itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), boosts (полоса ивентов), roulette, progressToasts (уведомления о ранге и ачивках)
+    components/    crate (картинка своего кейса), player (аватар в рамке, ник с цветом/значком/тегом, значок ранга), news (окно «Что нового» при входе, анонсы — NEWS в config.js), itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), boosts (полоса ивентов), scratch (скретч-карта вместо ленты), dropCalc (калькулятор «сколько выбивать»), roulette, progressToasts (уведомления о ранге и ачивках)
     dom.js         esc(), money(), toast, модалки
   platform/        telegram.js — Telegram Mini App: вход, кнопка «Назад», вибрация, облачное сохранение (см. docs/TELEGRAM.md)
   audio/sfx.js     звуки: сэмплы из public/sounds (Kenney и SoundKit, CC0), раскладка в config.js → SOUND, см. docs/SOUNDS.md
