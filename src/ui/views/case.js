@@ -2,7 +2,6 @@
 
 import { AUTOSELL, ECONOMY, LIMITED, MARKET, PITY } from '../../config.js';
 import { msToNextDay } from '../../core/time.js';
-import { scratchCard } from '../components/scratch.js';
 import { showCalc } from '../components/dropCalc.js';
 import { activeEvent } from '../../core/events.js';
 import { clockIcon, leftText } from './cases.js';
@@ -74,8 +73,7 @@ export function renderCase(root, [caseId]) {
     <div class="sub">
       ${c.event ? `<button class="btn gold" id="giftBtn">Открыть бесплатно</button>` : ''}
       <button class="btn gold" id="ticketBtn" hidden></button>
-      <label class="check"><input type="checkbox" id="fast" ${st.fast ? 'checked' : ''}> Быстро</label>
-      <label class="check"><input type="checkbox" id="scr" ${st.scratch ? 'checked' : ''}> Скретч-карта</label>
+      <label class="check"><input type="checkbox" id="fast" ${st.fast ? 'checked' : ''}> Быстрое открытие</label>
       <label class="check">Продавать сразу <select id="asell" aria-label="Автопродажа">${AUTOSELL.map((x) => `<option value="${x}" ${x === st.autosell ? 'selected' : ''}>${x ? `дешевле ${money(x)}` : 'выкл'}</option>`).join('')}</select></label>
       <button class="btn ghost" id="skipBtn" hidden>Пропустить</button>
     </div>
@@ -178,7 +176,6 @@ export function renderCase(root, [caseId]) {
     refresh();
   });
   $('#fast', root).addEventListener('change', (e) => setSetting('fast', e.target.checked));
-  $('#scr', root).addEventListener('change', (e) => setSetting('scratch', e.target.checked));
   $('#asell', root).addEventListener('change', (e) => setSetting('autosell', +e.target.value));
   skipBtn.addEventListener('click', () => skips.forEach((f) => f()));
 
@@ -202,11 +199,7 @@ export function renderCase(root, [caseId]) {
     rolls.innerHTML = res.drops.map(() => `<div class="roll"></div>`).join('');
     rolls.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const fast = getState().settings.fast;
-    const scratch = getState().settings.scratch;
-    rolls.classList.toggle('cards', scratch);
-    rolls.style.maxWidth = scratch ? `${Math.min(3, res.drops.length) * 220}px` : '';
-    skipBtn.textContent = scratch ? 'Открыть сразу' : 'Пропустить';
-    const spins = res.drops.map((d, i) => (scratch ? scratchCard(rolls.children[i], c, d.inst) : spinRoulette(rolls.children[i], c, d.inst, { fast, sound: i === 0 })));
+    const spins = res.drops.map((d, i) => spinRoulette(rolls.children[i], c, d.inst, { fast, sound: i === 0 }));
     skips = spins.map((s) => s.skip);
     skipBtn.hidden = false;
     await Promise.all(spins.map((s) => s.done));

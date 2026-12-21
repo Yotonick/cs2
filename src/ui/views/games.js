@@ -1,9 +1,10 @@
-// Мини-игры на виртуальные деньги: краш, коинфлип, рулетка цветов. Исход решает state/api.js в момент ставки,
+// Мини-игры на виртуальные деньги: краш, коинфлип, рулетка цветов, скретч-билеты. Исход решает state/api.js в момент ставки,
 // здесь — только ставка и анимация. Пока крутится анимация, баланс в шапке не спойлерит результат.
 
 import { GAMES } from '../../config.js';
-import { click, crashCashout, crashStart, crashState, playCoinflip, playRoulette } from '../../state/api.js';
+import { click, crashCashout, crashStart, crashState, playCoinflip, playRoulette, playScratch } from '../../state/api.js';
 import { getState } from '../../state/store.js';
+import { scratchLayer } from '../components/scratch.js';
 import { sfx } from '../../audio/sfx.js';
 import { holdBalance, releaseBalance } from '../header.js';
 import { $, esc, money, toast } from '../dom.js';
@@ -13,10 +14,11 @@ const TABS = [
   { id: 'crash', name: 'Краш' },
   { id: 'coinflip', name: 'Монетка' },
   { id: 'roulette', name: 'Рулетка' },
+  { id: 'scratch', name: 'Скретч' },
 ];
 
 let bet = 1, autoCash = '';
-const history = { crash: [], coinflip: [], roulette: [] };
+const history = { crash: [], coinflip: [], roulette: [], scratch: [] };
 const pushHist = (k, v) => { history[k].unshift(v); history[k].length = Math.min(history[k].length, 16); };
 
 export function renderGames(root, [tab = 'crash']) {
@@ -26,14 +28,14 @@ export function renderGames(root, [tab = 'crash']) {
     <h2 style="margin:0">Игры</h2>
     <div class="mute" style="font-size:13px">Только виртуальные деньги симулятора</div>
   </div>
-  <div class="tabs seg4">${TABS.map((t) => `<button class="${t.id === tab ? 'on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>
+  <div class="tabs gtabs">${TABS.map((t) => `<button class="${t.id === tab ? 'on' : ''}" data-tab="${t.id}">${t.name}</button>`).join('')}</div>
   <div class="game" id="game"></div>`;
   root.querySelector('.tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
     if (b) location.hash = 'games/' + b.dataset.tab;
   });
   const el = $('#game', root);
-  const stop = tab === 'clicker' ? clickerView(el) : tab === 'crash' ? crashView(el) : tab === 'coinflip' ? coinView(el) : rouletteView(el);
+  const stop = { clicker: clickerView, crash: crashView, coinflip: coinView, roulette: rouletteView, scratch: scratchView }[tab](el);
   return () => { stop?.(); releaseBalance(); };
 }
 
@@ -231,6 +233,52 @@ function rouletteView(el) {
     raf = requestAnimationFrame(step);
   });
   return () => cancelAnimationFrame(raf);
+}
+
+// ---------- Скретч-билет ----------
+
+function scratchView(el) {
+  const table = GAMES.scratch.table;
+  let layer = null, alive = true;
+  el.innerHTML = `<div class="panel" style="text-align:center">
+    <div class="ticket" id="tk"><div class="tcells">${table.concat(table.slice(0, 2)).map(([m]) => `<span>×${m}</span>`).join('')}</div></div>
+    <div class="wres" id="tres">Три одинаковых множителя — выигрыш</div>
+    <div class="hist" id="th"></div>
+    ${betHtml()}
+    <button class="btn big" id="tgo" style="width:100%">Купить билет</button>
+    <details class="wodds"><summary>Шансы</summary><div>${table.map(([m, p]) => `<span><b>×${m}</b><i>${+(p * 100).toFixed(2)}%</i></span>`).join('')}</div></details>
+  </div>`;
+  const getBet = bindBet(el), btn = $('#tgo', el), box = $('#tk', el), res = $('#tres', el);
+  const drawHist = () => { $('#th', el).innerHTML = histHtml('scratch', (m) => `<span style="color:${m ? 'var(--good)' : 'var(--mute)'}">${m ? '×' + m : '—'}</span>`); };
+  drawHist();
+  btn.addEventListener('click', async () => {
+    if (layer) return layer.skip(); // билет куплен — кнопка открывает его целиком
+    const before = getState().balance, b = getBet();
+    btn.disabled = true;
+    let r;
+    try { r = await playScratch(b); } catch (err) { btn.disabled = false; sfx.error(); return toast(err.message, 'bad'); }
+    if (!alive) return;
+    btn.disabled = false;
+    holdBalance(Math.round((before - b) * 100) / 100); // выигрыш в шапке покажем, когда билет открыт
+    sfx.open();
+    box.className = 'ticket';
+    box.innerHTML = `<div class="tcells">${r.cells.map((m) => `<span data-m="${m}">×${m}</span>`).join('')}</div>`;
+    res.textContent = 'Стирай пальцем';
+    btn.textContent = 'Открыть сразу';
+    layer = scratchLayer(box);
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' }); // кнопка ниже билета, а стирать нужно видеть его целиком
+    await layer.done;
+    layer = null;
+    if (!alive) return;
+    releaseBalance();
+    box.classList.add(r.mult ? 'win' : 'lose');
+    box.querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('hit', +x.dataset.m === r.mult));
+    res.textContent = r.mult ? `×${r.mult}! Выигрыш ${money(r.payout)}` : 'Мимо, трёх одинаковых нет';
+    if (r.mult > 1) sfx[r.mult >= 10 ? 'coins' : 'coin'](r.payout); else if (!r.mult) sfx.error();
+    btn.textContent = 'Ещё билет';
+    pushHist('scratch', r.mult); drawHist();
+  });
+  return () => { alive = false; };
 }
 
 // ---------- Кликер: копейки на ключ, когда деньги кончились ----------

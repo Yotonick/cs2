@@ -8,7 +8,7 @@
 import { cloudAvailable, inTelegram, tgUser } from '../platform/telegram.js';
 import { BONUS, COLLECTIONS, ECONOMY, GAMES, MARKET, NAME_TAG, STICKERS, TRADEUP, UPGRADE } from '../config.js';
 import { stickerCraftCheck, stickerCraftRoll, tradeupCheck, tradeupRoll, upgradeChance, upgradeRoll } from '../core/craft.js';
-import { coinflip as flip, crashMult, crashPoint, rouletteSpin } from '../core/games.js';
+import { coinflip as flip, crashMult, crashPoint, rouletteSpin, scratchTicket } from '../core/games.js';
 import { CAPSULES, CASES, ITEMS, collectionItems, getCase, getItem, itemCase, slotOf, slotSides, wearRange } from '../core/catalog.js';
 import { isLuckyDrop, pityKind, pityLeft, pityNext } from '../core/pity.js';
 import { FAV_CASES_MAX, LIMITED } from '../config.js';
@@ -728,6 +728,15 @@ export async function playRoulette(bet, color) {
   const payout = r.color === color ? round2(bet * GAMES.roulette.payout[color]) : 0;
   act((s) => settle(s, bet, payout));
   return { ...r, win: payout > 0, payout };
+}
+
+// Скретч-билет: исход решён сразу, экран только даёт его стереть
+export async function playScratch(bet) {
+  bet = takeBet(bet);
+  const t = scratchTicket();
+  const payout = round2(bet * t.mult);
+  act((s) => settle(s, bet, payout));
+  return { ...t, bet, payout };
 }
 
 // Краш: раунд хранится в состоянии (s._crash), точку краша видит только сервер. Ставка списывается сразу.

@@ -48,7 +48,7 @@ src/
     bots.js        боты-игроки: профили в топе (растут по дням), сколько «в сети»
     market.js      живой рынок: серии цен, события, ротация кейсов — детерминированно по времени
     craft.js       контракты 10→1 и 5 «Тайных» → нож, апгрейд (шанс), крафт наклеек
-    games.js       мини-игры: краш, монетка, рулетка цветов
+    games.js       мини-игры: краш, монетка, рулетка цветов, скретч-билет
     progress.js    прогрессия: опыт и ранги, задания дня, недельный дроп, пропуск сезона, ачивки
     battle.js      батлы: проверка комнаты, розыгрыш раундов (крутится на сервере)
   state/
@@ -58,7 +58,7 @@ src/
     net.js         запросы к серверу cs2-sim с подписью Telegram
   ui/              интерфейс; зовёт только state/api.js и читает store
     views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #daily, #battles, #battles/new, #battle/<id>, #top/<вкладка>, #trade/<вкладка>[/<игрок>], #admin[/<вкладка>|/<id>] — только владельцу)
-    components/    crate (картинка своего кейса), player (аватар в рамке, ник с цветом/значком/тегом, значок ранга), news (окно «Что нового» при входе, анонсы — NEWS в config.js), itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), boosts (полоса ивентов), scratch (скретч-карта вместо ленты), dropCalc (калькулятор «сколько выбивать»), roulette, progressToasts (уведомления о ранге и ачивках)
+    components/    crate (картинка своего кейса), player (аватар в рамке, ник с цветом/значком/тегом, значок ранга), news (окно «Что нового» при входе, анонсы — NEWS в config.js), itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), boosts (полоса ивентов), scratch (слой краски для скретч-билета), dropCalc (калькулятор «сколько выбивать»), roulette, progressToasts (уведомления о ранге и ачивках)
     dom.js         esc(), money(), toast, модалки
   platform/        telegram.js — Telegram Mini App: вход, кнопка «Назад», вибрация, облачное сохранение (см. docs/TELEGRAM.md)
   audio/sfx.js     звуки: сэмплы из public/sounds (Kenney и SoundKit, CC0), раскладка в config.js → SOUND, см. docs/SOUNDS.md

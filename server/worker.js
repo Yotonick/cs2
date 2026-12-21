@@ -201,7 +201,7 @@ const ACTS = new Set([
   'openCase', 'toggleFavCase', 'sell', 'toggleFav', 'toggleLock', 'equip', 'unequip', 'claimCollection',
   'buyListing', 'listItem', 'cancelLot', 'placeOrder', 'cancelOrder', 'processMarket',
   'signTradeup', 'upgrade', 'applySticker', 'scrapeSticker', 'craftStickers', 'setNameTag', 'removeNameTag',
-  'playCoinflip', 'playRoulette', 'crashStart', 'crashPoll', 'crashCashout',
+  'playCoinflip', 'playRoulette', 'playScratch', 'crashStart', 'crashPoll', 'crashCashout',
   'claimHourly', 'claimDaily', 'clickBatch', 'setSetting',
   'claimDailyTask', 'claimDailyBonus', 'swapDailyTask', 'claimWeekTask', 'claimWeekBonus', 'spinWheel', 'revealWeekly', 'pickWeekly', 'claimSeasonLevel', 'redeemPromo',
   'buyCosmo', 'equipCosmo', 'setNick', 'claimNews',

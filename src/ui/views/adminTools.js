@@ -106,7 +106,7 @@ export function sendTab(el) {
 
 const FLOW = {
   Кейсы: ['openCase'], Рынок: ['sell', 'buyListing', 'processMarket', 'placeOrder', 'cancelOrder'],
-  'Мини-игры': ['playCoinflip', 'playRoulette', 'crashStart', 'crashPoll', 'crashCashout'],
+  'Мини-игры': ['playCoinflip', 'playRoulette', 'playScratch', 'crashStart', 'crashPoll', 'crashCashout'],
   Бонусы: ['claimHourly', 'claimDaily', 'spinWheel', 'claimDailyTask', 'claimDailyBonus', 'claimWeekTask', 'claimWeekBonus', 'claimSeasonLevel', 'claimNews', 'claimCollection', 'rewards'],
   Кликер: ['clickBatch'], Промокоды: ['promo', 'redeemPromo'], 'Стиль и бирки': ['buyCosmo', 'setNameTag'], Админка: ['admin'],
 };
