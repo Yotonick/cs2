@@ -10,13 +10,15 @@ import { BONUS, COLLECTIONS, ECONOMY, GAMES, MARKET, NAME_TAG, STICKERS, TRADEUP
 import { stickerCraftCheck, stickerCraftRoll, tradeupCheck, tradeupRoll, upgradeChance, upgradeRoll } from '../core/craft.js';
 import { coinflip as flip, crashMult, crashPoint, rouletteSpin } from '../core/games.js';
 import { CAPSULES, CASES, ITEMS, collectionItems, getCase, getItem, itemCase, slotOf, slotSides, wearRange } from '../core/catalog.js';
-import { instanceFromSeed, instanceInWear, rollCase } from '../core/drop.js';
+import { isLuckyDrop, pityKind, pityLeft, pityNext } from '../core/pity.js';
+import { FAV_CASES_MAX, LIMITED } from '../config.js';
+import { instanceFromSeed, instanceInWear, rollCase, rollLucky } from '../core/drop.js';
 import { caseMultHistory, caseStatus, itemMultHistory, listingSeeds, lotChance, marketAt, orderChance, recentEvents, tickOf } from '../core/market.js';
 import { rand, uid as newUid } from '../core/rng.js';
 import { botFeed } from '../core/feed.js';
 import { FEED, ROULETTE } from '../config.js';
 import { activeEvent, eventCase } from '../core/events.js';
-import { customCase, customCases, luckyVersion } from '../core/custom.js';
+import { customCase, customCases, limitedCase, luckyVersion } from '../core/custom.js';
 import { activeBoosts, caseSale, getLive, happyHour, isLucky, setLive, xpMult } from '../core/live.js';
 export { activeBoosts, caseSale, getLive, happyHour, setLive };
 export { customCases };
@@ -98,7 +100,14 @@ function settleProgress(s) {
   }
 }
 
+// Лимитка: сколько осталось сегодня. Знает только сервер; null — гость, лимитки нет
+let limitedInfo = null;
+export function setLimited(x) { limitedInfo = x && Number.isInteger(x.left) ? { day: x.day, left: x.left } : null; }
+export const limitedLeft = () => (!limitedInfo ? null : limitedInfo.day === dayKey() ? limitedInfo.left : LIMITED.perDay);
+export const todayLimited = () => limitedCase(dayKey());
+
 export function findCase(id) {
+  if (id === 'x-limited') return todayLimited();
   const c = getCase(id) || customCase(id);
   if (c) return c.custom && isLucky(c.id) ? luckyVersion(c) : c;
   const ev = activeEvent();
@@ -132,13 +141,22 @@ export async function openCase(caseId, count = 1, { free = false, ticket = false
     if (getState().bonus.gifts[ev.id] === today()) throw new Error('Подарок на сегодня уже забран');
     count = 1;
   } else if (ticket && !((getState().cases[c.id] || 0) >= count)) throw new Error('Бесплатных открытий этого кейса нет');
+  if (c.limited) {
+    if (limitedLeft() === null) throw new Error('Лимитка открывается только в Telegram');
+    if (ticket || limitedLeft() < count) throw new Error(limitedLeft() ? `Осталось только ${limitedLeft()}` : 'Лимитка на сегодня закончилась');
+  }
   const cost = free || ticket ? 0 : round2(caseCost(c) * count);
   if (getState().balance + 1e-9 < cost) throw new Error('Недостаточно средств');
 
   const drops = [];
+  // Гарант: бесплатные открытия его не двигают и не тратят
+  const kind = cost ? pityKind(c) : null, full = caseFullCost(c);
+  let sum = kind ? getState().pity[kind] : 0;
   for (let i = 0; i < count; i++) {
-    const inst = rollCase(c);
-    drops.push({ inst, price: priceOf(inst) });
+    const inst = (kind && pityLeft(sum, kind, full) === 1 && rollLucky(c, market())) || rollCase(c);
+    const price = priceOf(inst);
+    if (kind) sum = pityNext(sum, kind, full, isLuckyDrop(kind, inst, price, full));
+    drops.push({ inst, price });
   }
 
   act((s) => {
@@ -146,6 +164,7 @@ export async function openCase(caseId, count = 1, { free = false, ticket = false
     s.stats.opened += count;
     s.stats.spent = round2(s.stats.spent + cost);
     addXp(s, 'case', cost);
+    if (kind) s.pity[kind] = sum;
     if (cost) lose(s, 'case', cost - drops.reduce((a, d) => a + d.price, 0));
     if (free) s.bonus.gifts[activeEvent().id] = today();
     else if (ticket && (s.cases[c.id] -= count) <= 0) delete s.cases[c.id];
@@ -165,6 +184,23 @@ export async function openCase(caseId, count = 1, { free = false, ticket = false
   if (cost) dropCosmo(count);
   return { drops, cost, caseId: c.id };
 }
+
+// Гарант этого кейса для экрана: { kind, left } — удача не позже чем через left открытий; null — здесь его нет
+export function casePity(c) {
+  const kind = pityKind(c);
+  return kind && { kind, left: pityLeft(getState().pity[kind], kind, caseFullCost(c)) };
+}
+
+// Избранные кейсы
+export async function toggleFavCase(id) {
+  id = String(id);
+  if (!findCase(id) || id === 'x-limited') throw new Error('Кейс не найден');
+  const on = !getState().favCases.includes(id);
+  if (on && getState().favCases.length >= FAV_CASES_MAX) throw new Error(`Не больше ${FAV_CASES_MAX} избранных кейсов`);
+  mutate((s) => { s.favCases = on ? [...s.favCases, id] : s.favCases.filter((x) => x !== id); });
+  return on;
+}
+export const favCases = () => getState().favCases.map(findCase).filter(Boolean);
 
 // Моментальная продажа по рынку минус комиссия. Заблокированные пропускаются, проданные снимаются с лоадаута.
 export async function sell(uids) {

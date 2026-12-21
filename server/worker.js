@@ -8,7 +8,7 @@
 // Другим игрокам вещи и деньги приходят через inbox: их забирает следующий запрос получателя.
 // Сборка: npm run server:build → server/dist/worker.js. Выкатка описана в docs/SERVER.md.
 
-import { BATTLE, COSMO, LEADERBOARD, TRADE } from '../src/config.js';
+import { BATTLE, COSMO, LEADERBOARD, LIMITED, TRADE } from '../src/config.js';
 import { getItem } from '../src/core/catalog.js';
 import { battleSetup, rollBattle } from '../src/core/battle.js';
 import { marketAt } from '../src/core/market.js';
@@ -84,6 +84,17 @@ async function saveLive(env, boosts) {
   boosts = boosts.filter((b) => b.until > Date.now());
   await env.DB.prepare(`INSERT INTO settings (key, value) VALUES ('live', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1`).bind(JSON.stringify({ boosts })).run();
   return loadLive(env, true);
+}
+
+// ---------- лимитка дня ----------
+
+// Счётчик партии лежит в settings: key = 'limited:<день>', value — сколько открыто
+const limitKey = () => 'limited:' + dayKey();
+async function loadLimited(env) {
+  const r = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(limitKey()).first();
+  const x = { day: dayKey(), left: Math.max(0, LIMITED.perDay - (Number(r?.value) || 0)) };
+  A.setLimited(x);
+  return x;
 }
 
 // ---------- экономика ----------
@@ -187,7 +198,7 @@ const reply = (req, out, extra = {}) => json(req, {
 
 // Действия, которые клиент может вызвать (всё остальное — только чтение, его клиент считает сам)
 const ACTS = new Set([
-  'openCase', 'sell', 'toggleFav', 'toggleLock', 'equip', 'unequip', 'claimCollection',
+  'openCase', 'toggleFavCase', 'sell', 'toggleFav', 'toggleLock', 'equip', 'unequip', 'claimCollection',
   'buyListing', 'listItem', 'cancelLot', 'placeOrder', 'cancelOrder', 'processMarket',
   'signTradeup', 'upgrade', 'applySticker', 'scrapeSticker', 'craftStickers', 'setNameTag', 'removeNameTag',
   'playCoinflip', 'playRoulette', 'crashStart', 'crashPoll', 'crashCashout',
@@ -379,7 +390,7 @@ async function handle(req, env) {
       if (!mail) return json(req, { owner: u.owner, rev: known, live });
     }
     const out = await withState(env, u.id, null);
-    return json(req, { owner: u.owner, live, rev: out.rev, notices: out.notices, events: out.events, ...(out.changed || known !== out.rev ? { state: publicState(out.state) } : {}) });
+    return json(req, { owner: u.owner, live, limited: await loadLimited(env), rev: out.rev, notices: out.notices, events: out.events, ...(out.changed || known !== out.rev ? { state: publicState(out.state) } : {}) });
   }
 
   // Первый вход онлайн: заводим новое сохранение. С телефона берём только настройки: баланс и предметы оттуда
@@ -390,7 +401,7 @@ async function handle(req, env) {
     Object.assign(s.settings, cleanSettings(b.settings || b.state?.settings));
     await env.DB.prepare(`INSERT INTO states (id, state, rev, tok, updated) VALUES (?, ?, 1, '', ?) ON CONFLICT(id) DO NOTHING`).bind(u.id, JSON.stringify(s), Date.now()).run();
     const out = await withState(env, u.id, null);
-    return json(req, { rev: out.rev, live, notices: out.notices, state: publicState(out.state) });
+    return json(req, { rev: out.rev, live, limited: await loadLimited(env), notices: out.notices, state: publicState(out.state) });
   }
 
   if (path === '/api/act' && m === 'POST') {
@@ -398,22 +409,36 @@ async function handle(req, env) {
     const fn = String(b.fn);
     if (!ACTS.has(fn)) throw new HttpError(400, 'Нет такого действия');
     const args = Array.isArray(b.args) ? b.args.slice(0, 5) : [];
+    // Лимитка одна на всех: место в партии занимаем в той же транзакции, что и открытие
+    const lim = fn === 'openCase' && args[0] === 'x-limited' ? { key: limitKey(), n: 0 } : null;
+    if (lim) {
+      const { left } = await loadLimited(env);
+      lim.n = Math.max(1, Math.min(5, args[1] | 0));
+      if (left < lim.n) throw new HttpError(409, left ? `Осталось только ${left}` : 'Лимитка на сегодня закончилась');
+    }
     const out = await withState(env, u.id, () => A[fn](...args), {
       tag: fn,
+      ...(lim ? {
+        cond: { sql: 'COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = ?), 0) + ? <= ?', binds: [lim.key, lim.n, LIMITED.perDay] },
+        condMsg: 'Не успел: лимитку уже разобрали',
+      } : {}),
       // Редкие дропы — в общую ленту (от «Засекреченного», без наклеек)
       extra: (G, o) => {
         if (fn !== 'openCase' || !o.result?.drops) return [];
         const rare = o.result.drops.filter(({ inst }) => { const it = getItem(inst.id); return it && it.r >= 2 && it.k !== 3; });
-        if (!rare.length) return [];
+        const take = lim ? [env.DB.prepare(`INSERT INTO settings (key, value) SELECT ?1, CAST(?2 AS TEXT) WHERE ${G}
+          ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + ?2 AS TEXT)`).bind(lim.key, lim.n)] : [];
+        if (!rare.length) return take;
         const now = Date.now();
         return [
+          ...take,
           env.DB.prepare(`INSERT INTO drops (user_id, name, item, price, case_id, t) SELECT * FROM (VALUES ${rare.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')}) WHERE ${G}`)
             .bind(...rare.flatMap(({ inst, price }) => [u.id, u.name, JSON.stringify(inst), price, String(o.result.caseId).slice(0, 64), now])),
           env.DB.prepare('DELETE FROM drops WHERE id <= (SELECT id FROM drops ORDER BY id DESC LIMIT 1 OFFSET 500)'),
         ];
       },
     });
-    return reply(req, out);
+    return reply(req, out, lim ? { limited: await loadLimited(env) } : {});
   }
 
   // --- топ и игроки ---
@@ -460,7 +485,7 @@ async function handle(req, env) {
       FROM drops d LEFT JOIN users u ON u.id = d.user_id ORDER BY d.id DESC LIMIT ?`).bind(LEADERBOARD.feedSize).all();
     // Онлайн: кто заходил за последние 5 минут + боты «в сети»
     const on = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE updated > ?').bind(Date.now() - 5 * 60 * 1000).first();
-    return json(req, { rows: results.map((r) => ({ ...r, look: parseLook(r.look), item: JSON.parse(r.item) })), live, online: (on?.n || 0) + botsOnline() });
+    return json(req, { rows: results.map((r) => ({ ...r, look: parseLook(r.look), item: JSON.parse(r.item) })), live, limited: await loadLimited(env), online: (on?.n || 0) + botsOnline() });
   }
 
   // --- батлы ---

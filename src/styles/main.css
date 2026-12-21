@@ -1056,3 +1056,23 @@ nav .navmore{display:none}
 #adm details[open] summary{margin-bottom:8px}
 .atr{padding:10px 0;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
 .ltop .tnm{flex-wrap:wrap}.ltop .lk{flex-basis:100%;white-space:normal}
+
+/* ---------- кейс: гарант, избранное, скретч, калькулятор ---------- */
+.ctop{align-items:center}
+.favc{font-size:24px;line-height:1;color:#fff}.favc.on{color:var(--gold)}
+.pity{width:min(100%,460px);margin:0 auto 12px;padding:10px 14px;background:rgba(20,22,28,.62);font-size:14px}
+.pity b{font-weight:600}.pity .prog{margin-bottom:2px}.pity .prog i{background:var(--gold);max-width:100%}
+.openrow .check{min-height:44px}
+.openrow select{padding:6px 8px}
+button.ci{display:block;width:100%;text-align:left;font:inherit}
+.crate.knife img{transform:scale(1.15)}
+#rolls.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:16px auto}
+.scratch{position:relative;overflow:hidden;min-height:200px;user-select:none;-webkit-user-select:none}
+.scratch .it{height:100%}
+.scratch canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transition:opacity .35s}
+.scratch canvas.gone{opacity:0;pointer-events:none}
+.calc img{height:130px;margin:0 auto;object-fit:contain}
+.calc h3 span{font-weight:400;opacity:.85}
+.cbig{display:flex;flex-direction:column;gap:2px;margin:12px 0;padding:12px;background:rgba(0,0,0,.2);border-bottom:4px solid var(--rc)}
+.cbig b{font:600 28px var(--cond)}.cbig small{color:var(--mute);font-size:14px}
+.calc .etab td{white-space:normal}

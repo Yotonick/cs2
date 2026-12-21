@@ -38,11 +38,14 @@ export function checkLive() {
   liveSig = sig;
   liveFn?.();
 }
-function gotLive(live) { if (live) { A.setLive(live); checkLive(); } }
+function gotLive(live, limited) {
+  if (limited) A.setLimited(limited);
+  if (live) { A.setLive(live); checkLive(); }
+}
 
 function apply(r) {
   if (typeof r.owner === 'boolean') owner = r.owner;
-  gotLive(r.live);
+  gotLive(r.live, r.limited);
   if (r.state) { rev = r.rev; setServerState(r.state); }
   if (r.events?.length) A.pushProgressEvents(r.events);
   if (r.notices?.length) { notices.push(...r.notices); noticeFn?.(); }
@@ -74,6 +77,7 @@ const wrap = (fn) => (...args) => (server ? call(fn, args) : A[fn](...args));
 
 export const openCase = wrap('openCase');
 export const sell = wrap('sell');
+export const toggleFavCase = wrap('toggleFavCase');
 export const toggleFav = wrap('toggleFav');
 export const toggleLock = wrap('toggleLock');
 export const equip = wrap('equip');
@@ -226,7 +230,7 @@ export async function refreshLiveDrops() {
   try {
     const r = await req('/api/feed');
     if (typeof r.online === 'number') onlineCount = r.online;
-    gotLive(r.live);
+    gotLive(r.live, r.limited);
     A.setLiveDrops(r.rows, tgUser?.id || 0);
   } catch { /* лента подождёт */ }
 }

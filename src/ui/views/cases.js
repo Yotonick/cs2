@@ -1,10 +1,11 @@
 // Главная в стиле кейс-сайта: вкладки «Кейсы / Капсулы», ивент (кейс + кликер), свои кейсы по разделам (их большинство),
 // зелёная секция «Дроп недели» и кейсы CS2 с поиском.
 
-import { CUSTOM, MARKET } from '../../config.js';
+import { CUSTOM, LIMITED, MARKET } from '../../config.js';
+import { msToNextDay } from '../../core/time.js';
 import { CAPSULES, CASES, imgUrl } from '../../core/catalog.js';
 import { activeEvent, eventCase } from '../../core/events.js';
-import { bonusStatus, activeBoosts, caseCost, caseFullCost, caseHistory, caseMarketStatus, customCases, freeCases, market } from '../../state/api.js';
+import { bonusStatus, activeBoosts, caseCost, caseFullCost, caseHistory, caseMarketStatus, customCases, favCases, limitedLeft, todayLimited, freeCases, market } from '../../state/api.js';
 import { freeTile } from './daily.js';
 import { crateArt } from '../components/crate.js';
 import { change } from '../components/chart.js';
@@ -45,6 +46,8 @@ function tile(c, { lim = '', limCls = '', timer = 0, snow = false, free = false 
 
 // Свой кейс: нарисованный ящик цвета темы, цена без рыночных процентов
 function ownTile(c) {
+  if (c.limited) return `<a class="cc" href="#case/x-limited"><span class="lim">${limitedLeft() ? `Осталось ${limitedLeft()}` : 'Разобрали'}</span><span class="tm">${CLOCK}${leftText(msToNextDay())}</span>
+    <div class="art own">${crateArt(c)}</div><div class="info"><div class="nm">${esc(c.n)}</div><div class="pr">${money(c.price)}</div></div></a>`;
   const sec = CUSTOM.sections.find((x) => x.id === c.sec);
   const lucky = activeBoosts().some((b) => b.kind === 'luck' && b.case === c.id);
   return `<a class="cc" href="#case/${esc(c.id)}">
@@ -86,6 +89,8 @@ export function renderCases(root) {
   <div class="tabs pagetabs" id="kind"><button data-k="cases">Кейсы</button><button data-k="capsules">Капсулы</button></div>
   <div id="kindCases">
     ${freeCases().length ? `<div class="sec"><h2>Твои бесплатные кейсы</h2><a class="sub" href="#daily">Бонусы</a></div><div class="grid" style="margin-bottom:16px">${freeCases().map(freeTile).join('')}</div>` : ''}
+    ${limitedLeft() !== null || favCases().length ? `<div class="sec"><h2>${limitedLeft() !== null ? 'Лимитка' : 'Избранные'}${limitedLeft() !== null && favCases().length ? ' и избранные' : ''}</h2><span class="sub">${limitedLeft() !== null ? `${LIMITED.perDay} в день на всех` : ''}</span></div>
+    <div class="grid" style="margin-bottom:16px">${limitedLeft() !== null ? ownTile(todayLimited()) : ''}${favCases().map((c) => tile(c)).join('')}</div>` : ''}
     ${luck.length ? `<div class="sec"><h2>Сейчас шансы выше</h2></div><div class="grid" style="margin-bottom:16px">${luck.map(ownTile).join('')}</div>` : ''}
     ${ec ? `<a class="ban" href="#case/${esc(ec.id)}"><span>${esc(ev.title.split(' ')[0])} <em>${esc(ev.title.split(' ').slice(1).join(' ') || 'ивент')}</em></span><img src="${esc(imgUrl(ec.img, 256))}" alt=""></a>
     <div class="sec"><h2>${esc(ev.title)}</h2><span class="sub">до ${new Date(ev.to).toLocaleDateString('ru', { day: 'numeric', month: 'long' })}</span></div>

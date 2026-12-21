@@ -4,7 +4,7 @@
 // Как подбираются шансы: вес предмета = цена^(−α); α ищем так, чтобы средний выигрыш = price × rtp.
 // Так дешёвое падает часто, дорогое — редко, а окупаемость ровно заданная.
 
-import { CUSTOM, HAPPY } from '../config.js';
+import { CUSTOM, HAPPY, LIMITED } from '../config.js';
 import { ITEMS } from './catalog.js';
 import { itemEV } from './pricing.js';
 import { hash01 } from './rng.js';
@@ -156,4 +156,27 @@ export function luckyVersion(c) {
     lucky.set(c.id, { ...c, lucky: true, rtp: HAPPY.rtp, items: c.items.map((x, i) => ({ id: x.id, p: p[i] })) });
   }
   return lucky.get(c.id);
+}
+
+// Лимитка дня: у каждого дня свой тип ножа, набор считается по дате и одинаков у всех.
+// Своей картинки нет — на кейсе главный нож набора
+let limited = null, knifeTypes = null;
+export function limitedCase(day) {
+  if (limited?.day !== day) {
+    const L = LIMITED;
+    knifeTypes ||= [...new Set(Object.values(ITEMS).filter((it) => it.k === 1).map(weaponOf))].sort();
+    // Идём по кругу в перемешанном порядке, чтобы типы не повторялись подряд
+    const order = knifeTypes.map((w) => [hash01('lim:' + w), w]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    const w = order[Math.floor(Date.parse(day) / 86400000) % order.length];
+    const c = build({ id: 'limited-' + day, n: `${L.name}: ${w.replace('★ ', '')}`, price: L.price, rtp: L.rtp, win: L.win, size: L.size, maxX: L.maxX, r: [1, 2, 3], plus: { k: [1], w: [w], n: L.knives }, pic: '' });
+    // Шанс ножа фиксированный (LIMITED.knife на все ножи), остальные шансы подбираем под прежнюю окупаемость
+    const isKnife = (x) => ITEMS[x.id].k === 1, knives = c.items.filter(isKnife), rest = c.items.filter((x) => !isKnife(x));
+    const kEV = knives.reduce((a, x) => a + itemEV(x.id), 0) / knives.length;
+    const target = (L.price * L.rtp - L.knife * kEV) / (1 - L.knife);
+    const vals = rest.map((x) => itemEV(x.id));
+    const p = solveOddsWin(vals, L.price, target, L.win) || solveOdds(vals, target);
+    const items = rest.map((x, i) => ({ id: x.id, p: p[i] * (1 - L.knife) })).concat(knives.map((x) => ({ id: x.id, p: L.knife / knives.length })));
+    limited = { ...c, items, id: 'x-limited', limited: true, day };
+  }
+  return limited;
 }
