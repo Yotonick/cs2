@@ -12,20 +12,25 @@ import { esc, money, openModal, toast } from '../dom.js';
 // Карточка «тебе подарок» или письмо от владельца (приходит через почту сервера, см. applyInbox → kind 'admin').
 // Подарок-скин и подарок-кейс показываем картинкой, остальное — значком. Подписи «от кого» нет: так решил владелец.
 const CARD = { gift: ['Подарок', 'Забрать'], msg: ['Тебе письмо', 'Понятно'], news: ['Новости игры', 'Понятно'], info: ['Изменения', 'Понятно'] };
-export function showAdminCard(c) {
+const cardGo = (c) => (c.item && getItem(c.item.id) ? 'inventory' : c.case && findCase(c.case) ? 'case/' + findCase(c.case).id : '');
+// Вёрстка отдельно: ею же админка показывает «что увидит игрок»
+export function adminCardHtml(c) {
   const [tag, btn] = CARD[c.kind] || ['Новое', 'Понятно'];
   const it = c.item && getItem(c.item.id), box = c.case && findCase(c.case);
   // В письме первая строка — заголовок, если после неё есть что-то ещё (так же выглядит и сообщение бота)
   const [head, ...rest] = c.text.trim().split('\n'), body = rest.join('\n').trim();
   const title = c.title || (body ? head : ''), text = c.title || !body ? c.text : body;
-  const art = it ? `<div class="aart"><img src="${esc(imgUrl(it.img, 512))}" alt=""></div>` : box ? `<div class="aart">${crateArt(box)}</div>` : `<div class="aico">${esc(c.icon || '🎁')}</div>`;
-  const go = it ? 'inventory' : box ? 'case/' + box.id : '';
-  openModal(`<div class="wnew acard k-${esc(c.kind || 'info')}"${it ? ` style="--ac:var(--r${Math.min(4, it.r)})"` : ''}>
+  const art = it ? `<div class="aart"><img src="${esc(imgUrl(it.img, 512))}" alt=""></div>` : box ? `<div class="aart">${box.custom ? crateArt(box) : `<img src="${esc(imgUrl(box.img, 512))}" alt="">`}</div>` : `<div class="aico">${esc(c.icon || '🎁')}</div>`;
+  const go = cardGo(c);
+  return `<div class="wnew acard k-${esc(c.kind || 'info')}"${it ? ` style="--ac:var(--r${Math.min(4, it.r)})"` : ''}>
     <div class="nhero"><span class="lim">${tag}</span>${art}${title ? `<h3>${esc(title)}</h3>` : ''}${c.sub ? `<p>${esc(c.sub)}</p>` : ''}</div>
     ${text ? `<p class="atext${title ? '' : ' solo'}">${esc(text)}</p>` : ''}
     ${c.comment ? `<div class="acom"><i>💬</i><span>${esc(c.comment)}</span></div>` : ''}
     <div class="nbtns${go ? '' : ' one'}">${go ? '<button class="btn ghost" data-close>Позже</button>' : ''}<button class="btn" ${go ? `data-to="${esc(go)}"` : 'data-close'}>${it ? 'В инвентарь' : box ? 'К кейсу' : btn}</button></div>
-  </div>`, (el, close) => {
+  </div>`;
+}
+export function showAdminCard(c) {
+  openModal(adminCardHtml(c), (el, close) => {
     el.classList.add('newsbox');
     document.getElementById('modal').classList.add('glass');
     if (c.kind === 'gift') sfx.coins?.();

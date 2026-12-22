@@ -5,7 +5,7 @@ import { DAY, NOTIFY, WEEKLY } from '../src/config.js';
 import { dayKey, weekKey } from '../src/core/time.js';
 
 export const GAME_URL = 'https://yotonick.github.io/cs2/';
-const BANNER_V = 1; // поменял картинку в public/bot — подними, иначе Telegram возьмёт старую из кэша
+const BANNER_V = 2; // поменял картинку в public/bot — подними, иначе Telegram возьмёт старую из кэша
 
 export const h = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const usd = (n) => '$' + Number(n || 0).toFixed(2);
@@ -31,9 +31,9 @@ export const MSG = {
   tradeYes: (n, get) => ({ pic: 'trade', text: `✅ <b>Обмен состоялся!</b>\n\n${h(n)} на всё согласен. Теперь это твоё:\n${quote(get)}`, button: '🎒 В инвентарь', go: 'inventory' }),
   gift: (n, get) => ({ pic: 'gift', text: `🎁 <b>${h(n)} дарит тебе подарок!</b>\n\n${quote(get)}\nВсё уже ждёт тебя в игре.`, button: '🎁 Забрать', go: 'inventory' }),
   weekly: () => ({ pic: 'weekly', text: `📦 <b>Твой недельный дроп сгорит в полночь</b>\n\nОн уже открыт, осталось выбрать ${WEEKLY.pick} предмета из ${WEEKLY.offers}. Это бесплатно и займёт десять секунд.`, button: '📦 Забрать дроп', go: 'profile/tasks', tip: true }),
-  sleep: (knife, left) => ({ pic: 'limited', text: left > 0
+  sleep: (knife, left, total) => ({ pic: 'limited', text: left > 0
     ? `🔪 <b>Сегодня охотимся на ${h(knife)}</b>\n\nОн лежит в лимитке дня. Осталось <b>${left}</b> на всех игроков, в полночь партия сменится. Успеешь?`
-    : `🔪 <b>Лимитку сегодня разобрали</b>\n\nВнутри был шанс на ${h(knife)}. Новая партия с другим ножом появится в полночь, всего 100 штук. Будь первым!`, button: '🔪 К лимитке', go: 'case/x-limited', tip: true }),
+    : `🔪 <b>Лимитку сегодня разобрали</b>\n\nВнутри был шанс на ${h(knife)}. Новая партия с другим ножом появится в полночь, ${total} штук на всех. Будь первым!`, button: '🔪 К лимитке', go: 'case/x-limited', tip: true }),
 };
 
 const link = (go) => (go ? `${GAME_URL}?go=${encodeURIComponent(go)}` : GAME_URL);
@@ -49,7 +49,7 @@ async function tg(env, method, body) {
 let noPics = 0; // баннеры не открылись (например, сайт ещё не обновился) — 10 минут шлём без них
 
 // Бот может писать, только если игрок разрешил (нажал Start или согласился в игре), иначе Telegram вернёт ошибку,
-// и игрок увидит всё только в игре. → дошло ли
+// и игрок увидит всё только в игре. → номер сообщения (или true), false — не дошло
 export async function botSend(env, chatId, { pic, text, button = '🎮 Открыть игру', go = '', tip = false }) {
   const rows = [[{ text: button, web_app: { url: link(go) }, style: 'success' }]];
   if (tip) rows.push([{ text: '🔕 Не напоминать', web_app: { url: `${GAME_URL}?off=tips` } }]);
@@ -57,12 +57,16 @@ export async function botSend(env, chatId, { pic, text, button = '🎮 Откр�
   // Подпись к картинке у Telegram — до 1024 знаков (теги не считаются, но оставляем запас)
   if (pic && text.length <= 1000 && Date.now() > noPics) {
     const r = await tg(env, 'sendPhoto', { ...base, photo: `${GAME_URL}bot/${pic}.jpg?v=${BANNER_V}`, caption: text });
-    if (r.ok) return true;
+    if (r.ok) return r.result?.message_id || true;
     if (r.error_code !== 400 || !/photo|url|file|media|webp|image|content/i.test(r.description || '')) return false; // дело не в картинке
     noPics = Date.now() + 600000;
   }
-  return (await tg(env, 'sendMessage', { ...base, text, link_preview_options: { is_disabled: true } })).ok === true;
+  const r = await tg(env, 'sendMessage', { ...base, text, link_preview_options: { is_disabled: true } });
+  return r.ok === true && (r.result?.message_id || true);
 }
+
+// Убрать своё сообщение (отмена выдачи). Не вышло — не страшно
+export const botDelete = (env, chatId, id) => tg(env, 'deleteMessage', { chat_id: chatId, message_id: Number(id) });
 
 // Учёт для админки: сколько сообщений какого вида ушло (n) и не дошло (minus)
 export const pingStat = (env, kind, sent, failed) => env.DB.prepare(`INSERT INTO econ (day, kind, key, n, minus) VALUES (?1, 'ping', ?2, ?3, ?4)
@@ -112,13 +116,13 @@ export async function dueReminders(env, now = Date.now()) {
 }
 
 // Сначала отмечаем, потом шлём: если что-то сорвётся, лучше промолчать, чем написать дважды
-export async function sendReminders(env, due, { knife, left }, now = Date.now()) {
+export async function sendReminders(env, due, { knife, left, total }, now = Date.now()) {
   const week = weekKey(new Date(now));
   await env.DB.batch([
     ...due.map((d) => env.DB.prepare(`INSERT INTO pings (user_id, kind, ref, t) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(user_id, kind, ref) DO UPDATE SET t = ?4`).bind(d.id, d.kind, d.kind === 'weekly' ? week : '', now)),
     env.DB.prepare(`DELETE FROM pings WHERE kind != 'sleep' AND t < ?`).bind(now - 30 * 86400000),
   ]);
-  const ok = await Promise.all(due.map((d) => botSend(env, d.id, d.kind === 'weekly' ? MSG.weekly() : MSG.sleep(knife, left))));
+  const ok = await Promise.all(due.map((d) => botSend(env, d.id, d.kind === 'weekly' ? MSG.weekly() : MSG.sleep(knife, left, total))));
   for (const kind of new Set(due.map((d) => d.kind))) {
     const sent = due.filter((d, i) => d.kind === kind && ok[i]).length;
     await pingStat(env, kind, sent, due.filter((d) => d.kind === kind).length - sent);

@@ -1,11 +1,11 @@
 // Главная в стиле кейс-сайта: вкладки «Кейсы / Капсулы», ивент (кейс + кликер), свои кейсы по разделам (их большинство),
 // зелёная секция «Дроп недели» и кейсы CS2 с поиском.
 
-import { CUSTOM, LIMITED, MARKET } from '../../config.js';
+import { CUSTOM, MARKET } from '../../config.js';
 import { msToNextDay } from '../../core/time.js';
 import { CAPSULES, CASES, imgUrl } from '../../core/catalog.js';
 import { activeEvent, eventCase } from '../../core/events.js';
-import { bonusStatus, activeBoosts, caseCost, caseFullCost, caseHistory, caseMarketStatus, charmPacks, customCases, souvenirPacks, favCases, limitedLeft, todayLimited, freeCases, market } from '../../state/api.js';
+import { bonusStatus, activeBoosts, caseCost, caseFullCost, caseHistory, caseMarketStatus, charmPacks, customCases, souvenirPacks, favCases, limitedLeft, limitedRules, todayLimited, freeCases, market } from '../../state/api.js';
 import { freeTile } from './daily.js';
 import { crateArt } from '../components/crate.js';
 import { startGuide } from '../components/guide.js';
@@ -93,7 +93,7 @@ export function renderCases(root) {
   <div id="kindCharms" hidden></div>
   <div id="kindCases">
     ${freeCases().length ? `<div class="sec"><h2>Твои бесплатные кейсы</h2><a class="sub" href="#daily">Бонусы</a></div><div class="grid" style="margin-bottom:16px">${freeCases().map(freeTile).join('')}</div>` : ''}
-    ${limitedLeft() !== null || favCases().length ? `<div class="sec"><h2>${limitedLeft() !== null ? 'Лимитка' : 'Избранные'}${limitedLeft() !== null && favCases().length ? ' и избранные' : ''}</h2><span class="sub">${limitedLeft() !== null ? `${LIMITED.perDay} в день на всех` : ''}</span></div>
+    ${limitedLeft() !== null || favCases().length ? `<div class="sec"><h2>${limitedLeft() !== null ? 'Лимитка' : 'Избранные'}${limitedLeft() !== null && favCases().length ? ' и избранные' : ''}</h2><span class="sub">${limitedLeft() !== null ? `${limitedRules().perDay} в день на всех` : ''}</span></div>
     <div class="grid" style="margin-bottom:16px">${limitedLeft() !== null ? ownTile(todayLimited()) : ''}${favCases().map((c) => tile(c)).join('')}</div>` : ''}
     ${luck.length ? `<div class="sec"><h2>Сейчас шансы выше</h2></div><div class="grid" style="margin-bottom:16px">${luck.map(ownTile).join('')}</div>` : ''}
     ${ec ? `<a class="ban" href="#case/${esc(ec.id)}"><span>${esc(ev.title.split(' ')[0])} <em>${esc(ev.title.split(' ').slice(1).join(' ') || 'ивент')}</em></span><img src="${esc(imgUrl(ec.img, 256))}" alt=""></a>

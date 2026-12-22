@@ -1,6 +1,6 @@
 // Страница кейса: шапка, выбор количества (x1–x5), быстрый режим, ленты открытия, окно дропа, содержимое.
 
-import { AUTOSELL, ECONOMY, LIMITED, MARKET, PITY } from '../../config.js';
+import { AUTOSELL, ECONOMY, MARKET, PITY } from '../../config.js';
 import { msToNextDay } from '../../core/time.js';
 import { showCalc } from '../components/dropCalc.js';
 import { activeEvent } from '../../core/events.js';
@@ -8,7 +8,7 @@ import { clockIcon, leftText } from './cases.js';
 import { RARITIES, STICKER_RARITIES, WEARS, getItem, imgUrl, rarityName, splitName, wearIndex, rarityColor } from '../../core/catalog.js';
 import { itemPrice } from '../../core/pricing.js';
 import { patternInfo } from '../../core/patterns.js';
-import { bonusStatus, boxPrice, caseCost, caseFullCost, caseHistory, activeBoosts, caseMarketStatus, casePity, favCases, limitedLeft, priceOf, toggleFavCase, findCase, market, openCase, sell, sellPrice, setSetting } from '../../state/api.js';
+import { bonusStatus, boxPrice, caseCost, caseFullCost, caseHistory, activeBoosts, caseMarketStatus, casePity, favCases, limitedLeft, limitedRules, priceOf, toggleFavCase, findCase, market, openCase, sell, sellPrice, setSetting } from '../../state/api.js';
 import { changeHtml } from '../components/chart.js';
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
@@ -141,12 +141,13 @@ export function renderCase(root, [caseId]) {
     openBtn.innerHTML = `Открыть${count > 1 ? ' ' + count + ' шт' : ''} <b>${money(cost)}</b>${full > cost + 0.004 ? ` <s>${money(full)}</s>` : ''}`;
     openBtn.disabled = spinning || getState().balance + 1e-9 < cost;
     if (c.limited) {
-      const left = limitedLeft();
-      openBtn.disabled ||= left === null || left < count;
+      const left = limitedLeft(), { perDay, perHand, mine } = limitedRules();
+      openBtn.disabled ||= left === null || left < count || mine + count > perHand;
       if (left === null) openBtn.textContent = 'Только в Telegram';
       else if (!left) openBtn.textContent = 'Разобрали, приходи завтра';
+      else if (mine >= perHand) openBtn.textContent = 'Твой лимит на сегодня исчерпан';
       $('#pity', root).hidden = false;
-      $('#pity', root).innerHTML = left === null ? 'Партия одна на всех игроков, поэтому открыть её можно только в Telegram.' : `<div class="row spread"><span>Осталось на сегодня</span><b>${left} из ${LIMITED.perDay}</b></div><div class="prog"><i style="width:${(left / LIMITED.perDay) * 100}%"></i></div>`;
+      $('#pity', root).innerHTML = left === null ? 'Партия одна на всех игроков, поэтому открыть её можно только в Telegram.' : `<div class="row spread"><span>Осталось на сегодня</span><b>${left} из ${perDay}</b></div><div class="prog"><i style="width:${(left / perDay) * 100}%"></i></div><div class="row spread" style="margin-top:8px"><span>Ты открыл сегодня</span><b>${mine} из ${perHand}</b></div>`;
     }
     // Гарант: пока крутится лента, прежнее значение, чтобы не выдать результат
     const pt = !spinning && casePity(c);

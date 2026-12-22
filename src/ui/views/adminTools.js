@@ -1,8 +1,9 @@
 // Админка: вкладки «Ивенты», «Рассылка», «Экономика», «Слив». Только владельцу, всё считает сервер.
 
 import { BOOSTS } from '../../config.js';
-import { activeBoosts, adminEcon, adminLive, adminLiveStart, adminLiveStop, adminLosers, adminPings, broadcast, broadcastCount, caseName, findCase, happyHour } from '../../state/api.js';
+import { activeBoosts, adminEcon, adminLimit, adminLive, adminLiveStart, adminLiveStop, adminLosers, adminPings, broadcast, broadcastCount, caseName, findCase, happyHour, limitedLeft, limitedRules, todayLimited } from '../../state/api.js';
 import { avatar, nameHtml } from '../components/player.js';
+import { crateArt } from '../components/crate.js';
 import { boostText } from '../components/boosts.js';
 import { sfx } from '../../audio/sfx.js';
 import { caseOptions } from './adminGive.js';
@@ -24,7 +25,20 @@ export function eventsTab(el) {
       <label class="fl">Сколько длится<select id="bm">${TIMES.map(([m, t]) => `<option value="${m}" ${m === 60 ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="check" style="margin-top:12px"><input type="checkbox" id="bs"> Рассказать всем сообщением</label>
       <button class="btn wide" id="bgo">Запустить</button></div>
+    <div class="panel" id="alim"></div>
     <div class="panel"><h3>Счастливый час</h3><p class="mute" style="margin:0">Включается сам каждый день. Сегодня: ${clock(h.from)}–${clock(h.until)} по Москве, кейс «${esc(caseName(h.case))}».</p></div>`;
+  const drawLimit = () => {
+    const { perDay, perHand } = limitedRules(), left = limitedLeft() ?? perDay, c = todayLimited();
+    $('#alim', el).innerHTML = `<h3>Лимитка дня</h3><div class="alim">${crateArt(c)}<div><b>${esc(c.n)}</b><div class="mute">Открыли ${perDay - left} из ${perDay}</div><div class="prog"><i style="width:${((perDay - left) / perDay) * 100}%"></i></div></div></div>
+      <form class="alimf" id="alf" autocomplete="off"><label class="fl">Партия на день<input name="perDay" type="number" inputmode="numeric" min="1" max="10000" value="${perDay}" required></label>
+      <label class="fl">В одни руки<input name="perHand" type="number" inputmode="numeric" min="1" max="10000" value="${perHand}" required></label><button class="btn">Сохранить</button></form>
+      <div class="mute" style="font-size:12px;margin-top:8px">Действует сразу, и на сегодня тоже. Меняется в полночь по Москве.</div>`;
+  };
+  el.addEventListener('submit', async (e) => {
+    if (e.target.id !== 'alf') return;
+    e.preventDefault();
+    try { await adminLimit(+e.target.perDay.value, +e.target.perHand.value); sfx.coin(); toast('Лимитка обновлена', 'gold'); drawLimit(); } catch (err) { sfx.error(); toast(err.message, 'bad'); }
+  });
   const drawList = () => {
     const l = activeBoosts();
     $('#bl', el).innerHTML = l.length ? l.map((b) => `<div class="prow b3"><b>${esc(boostText(b))}</b><span class="mute">ещё ${duration(b.until - Date.now())}</span>${b.happy ? '<span class="mute">сам</span>' : `<button class="btn ghost sm" data-stop="${esc(b.id)}">Стоп</button>`}</div>`).join('') : '<div class="mute">Ничего не запущено</div>';
@@ -58,7 +72,7 @@ export function eventsTab(el) {
       } finally { go.disabled = false; }
     } catch (err) { sfx.error(); toast(err.message, 'bad'); }
   });
-  drawForm(); drawList();
+  drawForm(); drawList(); drawLimit();
   adminLive().then(drawList).catch((e) => toast(e.message, 'bad'));
   const t = setInterval(() => { if (el.isConnected && $('#bl', el)) drawList(); else clearInterval(t); }, 1000);
 }
@@ -66,10 +80,10 @@ export function eventsTab(el) {
 // ---------- рассылка ----------
 
 // Как сообщение будет выглядеть у игрока в Telegram (первая строка жирная — как в server/bot.js → ownerText)
-export function botPreview(pic, text) {
+export function botPreview(pic, text, comment = '', button = '🎮 Открыть игру') {
   if (!text.trim()) return '';
   const [a, ...rest] = text.trim().split('\n'), body = rest.join('\n').trim();
-  return `<div class="tgp"><img src="${import.meta.env.BASE_URL}bot/${pic}.jpg" alt=""><p>${body ? `<b>${esc(a.trim())}</b>\n\n${esc(body)}` : esc(a)}</p></div><div class="tgb">🎮 Открыть игру</div>`;
+  return `<div class="tgp">${pic ? `<img src="${import.meta.env.BASE_URL}bot/${pic}.jpg" alt="">` : ''}<p>${body ? `<b>${esc(a.trim())}</b>\n\n${esc(body)}` : esc(a)}</p>${comment ? `<q>💬 ${esc(comment)}</q>` : ''}</div><div class="tgb">${esc(button)}</div>`;
 }
 
 const PINGS = { friend: 'Заявки в друзья', accept: 'Заявку приняли', battle: 'Вызовы на батл', result: 'Батл сыгран', trade: 'Предложения обмена', tradeYes: 'Обмен состоялся', gift: 'Подарки', weekly: 'Недельный дроп', sleep: 'Скучаем', admin: 'Твои выдачи и письма', news: 'Рассылки' };
