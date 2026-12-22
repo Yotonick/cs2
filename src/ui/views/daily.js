@@ -2,10 +2,11 @@
 
 import { CALENDAR, WHEEL } from '../../config.js';
 import { activeEvent, eventCase } from '../../core/events.js';
-import { bonusStatus, caseName, claimDaily, claimGoal, claimHourly, findCase, freeCases, goalStatus, happyHour, spinWheel } from '../../state/api.js';
+import { bonusStatus, caseName, claimDaily, claimGoal, claimHourly, findCase, freeCases, goalStatus, goalWho, myBattleId, happyHour, spinWheel } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { crateArt } from '../components/crate.js';
+import { avatar, nameHtml } from '../components/player.js';
 import { holdBalance, releaseBalance } from '../header.js';
 import { $, duration, esc, money, toast } from '../dom.js';
 
@@ -31,6 +32,7 @@ function wheelSvg() {
 }
 
 export function renderDaily(root) {
+  let who = [], goalHtml = '', alive = true; // who — кто сколько внёс в общую цель
   let angle = 0, spinning = false, raf = 0, last = null;
   root.innerHTML = `<div class="sec"><h2>Бонусы</h2></div>
     <div id="free"></div>
@@ -52,13 +54,21 @@ export function renderDaily(root) {
   };
   const drawGoal = () => {
     const g = goalStatus(), top = g?.tiers[g.tiers.length - 1].n;
-    $('#goal', root).innerHTML = !g ? '' : `<div class="panel goal"><div class="row spread"><h3 style="margin:0">Общая цель недели</h3><span class="mute" style="font-size:13px">До понедельника</span></div>
-      <p class="mute" style="font-size:14px;margin:6px 0 0">Открываем кейсы все вместе. Награды получают те, кто открыл сам хотя бы ${g.min}.</p>
+    const html = !g ? '' : `<div class="panel goal"><div class="row spread"><h3 style="margin:0">Общая цель недели</h3><span class="mute" style="font-size:13px">До понедельника</span></div>
+      <p class="mute" style="font-size:14px;margin:6px 0 0">Открываем кейсы все вместе, боты не считаются. Награды получают те, кто открыл сам хотя бы ${g.min}.</p>
       <div class="gnum"><b>${g.total.toLocaleString('ru-RU')}</b><span class="mute">из ${top.toLocaleString('ru-RU')} · твоих ${g.mine}</span></div>
       <div class="prog"><i style="width:${Math.min(1, g.total / top) * 100}%"></i></div>
       ${g.tiers.map((t) => `<div class="task ${t.claimed ? 'claimed' : ''}"><div class="tx"><b>${t.n.toLocaleString('ru-RU')} кейсов</b><span class="money" style="font-size:13px">${esc(what(t))}</span></div>
-        ${t.claimed ? '<span class="mute ok">Получено</span>' : t.done && !t.ready ? `<span class="mute" style="font-size:13px">Открой ещё ${g.min - g.mine}</span>` : `<button class="btn sm" data-goal="${t.i}" ${t.ready ? '' : 'disabled'}>Забрать</button>`}</div>`).join('')}</div>`;
+        ${t.claimed ? '<span class="mute ok">Получено</span>' : t.done && !t.ready ? `<span class="mute" style="font-size:13px">Открой ещё ${g.min - g.mine}</span>` : `<button class="btn sm" data-goal="${t.i}" ${t.ready ? '' : 'disabled'}>Забрать</button>`}</div>`).join('')}${whoHtml(g)}</div>`;
+    if (html !== goalHtml) $('#goal', root).innerHTML = goalHtml = html; // не перерисовываем зря: аватары мигали бы
   };
+  // Свою строку берём из своего счётчика (он свежее), чужие — с сервера
+  const whoHtml = (g) => {
+    const me = myBattleId(), rows = who.map((r) => (r.id === me ? { ...r, n: g.mine } : r)).sort((a, b) => b.n - a.n);
+    if (!rows.length) return '';
+    return `<h4 class="gwh">Кто сколько внёс</h4><div class="gwho">${rows.map((r, i) => `<a href="#player/${r.id}" class="${r.id === me ? 'me' : ''}"><i>${i + 1}</i>${avatar(r)}<span class="gwn">${nameHtml(r)}<em style="width:${Math.max(2, (r.n / rows[0].n) * 100)}%"></em></span><b>${r.n.toLocaleString('ru-RU')}</b></a>`).join('')}</div>`;
+  };
+  const loadWho = () => goalWho().then((r) => { who = r; if (alive) drawGoal(); }).catch(() => {}); // не вышло — цель видна и без списка
   const drawTimers = () => {
     const b = bonusStatus();
     $('#calSub', root).textContent = b.dailyIn ? `Следующий через ${duration(b.dailyIn)}` : `День ${b.nextStreak} из ${CALENDAR.length}`;
@@ -142,9 +152,11 @@ export function renderDaily(root) {
   }
 
   draw();
+  loadWho();
+  const whoTimer = setInterval(() => { if (!document.hidden) loadWho(); }, 60000);
   const unsub = subscribe(draw);
   const timer = setInterval(drawTimers, 1000);
   let day = bonusStatus().nextStreak + ':' + !!bonusStatus().dailyIn;
   const dayTimer = setInterval(() => { const d = bonusStatus().nextStreak + ':' + !!bonusStatus().dailyIn; if (d !== day) { day = d; draw(); } else drawGoal(); }, 5000);
-  return () => { unsub(); clearInterval(timer); clearInterval(dayTimer); last?.(); };
+  return () => { alive = false; clearInterval(whoTimer); unsub(); clearInterval(timer); clearInterval(dayTimer); last?.(); };
 }

@@ -80,6 +80,8 @@ const wrap = (fn) => (...args) => (server ? call(fn, args) : A[fn](...args));
 
 const openCaseWrap = wrap('openCase');
 export async function openCase(...a) { const r = await openCaseWrap(...a); if (server) A.bumpGoal(r.drops.length); return r; }
+// Кто сколько внёс в общую цель недели → [{ id, name, look, photo, n }]
+export const goalWho = async () => (server ? (await req('/api/goal')).rows : []);
 export const claimGoal = wrap('claimGoal');
 export const prestige = wrap('prestige');
 export const hideGuide = wrap('hideGuide');
