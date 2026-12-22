@@ -85,7 +85,7 @@ function statsView(el) {
   ${a.telegram ? `<div class="panel ntf" style="margin-top:12px"><h3>Сообщения от бота</h3>
     <label class="ntfr"><span><b>От друзей</b><small class="mute">Заявки, вызовы и итоги батлов, обмены и подарки</small></span><input type="checkbox" data-set="pings"><i></i></label>
     <label class="ntfr"><span><b>Напоминания</b><small class="mute">Дроп скоро сгорит, лимитка дня. Не чаще раза в день</small></span><input type="checkbox" data-set="tips"><i></i></label>
-    <div class="mute" style="font-size:12px;margin-top:8px">Бот пишет, только когда ты не в игре. Ночью приходит без звука.</div></div>` : ''}
+    <div class="mute" style="font-size:12px;margin-top:8px">Ночью приходят без звука.</div></div>` : ''}
   <div class="panel" style="margin-top:12px"><h3>Статистика</h3><div class="stats" id="st"></div></div>
   <div class="panel" style="margin-top:12px"><h3>Что выпадало из кейсов</h3><div id="rar"></div></div>`;
 
