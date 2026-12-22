@@ -1065,8 +1065,8 @@ nav .navmore{display:none}
 .openrow s,.cc .pr s{opacity:.6;font-weight:400}
 
 /* ---------- админка: вкладки и инструменты ---------- */
-.atabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:12px}
-@media(max-width:720px){.atabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.atabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:12px}
+@media(max-width:720px){.atabs{grid-template-columns:repeat(3,minmax(0,1fr))}.atabs a:last-child{grid-column:1/-1}}
 .atabs a{color:var(--ink);display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 4px;background:var(--panel4);border:2px solid var(--line2);font:600 15px var(--cond);text-transform:uppercase}
 .atabs a.on{background:var(--teal-bg);border-color:var(--teal-line);color:var(--teal)}
 .fl,.gform label{display:flex;flex-direction:column;gap:4px;margin-top:12px;font-size:14px}
@@ -1374,6 +1374,27 @@ a.trow,.plinks a{color:var(--ink)}
 .gvcard{max-width:360px;background:rgba(38,42,52,.9);pointer-events:none}
 .tgp q{display:block;margin:0 14px 12px;padding:4px 10px;border-left:3px solid #5eb5f7;quotes:none;font-size:14px}
 .gvdone{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;background:var(--act-bg);border-left:4px solid var(--act)}
+
+/* админка: список игроков, журнал, награда промокода */
+.asel{display:flex;align-items:center;gap:8px;margin:10px 0;min-height:36px;position:sticky;top:calc(64px + var(--sat));z-index:3;padding:6px 10px;background:#2b2f37}
+.asel>span{flex:1}
+.aur{padding:0 0 0 10px;gap:4px}
+.aur input{flex:0 0 22px;width:22px;height:22px;accent-color:var(--act)}
+.aur>a{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 6px;color:var(--ink)}
+.aun{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap;line-height:1.25}
+.aun b{font:600 15px var(--body);color:var(--act)}.aun small{font-size:12px}
+.lg{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.lg>i{font-style:normal;font-size:20px;text-align:center}
+.lg.off .lgt{text-decoration:line-through;color:var(--mute)}
+.lgt{font-weight:500;overflow-wrap:anywhere}
+.lgw{margin:3px 0}.lgu{display:inline-flex;align-items:center;gap:6px;color:var(--ink);max-width:100%}
+.lgu .av{width:22px;height:22px;font-size:12px}
+.lgc{font-size:13px;overflow-wrap:anywhere}
+.pgift{display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 10px;background:rgba(20,22,28,.6);border:2px solid var(--line2);color:var(--ink);text-align:left}
+.pgift img{height:34px;width:46px;object-fit:contain}.pgift .crate{width:46px;height:34px;background:none}.pgift i{font-style:normal;font-size:20px}
+.pgift span{flex:1;min-width:0;font-size:14px;line-height:1.2}.pgift small{color:var(--teal)}
+.pform label:first-child,.pform label:has(.pgift){grid-column:1/-1}
+.pgn{max-width:42vw;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 
 /* компьютер: меню сжимается, чтобы не налезать на кнопки справа */
 @media(min-width:721px){.bar{gap:12px}nav button{padding:0 8px;font-size:15px}}

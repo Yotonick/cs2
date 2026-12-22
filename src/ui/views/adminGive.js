@@ -4,13 +4,14 @@ import { CAPSULES, CASES, ITEMS, RARITIES, WEARS, getItem, imgUrl, rarityColor, 
 import { adminNote, itemName } from '../../core/adminNote.js';
 import { KIND_NAMES, listOf } from '../../core/cosmo.js';
 import { patternInfo } from '../../core/patterns.js';
-import { adminAct, caseFullCost, charmPacks, customCases, priceOf, souvenirPacks } from '../../state/api.js';
+import { adminAct, adminGiveMany, adminUndoAll, caseFullCost, charmPacks, customCases, priceOf, souvenirPacks } from '../../state/api.js';
 import { sfx } from '../../audio/sfx.js';
 import { crateArt } from '../components/crate.js';
 import { itemCard } from '../components/itemCard.js';
 import { adminCardHtml } from '../components/news.js';
 import { avatar, coverHtml, nameHtml, tagHtml } from '../components/player.js';
-import { $, esc, money, openModal, toast } from '../dom.js';
+import { $, closeModal, esc, money, openModal, toast } from '../dom.js';
+import { failText } from './adminLog.js';
 import { botPreview } from './adminTools.js';
 
 export const TAG_COLORS = ['#ff4655', '#2fd66e', '#3fd3e6', '#e4ae39', '#f0a040', '#e86ac8', '#a8dcff', '#ffffff'];
@@ -37,34 +38,39 @@ function catalog() {
   return all.sort((a, b) => b.price - a.price);
 }
 
-// u — карточка игрока с сервера; tab и pick — что открыть сразу (pick: { kind, id } для стиля); onDone(u) — окно закрыли после выдачи
-export function openGive(u, { tab = 'item', pick = null, onDone } = {}) {
-  let comment = '', tell = true, done = false, busy = false, last = null;
+// Три режима:
+//   u — карточка игрока с сервера: выдать ему; onDone(u) — окно закрыли после выдачи;
+//   many: { to, label, n } — раздача группе или выбранным (state/api.js → adminGiveMany);
+//   onPick(gift, name) — ничего не выдаём, только выбираем награду (промокоды): gift — тело выдачи.
+const NOBODY = { name: 'Игрок', photo: '', look: {}, balance: 0, cosmo: { owned: {}, tags: [] } };
+export function openGive(u, { tab = 'item', many = null, onPick = null, onDone } = {}) {
+  let comment = '', tell = true, done = false, busy = false, last = null, sure = '';
+  u ||= NOBODY;
   const S = {
     item: { q: '', type: '', rar: '', asc: false, n: PAGE, id: null, fl: 0, pat: '', st: false },
     money: { take: false, amount: '' },
     case: { q: '', id: null, n: 1 },
-    style: { kind: pick?.kind || 'frame', id: pick?.id || null, text: '', color: TAG_COLORS[0] },
+    style: { kind: 'frame', id: null, text: '', color: TAG_COLORS[0] },
   };
   const pool = [...customCases(), ...souvenirPacks(), ...charmPacks(), ...CASES, ...CAPSULES];
 
   openModal(`<div class="gv">
-    <div class="gvh">${avatar(u)}<div><small class="mute">Кому</small><div class="nm">${nameHtml(u, 'span')}</div></div><b class="gvbal"></b></div>
-    <div class="tabs seg4 gvt">${TABS.map(([t, n]) => `<button data-gt="${t}">${n}</button>`).join('')}</div>
+    <div class="gvh">${onPick ? '<div><div class="nm">Что будет в промокоде</div></div>' : many ? `<div><small class="mute">Кому</small><div class="nm">${esc(many.label)}</div></div><b class="gvbal">${many.n}</b>` : `${avatar(u)}<div><small class="mute">Кому</small><div class="nm">${nameHtml(u, 'span')}</div></div><b class="gvbal"></b>`}</div>
+    <div class="tabs seg4 gvt">${TABS.filter(([t]) => !onPick || t !== 'style').map(([t, n]) => `<button data-gt="${t}">${n}</button>`).join('')}</div>
     <div id="gvb"></div>
-    <div id="gvf"><input id="gvc" maxlength="300" placeholder="Комментарий: за победу в турнире" autocomplete="off">
-      <label class="check"><input type="checkbox" id="gvs" checked> Сообщить игроку</label>
+    <div id="gvf">${onPick ? '' : `<input id="gvc" maxlength="300" placeholder="Комментарий: за победу в турнире" autocomplete="off">
+      <label class="check"><input type="checkbox" id="gvs" checked> Сообщить ${many ? 'игрокам' : 'игроку'}</label>`}
       <button class="btn big wide" id="gvgo"></button></div>
     <div id="gvu" aria-live="polite"></div>
     <details id="gvd"><summary>Что увидит игрок</summary><div id="gvp"></div></details></div>`, (box) => {
     const el = box.firstElementChild, body = $('#gvb', el);
 
-    // Что выбрано сейчас → { body: запрос, name: что написать на кнопке, back(r): обратное действие } или null
+    // Что выбрано сейчас → { body: запрос, name: что это, btn: коротко для кнопки } или null
     const current = () => {
       if (tab === 'money') {
         const m = Math.round(+String(S.money.amount).replace(',', '.') * 100) / 100;
         if (!(m > 0)) return null;
-        return { body: { act: 'money', amount: S.money.take ? -m : m }, name: money(m), take: S.money.take, back: (r) => r.delta && { act: 'money', amount: -r.delta } };
+        return { body: { act: 'money', amount: S.money.take ? -m : m }, name: money(m), take: S.money.take };
       }
       if (tab === 'item') {
         const x = S.item, it = x.id && getItem(x.id);
@@ -72,19 +78,19 @@ export function openGive(u, { tab = 'item', pick = null, onDone } = {}) {
         const pat = x.pat === '' ? null : +x.pat;
         if (pat !== null && !(Number.isInteger(pat) && pat >= 0 && pat <= 999)) return null;
         const inst = { id: x.id, fl: x.fl, pat: pat ?? -1, st: x.st };
-        return { body: { act: 'item', item: { id: x.id, fl: x.fl, pat, st: x.st } }, inst, name: itemName(inst), btn: `скин · ${money(priceOf(inst))}`, back: (r) => ({ act: 'take', uid: r.inst.uid }) };
+        return { body: { act: 'item', item: { id: x.id, fl: x.fl, pat, st: x.st } }, inst, name: itemName(inst), btn: `скин · ${money(priceOf(inst))}` };
       }
       if (tab === 'case') {
         const c = pool.find((k) => k.id === S.case.id);
-        return c ? { body: { act: 'case', case: c.id, n: S.case.n }, caseName: c.n, name: `${c.n}${S.case.n > 1 ? ` ×${S.case.n}` : ''}`, back: () => ({ act: 'uncase', case: c.id, n: S.case.n }) } : null;
+        return c ? { body: { act: 'case', case: c.id, n: S.case.n }, caseName: c.n, name: `${c.n}${S.case.n > 1 ? ` ×${S.case.n}` : ''}` } : null;
       }
       const s = S.style;
       if (s.kind === 'tag') {
-        const text = s.text.trim().toUpperCase().slice(0, 8), had = u.cosmo.tags.some((t) => t.text === text); // был — только поменяем цвет, отменять нечего
-        return text ? { body: { act: 'tag', text, color: s.color }, name: `тег ${text}`, back: () => !had && { act: 'untag', text } } : null;
+        const text = s.text.trim().toUpperCase().slice(0, 8);
+        return text ? { body: { act: 'tag', text, color: s.color }, name: `тег ${text}` } : null;
       }
       const it = listOf(s.kind).find((x) => x.id === s.id);
-      return it && !owned(s.kind, it.id) ? { body: { act: 'grant', kind: s.kind, id: it.id }, name: `${KIND_NAMES[s.kind].toLowerCase()} «${it.n}»`, back: () => ({ act: 'revoke', kind: s.kind, id: it.id }) } : null;
+      return it && !owned(s.kind, it.id) ? { body: { act: 'grant', kind: s.kind, id: it.id }, name: `${KIND_NAMES[s.kind].toLowerCase()} «${it.n}»` } : null;
     };
     const owned = (kind, id) => u.cosmo.owned?.[kind]?.includes(id);
 
@@ -93,10 +99,11 @@ export function openGive(u, { tab = 'item', pick = null, onDone } = {}) {
       const c = current(), go = $('#gvgo', el);
       go.disabled = !c || busy;
       go.classList.toggle('red', !!c?.take);
-      go.textContent = c ? `${c.take ? 'Забрать' : 'Выдать'} ${c.btn || c.name}` : { item: 'Выбери скин', money: 'Введи сумму', case: 'Выбери кейс', style: S.style.kind === 'tag' ? 'Введи текст тега' : 'Выбери, что выдать' }[tab];
+      if (sure && sure !== JSON.stringify(c?.body)) sure = ''; // выбрали другое — подтверждать заново
+      go.textContent = busy && many ? 'Раздаём…' : c && sure ? `Точно раздать? Получат: ${many.n}` : c ? `${onPick ? 'Выбрать' : c.take ? 'Забрать' : many ? 'Раздать' : 'Выдать'} ${c.btn || c.name}` : { item: 'Выбери скин', money: 'Введи сумму', case: 'Выбери кейс', style: S.style.kind === 'tag' ? 'Введи текст тега' : 'Выбери, что выдать' }[tab];
       $('#gvf', el).hidden = tab === 'item' && !S.item.id; // пока ищем скин, не занимаем экран
-      $('#gvd', el).hidden = !c || !tell;
-      if (!c || !tell || !$('#gvd', el).open) return;
+      $('#gvd', el).hidden = !c || !tell || !!onPick;
+      if (!c || !tell || onPick || !$('#gvd', el).open) return;
       const n = { ...adminNote({ ...c.body, inst: c.inst, caseName: c.caseName }), text: '', comment: comment.trim() };
       $('#gvp', el).innerHTML = `<h4>В Telegram</h4>${botPreview(n.kind === 'gift' ? 'gift' : '', `${n.icon} ${n.title}\n${n.sub || ''}`, n.comment, n.kind === 'gift' ? '🎁 Смотреть подарок' : undefined)}<h4>В игре</h4><div class="gvcard">${adminCardHtml(n)}</div>`;
     };
@@ -104,7 +111,7 @@ export function openGive(u, { tab = 'item', pick = null, onDone } = {}) {
     const draw = {
       money() {
         const m = S.money;
-        body.innerHTML = `<div class="seg gvsign"><button data-sign="0">Выдать</button><button data-sign="1">Забрать</button></div>
+        body.innerHTML = `${many || onPick ? '' : '<div class="seg gvsign"><button data-sign="0">Выдать</button><button data-sign="1">Забрать</button></div>'}
           <input id="gma" class="gvbig" type="text" inputmode="decimal" placeholder="$0" value="${esc(m.amount)}" aria-label="Сумма" autocomplete="off">
           <div class="achips gvq">${[5, 10, 25, 50, 100, 500].map((x) => `<button class="chip" data-sum="${x}">$${x}</button>`).join('')}</div><div class="gvwas" id="gmw"></div>`;
         draw.moneySync();
@@ -112,7 +119,7 @@ export function openGive(u, { tab = 'item', pick = null, onDone } = {}) {
       moneySync() {
         const c = current();
         body.querySelectorAll('[data-sign]').forEach((b) => b.classList.toggle('on', !!+b.dataset.sign === S.money.take));
-        $('#gmw', body).innerHTML = `Баланс: ${money(u.balance)}${c ? ` → <b>${money(Math.max(0, u.balance + c.body.amount))}</b>` : ''}`;
+        $('#gmw', body).innerHTML = onPick ? 'Каждому, кто введёт код' : many ? (c ? `Всего уйдёт <b>${money(c.body.amount * many.n)}</b>` : 'Каждому') : `Баланс: ${money(u.balance)}${c ? ` → <b>${money(Math.max(0, u.balance + c.body.amount))}</b>` : ''}`;
         foot();
       },
       item() {
@@ -184,7 +191,7 @@ export function openGive(u, { tab = 'item', pick = null, onDone } = {}) {
     };
     const show = () => {
       el.querySelectorAll('[data-gt]').forEach((b) => b.classList.toggle('on', b.dataset.gt === tab));
-      $('.gvbal', el).textContent = money(u.balance);
+      if (!many && !onPick) $('.gvbal', el).textContent = money(u.balance);
       draw[tab]();
     };
     const drawUndo = (text, can) => { $('#gvu', el).innerHTML = text ? `<div class="gvdone"><span>${esc(text)}</span>${can ? '<button class="btn ghost sm" id="gvundo">Отменить</button>' : ''}</div>` : ''; };
@@ -192,24 +199,34 @@ export function openGive(u, { tab = 'item', pick = null, onDone } = {}) {
     const give = async () => {
       const c = current();
       if (!c || busy) return;
+      if (onPick) { done = false; closeModal(); return onPick(c.body, c.name); }
+      if (many && !sure) { sure = JSON.stringify(c.body); return foot(); } // раздачу подтверждаем вторым нажатием
       busy = true; foot();
       try {
-        const r = await adminAct(u.id, { ...c.body, comment: comment.trim(), quiet: !tell });
-        u = r.user; done = true;
-        const back = c.back(r.result || {});
-        last = back ? { act: 'undo', back, ...r.undo } : null;
-        sfx.coin();
-        drawUndo(`${c.take ? 'Забрали' : 'Выдано'}: ${c.name}${r.bot === null ? ', молча' : r.bot ? '. Бот написал игроку' : '. Бот не смог написать, игрок увидит в игре'}`, !!last);
+        if (many) {
+          const r = await adminGiveMany(many.to, c.body, { comment: comment.trim(), quiet: !tell }, (k) => { $('#gvgo', el).textContent = `Раздали ${k} из ${many.n}`; });
+          last = r.n ? { batch: r.batch } : null;
+          drawUndo(`Раздали ${c.name}. Получили: ${r.n}${tell ? `, бот написал ${r.bot}` : ', молча'}${failText(r.fail)}`, !!last);
+        } else {
+          const r = await adminAct(u.id, { ...c.body, comment: comment.trim(), quiet: !tell });
+          u = r.user;
+          last = r.undo?.can ? { nid: r.undo.nid } : null;
+          drawUndo(`${c.take ? 'Забрали' : 'Выдано'}: ${c.name}${r.bot === null ? ', молча' : r.bot ? '. Бот написал игроку' : '. Бот не смог написать, игрок увидит в игре'}`, !!last);
+        }
+        done = true; sfx.coin();
         if (tab === 'style') { S.style.id = null; S.style.text = ''; }
       } catch (e) { sfx.error(); toast(e.message, 'bad'); }
-      busy = false;
+      busy = false; sure = '';
       show();
     };
     const undo = async () => {
       if (!last || busy) return;
       busy = true; foot();
       const x = last;
-      try { u = (await adminAct(u.id, x)).user; last = null; sfx.toggle(); drawUndo('Отменено'); } catch (e) { sfx.error(); toast(e.message, 'bad'); }
+      try {
+        if (x.batch) { const r = await adminUndoAll(x.batch); drawUndo(`Отменили у ${r.n}${failText(r.fail)}`); } else { u = (await adminAct(u.id, { act: 'undo', ...x })).user; drawUndo('Отменено'); }
+        last = null; sfx.toggle();
+      } catch (e) { sfx.error(); toast(e.message, 'bad'); }
       busy = false;
       show();
     };

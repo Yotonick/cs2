@@ -1,14 +1,17 @@
-// Админка владельца игры: #admin (статистика и игроки), #admin/events|send|econ|loss|promo (вкладки, см. adminTools.js), #admin/<id> (карточка игрока и выдача).
+// Админка владельца игры: #admin (статистика и игроки), #admin/events|send|econ|loss|promo (вкладки, см. adminTools.js), #admin/log (журнал, adminLog.js), #admin/<id> (карточка игрока и выдача).
 // Сервер пускает только владельца (OWNER_ID), остальным тут пусто.
 
 import { COSMO } from '../../config.js';
 import { KIND_NAMES, listOf } from '../../core/cosmo.js';
-import { adminAct, adminFull, adminStats, adminUser, adminUsers, isOwner, promoCreate, promoDelete, promoList } from '../../state/api.js';
+import { adminAct, adminFull, adminGiveCount, adminStats, adminUser, adminUsers, caseName, findCase, isOwner, promoCreate, promoDelete, promoList } from '../../state/api.js';
 import { avatar, nameHtml, rankBadge, tagHtml } from '../components/player.js';
 import { botPreview, econTab, eventsTab, losersTab, lossLine, lossSum, sendTab } from './adminTools.js';
 import { openGive } from './adminGive.js';
+import { logView } from './adminLog.js';
+import { itemName } from '../../core/adminNote.js';
 import { itemCard, fullName } from '../components/itemCard.js';
-import { getItem } from '../../core/catalog.js';
+import { getItem, imgUrl } from '../../core/catalog.js';
+import { crateArt } from '../components/crate.js';
 import { sfx } from '../../audio/sfx.js';
 import { $, confirmModal, esc, money, toast } from '../dom.js';
 
@@ -18,7 +21,7 @@ const ago = (t) => {
   return m < 1 ? 'только что' : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.floor(m / 60)} ч назад` : `${Math.floor(m / 1440)} дн назад`;
 };
 
-const TABS = [['', 'Игроки'], ['events', 'Ивенты'], ['send', 'Рассылка'], ['econ', 'Экономика'], ['loss', 'Слив'], ['promo', 'Промокоды']];
+const TABS = [['', 'Игроки'], ['events', 'Ивенты'], ['send', 'Рассылка'], ['log', 'Журнал'], ['econ', 'Экономика'], ['loss', 'Слив'], ['promo', 'Промокоды']];
 
 export function renderAdmin(root, [id]) {
   root.innerHTML = `<div class="sec"><h2>Админка</h2></div><div id="adm"></div>`;
@@ -31,17 +34,27 @@ export function renderAdmin(root, [id]) {
   const tab = TABS.some(([t]) => t === id) ? id : '';
   el.innerHTML = `<div class="tabs atabs">${TABS.map(([t, n]) => `<a class="${t === tab ? 'on' : ''}" href="#admin${t ? '/' + t : ''}">${n}</a>`).join('')}</div><div id="av"></div>`;
   const box = $('#av', el);
-  if (tab === 'promo') { box.innerHTML = '<div class="panel"></div>'; return promoAdmin(box.firstChild); }
-  ({ events: eventsTab, send: sendTab, econ: econTab, loss: losersTab }[tab] || mainView)(box);
+  if (tab === 'promo') { box.innerHTML = '<div class="panel"></div>'; promoAdmin(box.firstChild); return; }
+  ({ events: eventsTab, send: sendTab, log: logTab, econ: econTab, loss: losersTab }[tab] || mainView)(box);
 }
 
-// ---------- главная: статистика, игроки, промокоды ----------
+function logTab(el) {
+  el.innerHTML = '<div class="panel"><h3>Журнал</h3><div class="mute" style="font-size:13px;margin-bottom:6px">Кому, что и когда ты выдал или забрал. Отсюда же можно отменить.</div><div id="alog"></div></div>';
+  logView($('#alog', el));
+}
+
+// ---------- главная: статистика, игроки ----------
+
+const GROUPS = [['all', 'Все'], ['online', 'В игре'], ['new', 'Новые'], ['sleep', 'Пропали']];
+const SORTS = [['seen', 'Кто заходил последним'], ['bal', 'Сначала с большим балансом'], ['inv', 'Сначала с дорогим инвентарём'], ['opened', 'Кто больше открыл'], ['new', 'Сначала новые']];
 
 function mainView(el) {
   el.innerHTML = `<div class="panel"><h3>Сейчас в игре</h3><div class="stats" id="ast"><div class="mute">Загружаем…</div></div></div>
     <div class="panel" style="margin-top:12px"><h3>Игроки</h3>
       <form class="row" id="aq" autocomplete="off"><input id="aqi" placeholder="Ник, имя, @username или id" style="flex:1;min-width:0"><button class="btn">Найти</button></form>
-      <div id="alist" style="margin-top:10px"></div>
+      <div class="gvtypes" id="agr">${GROUPS.map(([g, n]) => `<button class="chip" data-gr="${g}">${n}</button>`).join('')}</div>
+      <select id="asort" aria-label="Порядок" style="width:100%">${SORTS.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>
+      <div class="asel" id="asel"></div><div id="alist"></div>
     </div>`;
 
   adminStats().then((s) => {
@@ -60,17 +73,51 @@ function mainView(el) {
     ].join('');
   }).catch((e) => { $('#ast', el).innerHTML = `<div class="mute">${esc(e.message)}</div>`; });
 
-  const search = async (q) => {
-    const box = $('#alist', el);
-    try {
-      const { rows } = await adminUsers(q);
-      box.innerHTML = rows.length ? `<div class="tlist">${rows.map((r) => `<a class="trow" href="#admin/${r.id}">${avatar(r)}
-        <span class="tnm">${nameHtml(r)}${rankBadge(r.rank)}${r.banned ? '<span class="tag down">бан</span>' : ''}</span>
-        <span class="tv"><small class="mute">${esc(ago(r.updated))}</small></span></a>`).join('')}</div>` : '<div class="mute">Никого не нашли</div>';
-    } catch (e) { box.innerHTML = `<div class="mute">${esc(e.message)}</div>`; }
+  // Список: фильтр, порядок, поиск и отметки. Отметки держатся, пока листаешь и ищешь
+  const sel = new Set();
+  let q = '', group = 'all', rows = [], total = 0, seq = 0;
+  const drawSel = () => {
+    const n = sel.size, g = GROUPS.find(([x]) => x === group);
+    $('#asel', el).innerHTML = n ? `<span>Отмечено: <b>${n}</b></span><button class="btn ghost sm" data-clear>Снять</button><button class="btn sm" data-many="sel">Выдать им</button>`
+      : `<span class="mute">Игроков: ${total}</span>${q ? '' : `<button class="btn sm" data-many="${group}">Выдать ${group === 'all' ? 'всем' : `группе «${g[1]}»`}</button>`}`;
   };
-  $('#aq', el).addEventListener('submit', (e) => { e.preventDefault(); search($('#aqi', el).value.trim()); });
-  search('');
+  const drawList = () => {
+    $('#alist', el).innerHTML = rows.length ? `<div class="tlist">${rows.map((r) => `<div class="trow aur"><input type="checkbox" data-sel="${r.id}" ${sel.has(r.id) ? 'checked' : ''} ${r.balance == null || r.banned ? 'disabled' : ''} aria-label="Отметить">
+        <a href="#admin/${r.id}">${avatar(r)}<span class="tnm">${nameHtml(r)}${rankBadge(r.rank)}${r.banned ? '<span class="tag down">бан</span>' : ''}</span>
+        <span class="aun"><b>${r.balance == null ? '—' : money(r.balance)}</b><small class="mute">инв. ${money(r.inv_value)}</small><small class="mute">${esc(ago(r.updated))}</small></span></a></div>`).join('')}</div>
+      ${rows.length < total ? `<button class="btn ghost wide" data-page style="margin-top:10px">Показать ещё (${total - rows.length})</button>` : ''}` : '<div class="mute">Никого не нашли</div>';
+    drawSel();
+  };
+  const load = async (page = 0) => {
+    const my = ++seq;
+    el.querySelectorAll('[data-gr]').forEach((b) => b.classList.toggle('on', b.dataset.gr === group));
+    try {
+      const r = await adminUsers(q, { group, sort: $('#asort', el).value, page });
+      if (my !== seq || !el.isConnected) return; // пока ждали, выбрали другое
+      total = r.total; rows = page ? rows.concat(r.rows) : r.rows; drawList();
+    } catch (e) { if (my === seq) $('#alist', el).innerHTML = `<div class="mute">${esc(e.message)}</div>`; }
+  };
+  const many = async (what) => {
+    const to = what === 'sel' ? [...sel] : what, name = GROUPS.find(([x]) => x === what)?.[1];
+    try {
+      const n = await adminGiveCount(to);
+      if (!n) return toast('Выдавать некому', 'bad');
+      openGive(null, { tab: 'case', many: { to, n, label: what === 'sel' ? 'Отмеченные игроки' : what === 'all' ? 'Все игроки' : `Группа «${name}»` }, onDone: () => { sel.clear(); load(); } });
+    } catch (e) { toast(e.message, 'bad'); }
+  };
+  $('#aq', el).addEventListener('submit', (e) => { e.preventDefault(); q = $('#aqi', el).value.trim(); load(); });
+  $('#aqi', el).addEventListener('input', (e) => { if (!e.target.value.trim() && q) { q = ''; load(); } });
+  $('#asort', el).addEventListener('change', () => load());
+  el.addEventListener('change', (e) => { const id = +e.target.dataset?.sel; if (id) { if (e.target.checked) sel.add(id); else sel.delete(id); drawSel(); } });
+  el.addEventListener('click', (e) => {
+    const at = (x) => e.target.closest(x);
+    let b;
+    if ((b = at('[data-gr]'))) { group = b.dataset.gr; return load(); }
+    if ((b = at('[data-many]'))) return many(b.dataset.many);
+    if (at('[data-clear]')) { sel.clear(); return drawList(); }
+    if (at('[data-page]')) return load(Math.ceil(rows.length / 30));
+  });
+  load();
 }
 
 // ---------- карточка игрока ----------
@@ -144,7 +191,10 @@ function userView(el, id) {
           <div><small class="mute">Ножей</small><b>${fmt(u.knives)}</b></div></div></div>
         ${c ? '<div id="afull"></div>' : ''}
         ${u.owner ? '' : `<button class="btn wide ${u.banned ? '' : 'red'}" id="aban" style="margin-top:12px">${u.banned ? 'Разблокировать' : 'Заблокировать'}</button>`}`;
-      if (c) loadFull(mainHtml);
+      if (c) loadFull(mainHtml, () => {
+        const d = $('#aulog', el);
+        d?.addEventListener('toggle', () => { if (d.open) logView($('div', d), { user: +id, onUndo: () => adminUser(id).then((r) => { u = r; full = null; }) }); }, { once: true });
+      });
     } else if (tab === 'inv') {
       box.innerHTML = '<div class="panel" id="afull"></div>';
       if (c) loadFull(invHtml); else $('#afull', el).innerHTML = '<span class="mute">Пусто</span>';
@@ -163,11 +213,11 @@ function userView(el, id) {
   };
 
   // Инвентарь, дропы, обмены и слив грузим отдельно: это тяжелее карточки
-  const loadFull = async (html) => {
+  const loadFull = async (html, then) => {
     const box = $('#afull', el);
     if (!full) box.innerHTML = '<span class="mute">Загружаем…</span>';
     try { full ||= await adminFull(id); } catch (e) { box.innerHTML = `<span class="mute">${esc(e.message)}</span>`; return; }
-    if (box.isConnected) box.innerHTML = html();
+    if (box.isConnected) { box.innerHTML = html(); then?.(); }
   };
   const when = (t) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const invHtml = () => `<div class="row spread"><h3 style="margin:0">Предметов: ${fmt(full.count)}</h3><button class="btn sm" data-give="item">Добавить</button></div>
@@ -177,6 +227,7 @@ function userView(el, id) {
     const side = (s) => [...s.items.map((x) => getItem(x.id)?.n || '?'), ...(s.money ? [money(s.money)] : [])].map(esc).join(', ') || '—';
     const ST = { open: 'ждёт', accepted: 'состоялся', declined: 'отклонён', cancelled: 'отменён', expired: 'сгорел' };
     return `<div class="panel"><div class="row spread"><h3 style="margin:0">Слил</h3>${lossSum(full.loss.total)}</div><div class="mute" style="font-size:13px;margin-top:6px">${esc(lossLine(full.loss.by))}</div></div>
+      <details class="panel" id="aulog"><summary>Что ты выдавал</summary><div></div></details>
       <details class="panel"><summary>Последние дропы · ${full.history.length}</summary>${full.history.map((h) => `<div class="prow b3"><b>${esc(fullName(h))}</b><span>${money(h.price)}</span><span class="mute">${when(h.t)}</span></div>`).join('') || '<span class="mute">Пусто</span>'}</details>
       <details class="panel"><summary>Обмены · ${full.trades.length}</summary>${full.trades.map((t) => `<div class="atr"><b>${esc(t.from.name)} → ${esc(t.to.name)}</b> <span class="mute">${ST[t.status] || ''} · ${when(t.created)}</span><div>Отдаёт: ${side(t.give)}</div><div>Хочет: ${side(t.want)}</div></div>`).join('') || '<span class="mute">Обменов не было</span>'}</details>`;
   };
@@ -187,36 +238,45 @@ function userView(el, id) {
 
 // ---------- промокоды (раньше были в профиле) ----------
 
+const giftName = (g) => (g.act === 'item' ? itemName(g.item) : g.act === 'case' ? `Кейс «${caseName(g.case)}»${g.n > 1 ? ` ×${g.n}` : ''}` : money(g.amount));
+const giftArt = (g) => {
+  const it = g.act === 'item' && getItem(g.item.id), c = g.act === 'case' && findCase(g.case);
+  return it ? `<img src="${esc(imgUrl(it.img, 128))}" alt="">` : c ? (c.custom ? crateArt(c) : `<img src="${esc(imgUrl(c.img, 128))}" alt="">`) : '<i>💰</i>';
+};
+
 async function promoAdmin(box) {
-  let rows;
+  let rows, gift = { act: 'money', amount: 5 };
   try { rows = (await promoList()).rows; } catch (e) { box.innerHTML = `<span class="mute">${esc(e.message)}</span>`; return; }
   const list = () => (rows.length ? rows.map((p) => `<div class="prow">
-      <b>${esc(p.code)}</b><span>${money(p.money)}</span>
+      <b>${esc(p.code)}</b><span class="pgn">${esc(p.gift ? giftName(JSON.parse(p.gift)) : money(p.money))}</span>
       <span class="mute">${p.max_uses ? `${p.uses}/${p.max_uses}` : `${p.uses} акт.`}${p.until ? ` · до ${new Date(p.until).toLocaleDateString('ru', { day: 'numeric', month: 'short' })}` : ''}</span>
       <button class="btn ghost sm" data-del="${esc(p.hash)}" aria-label="Удалить">×</button></div>`).join('') : '<div class="mute">Пока нет своих промокодов</div>');
   box.innerHTML = `<h3>Промокоды</h3>
     <div class="mute" style="font-size:13px;margin-bottom:10px">Придумай код и раздай его друзьям. Активируют в Профиле.</div>
     <form class="pform" id="pnew" autocomplete="off">
       <label>Код<input name="code" maxlength="24" placeholder="NEWYEAR" style="text-transform:uppercase" required></label>
-      <label>Сумма, $<input name="money" type="number" inputmode="decimal" min="0.01" max="1000" step="0.01" value="5" required></label>
+      <label>Награда<button type="button" class="pgift" id="pgift"></button></label>
       <label>Сколько раз<input name="uses" type="number" inputmode="numeric" min="0" value="0" placeholder="0 — без лимита"></label>
       <label>Дней<input name="days" type="number" inputmode="numeric" min="0" max="365" value="0" placeholder="0 — бессрочно"></label>
       <button class="btn">Создать</button>
     </form>
     <div class="mute" style="font-size:12px;margin:6px 0 12px">0 в «Сколько раз» — без лимита, 0 в «Дней» — бессрочно.</div>
     <div id="plist">${list()}</div>`;
+  const drawGift = () => { $('#pgift', box).innerHTML = `${giftArt(gift)}<span>${esc(giftName(gift))}</span><small>Изменить</small>`; };
+  drawGift();
+  $('#pgift', box).addEventListener('click', () => openGive(null, { tab: 'money', onPick: (g) => { gift = g; drawGift(); } }));
   const refresh = async () => { rows = (await promoList()).rows; $('#plist', box).innerHTML = list(); };
   $('#pnew', box).addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
     try {
-      await promoCreate({ code: f.get('code'), money: +f.get('money'), uses: +f.get('uses') || 0, days: +f.get('days') || 0 });
+      await promoCreate({ code: f.get('code'), ...(gift.act === 'money' ? { money: gift.amount } : { gift }), uses: +f.get('uses') || 0, days: +f.get('days') || 0 });
       toast('Промокод создан', 'gold'); e.target.code.value = ''; await refresh();
     } catch (err) { toast(err.message, 'bad'); }
   });
   $('#plist', box).addEventListener('click', async (e) => {
     const h = e.target.closest('[data-del]')?.dataset.del;
-    if (!h) return;
+    if (!h || !(await confirmModal(`Удалить промокод ${rows.find((p) => p.hash === h)?.code}? Активировать его больше не смогут.`, 'Удалить'))) return;
     try { await promoDelete(h); await refresh(); } catch (err) { toast(err.message, 'bad'); }
   });
 }
