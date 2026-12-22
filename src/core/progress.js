@@ -119,9 +119,10 @@ export const guideDone = (s) => GUIDE.steps.every((x) => s.guide.got.includes(x.
 // total — сколько открыли все вместе (знает сервер)
 export function goalStatusOf(s, week, total) {
   const g = s.goal.week === week ? s.goal : { n: 0, got: [] };
+  const tiers = week < GOAL.from ? GOAL.tiers.map((t, i) => ({ ...t, n: GOAL.old[i] })) : GOAL.tiers;
   return {
     total, mine: g.n, min: GOAL.min,
-    tiers: GOAL.tiers.map((t, i) => ({ ...t, i, done: total >= t.n, claimed: g.got.includes(i), ready: total >= t.n && g.n >= GOAL.min && !g.got.includes(i) })),
+    tiers: tiers.map((t, i) => ({ ...t, i, done: total >= t.n, claimed: g.got.includes(i), ready: total >= t.n && g.n >= GOAL.min && !g.got.includes(i) })),
   };
 }
 

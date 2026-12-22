@@ -1308,6 +1308,15 @@ a.trow,.plinks a{color:var(--ink)}
 .mcnt{padding:0 7px;background:var(--gold);color:#17191f;font-size:13px}
 #fpk .tlist{max-height:52vh;overflow:auto;text-align:left}
 
+/* общая цель: кто сколько внёс */
+.gwh{margin:16px 0 6px;font:600 16px var(--cond);text-transform:uppercase}
+.gwho a{display:grid;grid-template-columns:18px auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 8px;color:var(--ink);border-top:1px solid var(--line)}
+.gwho a>i{font-style:normal;color:var(--mute);text-align:center}
+.gwho a.me{background:var(--teal-bg)}
+.gwn{min-width:0}
+.gwn em{display:block;height:4px;margin-top:5px;background:var(--act)}
+.gwho b{font-weight:600}
+
 /* компьютер: меню сжимается, чтобы не налезать на кнопки справа */
 @media(min-width:721px){.bar{gap:12px}nav button{padding:0 8px;font-size:15px}}
 @media(min-width:721px) and (max-width:1300px){.logo b{display:none}}

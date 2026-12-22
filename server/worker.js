@@ -8,7 +8,7 @@
 // Другим игрокам вещи и деньги приходят через inbox: их забирает следующий запрос получателя.
 // Сборка: npm run server:build → server/dist/worker.js. Выкатка описана в docs/SERVER.md.
 
-import { BATTLE, COSMO, ELO, FRIENDS, LEADERBOARD, LIMITED, ONLINE, TRADE } from '../src/config.js';
+import { BATTLE, COSMO, ELO, FRIENDS, GOAL, LEADERBOARD, LIMITED, ONLINE, TRADE } from '../src/config.js';
 import { getItem } from '../src/core/catalog.js';
 import { battleExpiresAt, battleSetup, eloDeltas, rollBattle } from '../src/core/battle.js';
 import { marketAt } from '../src/core/market.js';
@@ -96,6 +96,7 @@ async function saveLive(env, boosts) {
 
 // Сколько кейсов открыли все вместе: settings, key = 'goal:<неделя>'
 const goalKey = () => 'goal:' + weekKey();
+let goalList = null; // «Кто сколько внёс»: { week, at, rows }
 async function loadGoal(env) {
   const r = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(goalKey()).first();
   const x = { week: weekKey(), n: Number(r?.value) || 0 };
@@ -532,6 +533,17 @@ async function handle(req, env, ctx) {
       .concat(bots.map(({ showcase, opened, username, ...b }) => b))
       .sort((a, b) => b[col] - a[col]).slice(0, LEADERBOARD.size);
     return json(req, { rows, me: mine });
+  }
+
+  // Кто сколько внёс в общую цель недели. Список один на всех, держим в памяти полминуты
+  if (path === '/api/goal' && m === 'GET') {
+    const week = weekKey();
+    if (goalList?.week !== week || Date.now() - goalList.at > 30000) {
+      const { results } = await env.DB.prepare(`SELECT u.id, u.name, u.nick, u.look, u.photo, json_extract(s.state, '$.goal.n') AS n FROM states s JOIN users u ON u.id = s.id
+        WHERE u.banned = 0 AND json_extract(s.state, '$.goal.week') = ?1 AND n > 0 ORDER BY n DESC LIMIT ?2`).bind(week, GOAL.who).all();
+      goalList = { week, at: Date.now(), rows: results.map(pub) };
+    }
+    return json(req, { rows: goalList.rows });
   }
 
   if (path === '/api/users' && m === 'GET') {
