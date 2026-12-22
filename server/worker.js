@@ -378,7 +378,7 @@ const seenOf = (updated) => ({ seen: updated, online: Date.now() - updated < FRI
 // ---------- сообщения от бота ----------
 
 // Написать игроку о другом игроке (server/bot.js → notify). Ответ не ждёт отправки: она идёт после него
-const ping = (ctx, env, to, kind, ref, msg) => ctx.waitUntil(notify(env, to, kind, ref, FRIENDS.onlineMs, msg));
+const ping = (ctx, env, to, kind, ref, msg) => ctx.waitUntil(notify(env, to, kind, ref, msg));
 
 // Предметы и деньги строками для сообщения, не больше четырёх
 const lootLines = (items, money) => {

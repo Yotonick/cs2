@@ -69,12 +69,13 @@ export const pingStat = (env, kind, sent, failed) => env.DB.prepare(`INSERT INTO
 
 const ON = (key) => `COALESCE(json_extract(s.state, '$.settings.${key}'), 1) = 1`;
 
-// Сообщение о другом игроке: если получателя нет в игре, он не выключил такие сообщения и от этого же игрока
-// (ref) недавно не приходило такого же
-export async function notify(env, to, kind, ref, onlineMs, msg) {
+// Сообщение о другом игроке: если получатель не выключил такие и от этого же игрока (ref) недавно не было такого же.
+// Шлём, даже если он в игре: точно узнать, что игрок только что вышел, нельзя, а потерянная заявка хуже повтора.
+// Итог батла — только ушедшим, иначе бот писал бы после каждого батла
+export async function notify(env, to, kind, ref, msg) {
   try {
     const now = Date.now();
-    const x = await env.DB.prepare(`SELECT 1 FROM users u LEFT JOIN states s ON s.id = u.id WHERE u.id = ?1 AND u.banned = 0 AND u.updated < ?2 AND ${ON('pings')}`).bind(to, now - onlineMs).first();
+    const x = await env.DB.prepare(`SELECT 1 FROM users u LEFT JOIN states s ON s.id = u.id WHERE u.id = ?1 AND u.banned = 0 AND u.updated <= ?2 AND ${ON('pings')}`).bind(to, now - (kind === 'result' ? NOTIFY.hereMs : 0)).first();
     if (!x) return;
     const r = await env.DB.prepare(`INSERT INTO pings (user_id, kind, ref, t) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(user_id, kind, ref) DO UPDATE SET t = ?4 WHERE t <= ?4 - ?5`)
       .bind(to, kind, String(ref), now, NOTIFY.gapMs[kind] || 0).run();
