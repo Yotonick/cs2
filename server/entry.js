@@ -1,3 +1,5 @@
+import { dueReminders } from './bot.js';
+
 // Точка входа воркера. Данные кейсов (~0.5 МБ) не вшиты в код: при холодном старте берём их из репозитория
 // (raw.githubusercontent.com, тот же src/data, что у клиента), кладём в globalThis.__CS2_DATA и только потом
 // загружаем приложение — модули каталога читают данные при импорте (см. server/data-shim.js).
@@ -6,6 +8,7 @@
 // Поменялся src/data — запушь его и впиши сюда новый хэш (docs/SERVER.md).
 const DATA = 'https://raw.githubusercontent.com/Yotonick/cs2/7297c09892db55116a12936f70106d77d837713d/src/data/';
 let app = null;
+
 
 async function load() {
   const get = async (f) => {
@@ -28,5 +31,11 @@ export default {
       console.error(e);
       return new Response(JSON.stringify({ error: 'Сервер не загрузил данные, попробуй ещё раз' }), { status: 503, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
     }
+  },  // Напоминания: раз в день, несколько коротких запусков подряд. Если писать некому, игру даже не загружаем
+  async scheduled(ev, env) {
+    const due = await dueReminders(env);
+    if (!due.length) return;
+    app ||= load();
+    try { await (await app).remind(env, due); } catch (e) { app = null; throw e; }
   },
 };

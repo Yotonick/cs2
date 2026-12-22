@@ -55,7 +55,7 @@ const fresh = () => ({
   trades: [],       // последние сделки { t, type, id, price }
   battles: {},      // батлы, за которые заплачено и которые ещё не рассчитаны { id: { cost, t } }
   market: { lastTick: 0 }, // до какого тика обработаны лоты и ордера
-  settings: { fast: false, sound: true, vibro: true, openCount: 1, autosell: 0 },
+  settings: { fast: false, sound: true, vibro: true, pings: true, tips: true, openCount: 1, autosell: 0 }, // pings, tips — сообщения от бота: от друзей и напоминания
   // Косметика (этап 9): свой ник, открытое (купленное/выбитое/выданное), надетое, теги от владельца
   cosmo: {
     nick: '', nickAt: 0,
@@ -71,7 +71,7 @@ const fresh = () => ({
 
 // Настройки, которые можно менять, и какие значения у них бывают. Остальное отбрасываем (сервер не доверяет клиенту)
 const bool = (v) => typeof v === 'boolean';
-const SETTINGS = { fast: bool, sound: bool, vibro: bool, autosell: (v) => AUTOSELL.includes(v), openCount: (v) => Number.isInteger(v) && v >= 1 && v <= ECONOMY.maxOpenAtOnce };
+const SETTINGS = { fast: bool, sound: bool, vibro: bool, pings: bool, tips: bool, autosell: (v) => AUTOSELL.includes(v), openCount: (v) => Number.isInteger(v) && v >= 1 && v <= ECONOMY.maxOpenAtOnce };
 export const cleanSettings = (x) => Object.fromEntries(Object.entries(x || {}).filter(([k, v]) => Object.hasOwn(SETTINGS, k) && SETTINGS[k](v)));
 
 // Записать дроп в график открытий

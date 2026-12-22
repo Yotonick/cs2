@@ -5,7 +5,7 @@ import { COSMO } from '../../config.js';
 import { KIND_NAMES, listOf } from '../../core/cosmo.js';
 import { adminAct, adminFull, adminStats, adminUser, adminUsers, isOwner, promoCreate, promoDelete, promoList } from '../../state/api.js';
 import { avatar, nameHtml, rankBadge, tagHtml } from '../components/player.js';
-import { econTab, eventsTab, losersTab, lossLine, lossSum, sendTab } from './adminTools.js';
+import { botPreview, econTab, eventsTab, losersTab, lossLine, lossSum, sendTab } from './adminTools.js';
 import { giveCase, giveItem } from './adminGive.js';
 import { itemCard, fullName } from '../components/itemCard.js';
 import { getItem } from '../../core/catalog.js';
@@ -111,7 +111,10 @@ function userView(el, id) {
       return act({ act: ban ? 'ban' : 'unban' }, ban ? 'Игрок заблокирован' : 'Разблокирован');
     }
   });
-  el.addEventListener('input', (e) => { if (e.target.id === 'acom') comment = e.target.value; });
+  el.addEventListener('input', (e) => {
+    if (e.target.id === 'acom') comment = e.target.value;
+    if (e.target.name === 'text' && e.target.form.id === 'amsg') $('#apv', el).innerHTML = botPreview('mail', e.target.value);
+  });
   el.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = e.target;
@@ -161,7 +164,7 @@ function userView(el, id) {
         ${chips('frame')}${chips('color')}${chips('badge')}${chips('bg')}</div>`
       : '<div class="panel" style="margin-top:12px"><span class="mute">Игрок ещё не заходил после переноса сохранений на сервер, выдавать пока нечего.</span></div>'}
       <div class="panel amsg" style="margin-top:12px"><h3>Написать игроку</h3>
-        <form id="amsg" autocomplete="off"><textarea name="text" maxlength="1000" placeholder="Текст от имени бота" required></textarea><button class="btn" style="width:100%;margin-top:8px">Отправить</button></form></div>
+        <form id="amsg" autocomplete="off"><textarea name="text" maxlength="1000" placeholder="Первая строка станет заголовком" required></textarea><div id="apv"></div><button class="btn" style="width:100%;margin-top:8px">Отправить</button></form></div>
       ${u.owner ? '' : `<button class="btn ${u.banned ? '' : 'red'}" id="aban" style="margin-top:12px;width:100%">${u.banned ? 'Разблокировать' : 'Заблокировать'}</button>`}`;
     if (c) { giveItem($('#agive', el), act); giveCase($('#acase', el), act); loadFull(); }
   };

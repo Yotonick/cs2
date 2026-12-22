@@ -142,3 +142,13 @@ CREATE INDEX IF NOT EXISTS friends_b ON friends (b);
 
 -- Личный вызов на батл. Для уже созданной базы (один раз, ДО выкатки воркера):
 --   ALTER TABLE battles ADD COLUMN invite INTEGER;
+
+-- Этап 12: кому и когда бот уже написал, чтобы не повторяться. Создать ДО выкатки воркера.
+-- kind: friend | accept | battle | result | trade | gift (ref — от кого или какой батл), weekly (ref — неделя), sleep
+CREATE TABLE IF NOT EXISTS pings (
+  user_id INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  t INTEGER NOT NULL,
+  PRIMARY KEY (user_id, kind, ref)
+) WITHOUT ROWID;

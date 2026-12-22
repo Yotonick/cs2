@@ -50,7 +50,7 @@ function html(inst) {
   rows.push(['Цена', parts.join(' · ')]);
   const pr = profitOf(inst);
   if (pr) rows.push(['Прибыль', `<b class="${pr.diff >= 0 ? 'up' : 'down'}">${signed(pr.diff)}</b> (${pr.diff >= 0 ? '+' : '−'}${Math.abs(pr.pct).toFixed(1)}%) · ${['market', 'order'].includes(inst.src?.type) ? 'куплен за' : 'достался при цене'} ${money(pr.was)}`]);
-  const how = inst.src?.type === 'admin' ? 'Подарок от разработчика' : inst.src?.type === 'market' ? 'Куплен на рынке' : inst.src?.type === 'order' ? 'Куплен по ордеру'
+  const how = inst.src?.type === 'admin' ? 'Подарок' : inst.src?.type === 'market' ? 'Куплен на рынке' : inst.src?.type === 'order' ? 'Куплен по ордеру'
     : src?.event ? `Ивент: ${esc(src.n)}` : src ? `Кейс: ${esc(src.n)}` : '—';
   rows.push(['Откуда', how]);
   rows.push(['Получен', new Date(inst.t).toLocaleString('ru')]);

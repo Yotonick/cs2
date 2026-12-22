@@ -160,6 +160,7 @@ export async function adminAct(id, body) {
 
 export const adminFull = (id) => req(`/api/admin/user/${Number(id)}/full`);
 export const adminLosers = () => req('/api/admin/losers');
+export const adminPings = () => req('/api/admin/pings');
 export const adminEcon = (days) => req('/api/admin/econ?days=' + Number(days));
 async function liveCall(body) { const r = await req('/api/admin/live', body ? { method: 'POST', body } : {}); gotLive(r); return r; }
 export const adminLive = () => liveCall();

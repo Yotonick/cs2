@@ -1,7 +1,7 @@
 // Админка: вкладки «Ивенты», «Рассылка», «Экономика», «Слив». Только владельцу, всё считает сервер.
 
 import { BOOSTS } from '../../config.js';
-import { activeBoosts, adminEcon, adminLive, adminLiveStart, adminLiveStop, adminLosers, broadcast, broadcastCount, caseName, findCase, happyHour } from '../../state/api.js';
+import { activeBoosts, adminEcon, adminLive, adminLiveStart, adminLiveStop, adminLosers, adminPings, broadcast, broadcastCount, caseName, findCase, happyHour } from '../../state/api.js';
 import { avatar, nameHtml } from '../components/player.js';
 import { boostText } from '../components/boosts.js';
 import { sfx } from '../../audio/sfx.js';
@@ -52,7 +52,7 @@ export function eventsTab(el) {
         const name = boostText({ kind, x, case: c });
         toast(`Запущено: ${name}`, 'gold');
         if (tell) {
-          const r = await broadcast('all', `${name}! Действует ${TIMES.find(([m]) => m === minutes)[1]}. Заходи, пока не закончилось.`);
+          const r = await broadcast('all', `${name}!\nДействует ${TIMES.find(([m]) => m === minutes)[1]}. Заходи, пока не закончилось.`);
           toast(`Рассказали: ${r.n}, из них бот написал ${r.bot}`, 'gold');
         }
       } finally { go.disabled = false; }
@@ -65,16 +65,31 @@ export function eventsTab(el) {
 
 // ---------- рассылка ----------
 
+// Как сообщение будет выглядеть у игрока в Telegram (первая строка жирная — как в server/bot.js → ownerText)
+export function botPreview(pic, text) {
+  if (!text.trim()) return '';
+  const [a, ...rest] = text.trim().split('\n'), body = rest.join('\n').trim();
+  return `<div class="tgp"><img src="${import.meta.env.BASE_URL}bot/${pic}.jpg" alt=""><p>${body ? `<b>${esc(a.trim())}</b>\n\n${esc(body)}` : esc(a)}</p></div><div class="tgb">🎮 Открыть игру</div>`;
+}
+
+const PINGS = { friend: 'Заявки в друзья', accept: 'Заявку приняли', battle: 'Вызовы на батл', result: 'Батл сыгран', trade: 'Предложения обмена', tradeYes: 'Обмен состоялся', gift: 'Подарки', weekly: 'Недельный дроп', sleep: 'Скучаем', admin: 'Твои выдачи и письма', news: 'Рассылки' };
+const pingsHtml = ({ rows, off }) => `<h3>Сколько написал бот</h3>
+  ${rows.length ? `<div class="png mute"><span></span><small>сегодня</small><small>7 дней</small><small>не дошло</small></div>${rows.map((r) => `<div class="png"><b>${esc(PINGS[r.key] || r.key)}</b><span>${r.today}</span><span>${r.n}</span><span class="${r.failed ? 'down' : 'mute'}">${r.failed}</span></div>`).join('')}` : '<div class="mute">Пока ничего</div>'}
+  <div class="mute" style="font-size:13px;margin-top:10px">Выключили: от друзей ${off.pings || 0}, напоминания ${off.tips || 0} из ${off.total}. «Не дошло» — игрок не разрешил боту писать или заблокировал его.</div>`;
+
 const GROUPS = [['all', 'Все'], ['new', 'Новички', 'пришли за 7 дней'], ['sleep', 'Пропали', 'не заходили 7 дней'], ['top', 'Топ-10', 'самые дорогие инвентари']];
 
 export function sendTab(el) {
   let group = 'all', n = null;
   el.innerHTML = `<div class="panel amsg"><h3>Рассылка</h3>
     <div class="achips" id="sg">${GROUPS.map(([id, t, d]) => `<button class="chip" data-g="${id}">${t}${d ? ` <small class="mute">${d}</small>` : ''}</button>`).join('')}</div>
-    <textarea id="st" maxlength="1000" placeholder="Что написать игрокам" style="margin-top:12px"></textarea>
+    <textarea id="st" maxlength="1000" placeholder="Первая строка станет заголовком" style="margin-top:12px"></textarea><div id="spv"></div>
     <div class="mute" id="sn" style="font-size:13px;margin-top:6px">Считаем…</div>
     <button class="btn wide" id="sgo">Отправить</button>
-    <div class="mute" style="font-size:12px;margin-top:8px">Каждый получит сообщение от бота и карточку в игре. Бот может писать только тем, кто это разрешил.</div></div>`;
+    <div class="mute" style="font-size:12px;margin-top:8px">Каждый получит сообщение от бота и карточку в игре. Бот может писать только тем, кто это разрешил.</div></div>
+    <div class="panel" id="spg"><h3>Сколько написал бот</h3><span class="mute">Загружаем…</span></div>`;
+  $('#st', el).addEventListener('input', (e) => { $('#spv', el).innerHTML = botPreview('news', e.target.value); });
+  adminPings().then((r) => { $('#spg', el).innerHTML = pingsHtml(r); }).catch((e) => { $('#spg .mute', el).textContent = e.message; });
   const count = async () => {
     el.querySelectorAll('[data-g]').forEach((b) => b.classList.toggle('on', b.dataset.g === group));
     n = null; $('#sn', el).textContent = 'Считаем…';
@@ -95,7 +110,7 @@ export function sendTab(el) {
     let done = 0;
     try {
       const r = await broadcast(group, text, (k) => { done = k; $('#sn', el).textContent = `Отправлено ${k} из ${n}`; });
-      sfx.coins(); toast(`Готово: ${r.n}, из них бот написал ${r.bot}`, 'gold'); $('#st', el).value = '';
+      sfx.coins(); toast(`Готово: ${r.n}, из них бот написал ${r.bot}`, 'gold'); $('#st', el).value = ''; $('#spv', el).innerHTML = '';
     } catch (err) { sfx.error(); toast(`${err.message}. Успели отправить: ${done}`, 'bad'); }
     busy = false; btn.disabled = false; count();
   });

@@ -25,7 +25,7 @@ import { renderFriends } from './ui/views/friends.js';
 import { renderHistory } from './ui/views/history.js';
 import { renderTrade } from './ui/views/trade.js';
 import { startProgressToasts } from './ui/components/progressToasts.js';
-import { connectServer, isOnline, onLive, onNotices, poll, processMarket, takeNotices } from './state/api.js';
+import { connectServer, isOnline, onLive, onNotices, poll, processMarket, setSetting, takeNotices } from './state/api.js';
 import { ONLINE } from './config.js';
 import { activeEvent } from './core/events.js';
 import { attachRemote, getState } from './state/store.js';
@@ -100,6 +100,10 @@ async function start() {
   // ?b=<id> — кнопка в сообщении бота о вызове на батл
   const call = new URLSearchParams(location.search).get('b');
   if (/^[\w-]{1,32}$/.test(call || '')) history.replaceState(null, '', location.pathname + '#battle/' + call);
+  // ?go=<экран> — кнопки в остальных сообщениях бота, ?off=tips — «Не напоминать»
+  const q = new URLSearchParams(location.search), go = q.get('go'), off = q.get('off') === 'tips';
+  if (/^[a-z]+(\/[\w-]+){0,2}$/.test(go || '')) history.replaceState(null, '', location.pathname + '#' + go);
+  else if (off) history.replaceState(null, '', location.pathname + '#profile');
   // u_<id> — профиль игрока
   if (/^u_\d+$/.test(startParam)) history.replaceState(null, '', location.pathname + location.search + '#player/' + startParam.slice(2));
   initTelegram({ onBack: goBack });
@@ -124,6 +128,7 @@ async function start() {
   });
   initModal();
   startProgressToasts();
+  if (off) setSetting('tips', false).then(() => toast('Напоминаний больше не будет. Вернуть можно в Профиле')).catch((e) => toast(e.message, 'bad'));
   addEventListener('hashchange', route);
   route();
 }

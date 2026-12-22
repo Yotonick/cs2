@@ -18,7 +18,9 @@ import { uid } from '../src/core/rng.js';
 import { botById, botProfiles, botsOnline, isBotId } from '../src/core/bots.js';
 import * as A from '../src/state/actions.js';
 import { cleanSettings, fresh, getState, migrate, useState } from '../src/state/store.js';
+import { limitedCase } from '../src/core/custom.js';
 import { checkInitData } from './auth.js';
+import { MSG, botSend, h, notify, ownerText, pingStat, sendReminders } from './bot.js';
 
 const ORIGINS = ['https://yotonick.github.io', 'http://localhost:5173', 'http://localhost:4173'];
 
@@ -319,11 +321,6 @@ const insertBattle = (env, id, u, s, G, invite = null) => env.DB.prepare(`INSERT
 
 // Личный вызов: письмо в игре (почта) и, если игрока сейчас нет, сообщение от бота с кнопкой сразу в комнату
 const challengeMail = (env, to, p, G) => inboxInsert(env, [[to, 'challenge', p, 0]], G);
-async function challengePing(env, to, battleId, text) {
-  const x = await env.DB.prepare('SELECT updated FROM users WHERE id = ?').bind(to).first();
-  return x && !seenOf(x.updated).online ? botSend(env, to, text, `${GAME_URL}?b=${battleId}`, '⚔️ Открыть батл') : false;
-}
-
 // ---------- обмен ----------
 
 const parseTrade = (r) => r && ({
@@ -380,39 +377,41 @@ const seenOf = (updated) => ({ seen: updated, online: Date.now() - updated < FRI
 
 // ---------- сообщения от бота ----------
 
-const GAME_URL = 'https://yotonick.github.io/cs2/';
+// Написать игроку о другом игроке (server/bot.js → notify). Ответ не ждёт отправки: она идёт после него
+const ping = (ctx, env, to, kind, ref, msg) => ctx.waitUntil(notify(env, to, kind, ref, FRIENDS.onlineMs, msg));
 
-// Написать игроку от имени бота с кнопкой «Открыть игру». Бот может писать, только если игрок разрешил
-// (нажал Start у бота или согласился в игре) — иначе Telegram вернёт ошибку, и игрок увидит только уведомление в игре.
-async function botSend(env, chatId, text, link = GAME_URL, button = '🎮 Открыть игру') {
-  try {
-    const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text, reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: link } }]] } }),
-    });
-    return (await r.json()).ok === true;
-  } catch { return false; }
-}
+// Предметы и деньги строками для сообщения, не больше четырёх
+const lootLines = (items, money) => {
+  const l = items.slice(0, 4).map((x) => `🔹 ${h(itemName(x))}`);
+  if (items.length > 4) l.push(`и ещё ${items.length - 4}`);
+  if (money) l.push(`💵 $${money.toFixed(2)}`);
+  return l;
+};
 
 const KIND_ACC = { frame: 'рамку', color: 'цвет ника', badge: 'значок', bg: 'фон профиля' };
+const KIND_NAME = { frame: 'рамка', color: 'цвет ника', badge: 'значок', bg: 'фон профиля' };
 const cosmoName = (kind, id) => (COSMO[{ frame: 'frames', color: 'colors', badge: 'badges', bg: 'bgs' }[kind]] || []).find((x) => x.id === id)?.n || id;
 
-// Что написать игроку о выдаче в админке → { icon, title }
+// Что написать игроку о выдаче в админке → { icon, kind: gift | info, title, sub, item | case (что нарисовать на карточке) }
 function adminNote(b) {
   const m = Math.abs(+b.amount || 0).toFixed(2);
+  const gift = (icon, title, sub, more) => ({ icon, kind: 'gift', title, sub, ...more }), info = (icon, title) => ({ icon, kind: 'info', title });
   switch (b.act) {
-    case 'money': return +b.amount >= 0 ? { icon: '💰', title: `Тебе начислили $${m}` } : { icon: '💸', title: `С баланса списали $${m}` };
-    case 'grant': return { icon: '🎁', title: `Тебе выдали ${KIND_ACC[b.kind] || 'награду'} «${cosmoName(b.kind, b.id)}»` };
-    case 'revoke': return { icon: '📦', title: `У тебя забрали ${KIND_ACC[b.kind] || 'награду'} «${cosmoName(b.kind, b.id)}»` };
-    case 'tag': return { icon: '🏷', title: `Тебе выдали тег ${String(b.text || '').trim().toUpperCase().slice(0, 8)}` };
-    case 'untag': return { icon: '🏷', title: `Тег ${String(b.text || '').toUpperCase()} снят` };
-    case 'item': return { icon: '🔫', title: `Тебе выдали ${b.itemName}` };
-    case 'take': return { icon: '📦', title: `У тебя забрали ${b.itemName}` };
-    case 'case': return { icon: '📦', title: `Тебе подарили кейс «${b.caseName}»${b.n > 1 ? ` ×${Math.floor(b.n)}` : ''}` };
-    case 'nick': return { icon: '✏️', title: b.nick ? `Твой ник теперь «${String(b.nick).trim()}»` : 'Твой ник сброшен на имя из Telegram' };
-    default: return { icon: '✉️', title: 'Сообщение от разработчика' };
+    case 'money': return +b.amount >= 0 ? gift('💰', `+$${m} на баланс`, 'Уже на счету. На какой кейс спустишь?') : info('💸', `С баланса списано $${m}`);
+    case 'grant': return gift('✨', `Открыли ${KIND_ACC[b.kind] || 'награду'} «${cosmoName(b.kind, b.id)}»`, 'Примерь в Профиле, на вкладке «Стиль».');
+    case 'revoke': return info('📦', `Больше нет: ${KIND_NAME[b.kind] || 'награда'} «${cosmoName(b.kind, b.id)}»`);
+    case 'tag': return gift('🏷', `Твой новый тег: ${String(b.text || '').trim().toUpperCase().slice(0, 8)}`, 'Теперь его видят все рядом с твоим ником.');
+    case 'untag': return info('🏷', `Тег ${String(b.text || '').toUpperCase()} снят`);
+    case 'item': return gift('🔫', b.itemName, 'Уже лежит в твоём инвентаре.', { item: b.inst });
+    case 'take': return info('📦', `Больше нет в инвентаре: ${b.itemName}`);
+    case 'case': return gift('📦', `Кейс «${b.caseName}»${b.n > 1 ? ` ×${Math.floor(b.n)}` : ''}`, 'Открывай бесплатно, он ждёт на своей странице.', { case: String(b.case) });
+    default: return info('✏️', b.nick ? `Твой ник теперь «${String(b.nick).trim()}»` : 'Твой ник снова как в Telegram');
   }
 }
+const noteMsg = (n) => ({
+  pic: n.kind === 'gift' ? 'gift' : '', button: n.kind === 'gift' ? '🎁 Смотреть подарок' : undefined,
+  text: `${n.icon} <b>${h(n.title)}</b>${n.sub ? `\n\n${h(n.sub)}` : ''}${n.comment ? `\n\n<blockquote>💬 ${h(n.comment)}</blockquote>` : ''}`,
+});
 
 const itemName = (inst) => { const it = getItem(inst.id); return `${it.sv ? 'Сувенирный ' : inst.st ? 'StatTrak™ ' : ''}${it.n}${it.ph ? ` (${it.ph})` : ''}`; };
 
@@ -423,7 +422,7 @@ const GROUPS = {
   sleep: 'updated < ?1 - 604800000',
   top: 'id IN (SELECT id FROM users ORDER BY inv_value DESC LIMIT 10)',
 };
-const BATCH = 25; // игроков за один запрос: у Cloudflare ограничено число обращений наружу
+const BATCH = 18; // игроков за один запрос: у Cloudflare ограничено число обращений наружу
 
 // Сумма слива по видам: сохранённое в состоянии + мини-игры за всё время
 function lossOf(lost, games) {
@@ -434,7 +433,7 @@ function lossOf(lost, games) {
 
 // ---------- маршруты ----------
 
-async function handle(req, env) {
+async function handle(req, env, ctx) {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '');
   const m = req.method;
@@ -576,6 +575,9 @@ async function handle(req, env) {
       const res = await env.DB.prepare(`INSERT INTO friends (a, b, created) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM friends WHERE a = ?1) < ${FRIENDS.max} ON CONFLICT(a, b) DO NOTHING`).bind(u.id, id, Date.now()).run();
       const rel = await relation(env, u.id, id);
       if (!res.meta.changes && rel !== 'out' && rel !== 'friend') throw new HttpError(409, `Не больше ${FRIENDS.max} друзей`);
+      // Новая заявка или ответ на неё
+      if (res.meta.changes && rel === 'out') ping(ctx, env, id, 'friend', u.id, MSG.friend(u.name));
+      if (res.meta.changes && rel === 'friend') ping(ctx, env, id, 'accept', u.id, MSG.accept(u.name, u.id));
       return json(req, { rel });
     }
     if (act === 'remove') { // убрать из друзей, отменить или отклонить заявку
@@ -694,7 +696,7 @@ async function handle(req, env) {
       tag: 'battle',
       extra: (G) => [insertBattle(env, id, u, setup, G, to), ...(to ? [challengeMail(env, to, { battle: id, from: u.name, cost: setup.cost, cases: setup.cases.length, until: Date.now() + BATTLE.inviteExpireMs }, G)] : [])],
     });
-    if (to) await challengePing(env, to, id, `⚔️ ${u.name} вызывает тебя на батл 1 на 1. Вход $${setup.cost.toFixed(2)}, победитель забирает всё.`);
+    if (to) ping(ctx, env, to, 'battle', u.id, MSG.battle(u.name, setup.cost, Math.round(BATTLE.inviteExpireMs / 3600000), id));
     return reply(req, out, { battle: await getBattle(env, id) });
   }
   const bm = path.match(/^\/api\/battles\/([\w-]+)(?:\/(join|bots|leave))?$/);
@@ -724,7 +726,8 @@ async function handle(req, env) {
         condMsg: 'Комната уже изменилась, попробуй ещё раз',
         extra: (G) => [save(f, G), ...battleDoneStmts(env, b, f), ...(b.invite ? [challengeMail(env, b.creator, { battle: b.id, from: u.name, accepted: true, until: Date.now() + BATTLE.expireMs }, G)] : [])],
       });
-      if (b.invite) await challengePing(env, b.creator, b.id, `⚔️ ${u.name} принял твой вызов. Батл уже сыгран, смотри, кто забрал всё!`);
+      // Батл сыгран, а кто-то из ждавших уже вышел из игры
+      if (f.status === 'done') for (const p of b.players) if (!p.bot) ping(ctx, env, p.id, 'result', b.id, b.invite ? MSG.battleYes(u.name, b.id) : MSG.result(b.cost, f.players.length, b.id));
       return reply(req, out, { battle: await getBattle(env, b.id) });
     }
     if (act === 'bots') {
@@ -767,6 +770,7 @@ async function handle(req, env) {
       tag: 'gift',
       extra: (G, o) => [inboxInsert(env, [[to.id, 'gift', { from: { id: u.id, name: u.name }, items: o.result.items, money: o.result.money }, 0]], G)],
     });
+    ping(ctx, env, to.id, 'gift', u.id, MSG.gift(u.name, lootLines(out.result.items, out.result.money)));
     return reply(req, { ...out, result: { to: to.name, count: out.result.items.length, money: out.result.money } });
   }
 
@@ -864,11 +868,21 @@ async function handle(req, env) {
       if (!text) throw new HttpError(400, 'Напиши текст сообщения');
       const { results } = await env.DB.prepare(`SELECT id FROM users WHERE ${where} AND id > ?2 ORDER BY id LIMIT ${BATCH}`).bind(at, Number(b.after) || 0).all();
       if (!results.length) return json(req, { next: null, n: 0, bot: 0 });
-      const note = { icon: '📣', title: 'Новости игры', text };
+      const note = { icon: '📣', kind: 'news', title: '', text };
       await env.DB.prepare(`INSERT INTO inbox (user_id, kind, payload, avail_at, created) SELECT id, 'admin', ?1, 0, ?2 FROM users WHERE id IN (${results.map((r) => Number(r.id)).join(',')})`)
         .bind(JSON.stringify(note), Date.now()).run();
-      const sent = await Promise.all(results.map((r) => botSend(env, r.id, `📣 ${text}`)));
-      return json(req, { next: results.length === BATCH ? results.at(-1).id : null, n: results.length, bot: sent.filter(Boolean).length });
+      const sent = await Promise.all(results.map((r) => botSend(env, r.id, { pic: 'news', text: ownerText(text) })));
+      const ok = sent.filter(Boolean).length;
+      await pingStat(env, 'news', ok, sent.length - ok);
+      return json(req, { next: results.length === BATCH ? results.at(-1).id : null, n: results.length, bot: ok });
+    }
+
+    // Уведомления бота: сколько ушло и не дошло, сколько игроков их выключили
+    if (path === '/api/admin/pings' && m === 'GET') {
+      const from = dayKey(new Date(Date.now() - 6 * 86400000));
+      const { results } = await env.DB.prepare(`SELECT key, SUM(CASE WHEN day = ?2 THEN n ELSE 0 END) AS today, SUM(n) AS n, SUM(minus) AS failed FROM econ WHERE kind = 'ping' AND day >= ?1 GROUP BY key ORDER BY n DESC`).bind(from, dayKey()).all();
+      const off = await env.DB.prepare(`SELECT COUNT(*) AS total, SUM(json_extract(state, '$.settings.pings') = 0) AS pings, SUM(json_extract(state, '$.settings.tips') = 0) AS tips FROM states`).first();
+      return json(req, { rows: results, off });
     }
 
     // Экономика за N дней: потоки денег и окупаемость кейсов
@@ -930,7 +944,7 @@ async function handle(req, env) {
         tag: () => A.adminTag(b.text, b.color, { reserved: true }),
         untag: () => A.adminTag(b.text, '', { remove: true }),
         nick: () => A.adminNick(String(b.nick ?? '')),
-        item: () => { const r = A.adminItem(b.item); b.itemName = itemName(r.inst); return r; },
+        item: () => { const r = A.adminItem(b.item); b.itemName = itemName(r.inst); b.inst = r.inst; return r; },
         take: () => { const inst = A.adminTake(String(b.uid)); b.itemName = itemName(inst); return true; },
         case: () => { const r = A.adminCase(String(b.case), b.n); b.caseName = r.name; return r; },
       };
@@ -939,9 +953,10 @@ async function handle(req, env) {
       if (b.act === 'msg') {
         const text = String(b.text || '').trim().slice(0, 1000);
         if (!text) throw new HttpError(400, 'Напиши текст сообщения');
-        const note = { icon: '✉️', title: 'Сообщение от разработчика', text };
+        const note = { icon: '✉️', kind: 'msg', title: '', text };
         await inboxInsert(env, [[id, 'admin', note, 0]], '1').run();
-        const bot = await botSend(env, id, `✉️ Сообщение от разработчика\n\n${text}`);
+        const bot = await botSend(env, id, { pic: 'mail', text: ownerText(text) });
+        await pingStat(env, 'admin', bot ? 1 : 0, bot ? 0 : 1);
         return json(req, { bot, user: await card() });
       }
       if (!fns[b.act]) throw new HttpError(400, 'Нет такого действия');
@@ -950,7 +965,8 @@ async function handle(req, env) {
         note = { ...adminNote(b), ...(comment ? { comment } : {}) }; // после действия: название скина известно только тогда
         return [inboxInsert(env, [[id, 'admin', note, 0]], G)];
       } });
-      const bot = await botSend(env, id, `${note.icon} ${note.title}${comment ? `\n\n💬 ${comment}` : ''}`);
+      const bot = await botSend(env, id, noteMsg(note));
+      await pingStat(env, 'admin', bot ? 1 : 0, bot ? 0 : 1);
       return json(req, { result: out.result, bot, user: await card() });
     }
   }
@@ -987,6 +1003,7 @@ async function handle(req, env) {
           .bind(id, u.id, to.id, u.name, to.name, JSON.stringify(o.result), JSON.stringify(want), now, now)];
       },
     });
+    ping(ctx, env, to.id, 'trade', u.id, MSG.trade(u.name, lootLines(out.result.items, out.result.money), lootLines(want.items, want.money)));
     return reply(req, out, { trade: parseTrade(await env.DB.prepare('SELECT * FROM trades WHERE id = ?').bind(id).first()) });
   }
   const tm = path.match(/^\/api\/trades\/([\w-]+)\/(accept|cancel)$/);
@@ -1012,6 +1029,7 @@ async function handle(req, env) {
         inboxInsert(env, [[t.from.id, 'trade', { trade: t.id, with: u.name, items: o.result.items, money: o.result.money }, 0]], G),
       ],
     });
+    ping(ctx, env, t.from.id, 'tradeYes', t.id, MSG.tradeYes(u.name, lootLines(t.want.items, t.want.money)));
     return reply(req, { ...out, result: true }, { trade: parseTrade(await env.DB.prepare('SELECT * FROM trades WHERE id = ?').bind(t.id).first()) });
   }
 
@@ -1019,10 +1037,15 @@ async function handle(req, env) {
 }
 
 export default {
-  async fetch(req, env) {
+  // Напоминания по расписанию (кому — уже выбрал entry.js)
+  async remind(env, due) {
+    const { left } = await loadLimited(env);
+    await sendReminders(env, due, { knife: limitedCase(dayKey()).n.replace(`${LIMITED.name}: `, ''), left });
+  },
+  async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
     try {
-      return await handle(req, env);
+      return await handle(req, env, ctx);
     } catch (e) {
       const status = e.status || (e instanceof Error && !(e instanceof TypeError) && !(e instanceof ReferenceError) && /[а-яё]/i.test(e.message) ? 400 : 500);
       if (status === 500) console.error(e);
