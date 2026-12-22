@@ -1,23 +1,38 @@
 // Окно «Что нового» при входе: самый свежий непрочитанный анонс (config.js → NEWS), один раз, с бонусом за прочтение.
 // Закрыть можно как угодно (кнопка, крестик, «Назад») — анонс засчитывается и бонус приходит.
 
-import { account, claimNews, pendingNews } from '../../state/api.js';
+import { getItem, imgUrl } from '../../core/catalog.js';
+import { account, claimNews, findCase, pendingNews } from '../../state/api.js';
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
+import { crateArt } from './crate.js';
 import { avatar, nameHtml } from './player.js';
 import { esc, money, openModal, toast } from '../dom.js';
 
-// Карточка «тебе выдали…» от владельца (приходит через почту сервера, см. applyInbox → kind 'admin')
+// Карточка «тебе подарок» или письмо от владельца (приходит через почту сервера, см. applyInbox → kind 'admin').
+// Подарок-скин и подарок-кейс показываем картинкой, остальное — значком. Подписи «от кого» нет: так решил владелец.
+const CARD = { gift: ['Подарок', 'Забрать'], msg: ['Тебе письмо', 'Понятно'], news: ['Новости игры', 'Понятно'], info: ['Изменения', 'Понятно'] };
 export function showAdminCard(c) {
-  openModal(`<div class="wnew acard">
-    <div class="nhero"><span class="lim">От разработчика</span><div class="aico">${esc(c.icon || '🎁')}</div><h3>${esc(c.title)}</h3></div>
-    ${c.text ? `<p class="atext">${esc(c.text)}</p>` : ''}
+  const [tag, btn] = CARD[c.kind] || ['Новое', 'Понятно'];
+  const it = c.item && getItem(c.item.id), box = c.case && findCase(c.case);
+  // В письме первая строка — заголовок, если после неё есть что-то ещё (так же выглядит и сообщение бота)
+  const [head, ...rest] = c.text.trim().split('\n'), body = rest.join('\n').trim();
+  const title = c.title || (body ? head : ''), text = c.title || !body ? c.text : body;
+  const art = it ? `<div class="aart"><img src="${esc(imgUrl(it.img, 512))}" alt=""></div>` : box ? `<div class="aart">${crateArt(box)}</div>` : `<div class="aico">${esc(c.icon || '🎁')}</div>`;
+  const go = it ? 'inventory' : box ? 'case/' + box.id : '';
+  openModal(`<div class="wnew acard k-${esc(c.kind || 'info')}"${it ? ` style="--ac:var(--r${Math.min(4, it.r)})"` : ''}>
+    <div class="nhero"><span class="lim">${tag}</span>${art}${title ? `<h3>${esc(title)}</h3>` : ''}${c.sub ? `<p>${esc(c.sub)}</p>` : ''}</div>
+    ${text ? `<p class="atext${title ? '' : ' solo'}">${esc(text)}</p>` : ''}
     ${c.comment ? `<div class="acom"><i>💬</i><span>${esc(c.comment)}</span></div>` : ''}
-    <div class="nbtns one"><button class="btn" data-close>Круто</button></div>
-  </div>`, (box, close) => {
-    box.classList.add('newsbox');
+    <div class="nbtns${go ? '' : ' one'}">${go ? '<button class="btn ghost" data-close>Позже</button>' : ''}<button class="btn" ${go ? `data-to="${esc(go)}"` : 'data-close'}>${it ? 'В инвентарь' : box ? 'К кейсу' : btn}</button></div>
+  </div>`, (el, close) => {
+    el.classList.add('newsbox');
     document.getElementById('modal').classList.add('glass');
-    box.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) close(); });
+    if (c.kind === 'gift') sfx.coins?.();
+    el.addEventListener('click', (e) => {
+      const to = e.target.closest('[data-to]')?.dataset.to;
+      if (to) { close(); location.hash = to; } else if (e.target.closest('[data-close]')) close();
+    });
   }, { onClose: () => document.getElementById('modal').classList.remove('glass') });
 }
 

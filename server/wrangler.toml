@@ -7,3 +7,7 @@ compatibility_date = "2026-12-01"
 binding = "DB"
 database_name = "cs2-sim"
 database_id = "local"
+
+# Напоминания: 18:00–18:55 по Москве, каждые 5 минут по пачке (NOTIFY.batch). На Cloudflare задаётся отдельно, см. docs/SERVER.md
+[triggers]
+crons = ["*/5 15 * * *"]
