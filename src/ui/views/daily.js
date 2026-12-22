@@ -89,7 +89,10 @@ export function renderDaily(root) {
   };
   const draw = () => { if (spinning) return; drawFree(); drawCal(); drawGoal(); drawTimers(); };
 
+  let busy = false; // быстрый двойной тап не должен слать второй запрос
   root.addEventListener('click', async (e) => {
+    if (busy) return;
+    busy = true;
     try {
       if (e.target.closest('#calBtn')) {
         const r = await claimDaily();
@@ -101,7 +104,7 @@ export function renderDaily(root) {
       const gb = e.target.closest('[data-goal]');
       if (gb) { const r = await claimGoal(+gb.dataset.goal); sfx.coins(); toast(r.box ? `Кейс «${r.box}» твой` : `+${money(r.money)}`, 'gold'); }
       if (e.target.closest('#spin') && !spinning) await spin();
-    } catch (err) { sfx.error(); toast(err.message, 'bad'); }
+    } catch (err) { sfx.error(); toast(err.message, 'bad'); } finally { busy = false; }
   });
 
   async function spin() {

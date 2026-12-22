@@ -12,7 +12,7 @@ const TABS = [
   { id: 'best', name: 'Лучший дроп', col: 'best_price', fmt: money },
   { id: 'knives', name: 'Ножи', col: 'knives', fmt: (n) => `${n} ★` },
   { id: 'battles', name: 'Батлы', col: 'battles_won', fmt: (n) => `${n} побед` },
-  { id: 'elo', name: 'Рейтинг', col: 'elo', fmt: eloBadge },
+  { id: 'elo', name: 'Рейтинг', col: 'elo', fmt: (n) => (n ? eloBadge(n) : '<small class="mute">не играл</small>') },
 ];
 
 
@@ -47,7 +47,7 @@ export function renderTop(root, [tab = 'inv', who]) {
       <span class="tv">${t.fmt(r[t.col])}</span>
     </a>`).join('')}</div>` : '<div class="empty">Тут пока пусто. Будь первым!</div>';
     if (fr && rows.length < 2) el.insertAdjacentHTML('beforeend', '<div class="empty">Добавь друзей, и они появятся здесь.<br><a class="btn" href="#friends" style="margin-top:14px">Найти друзей</a></div>');
-    el.insertAdjacentHTML('beforeend', `<div class="tme">${me && me.v > 0 ? `Твоё место: <b>${me.place}</b> · ${t.fmt(me.v)}` : 'Тебя пока нет в этом топе'}</div>`);
+    el.insertAdjacentHTML('beforeend', `<div class="tme">${me && (fr || me.v > 0) ? `Твоё место: <b>${me.place}</b> · ${t.fmt(me.v)}` : 'Тебя пока нет в этом топе'}</div>`);
   }).catch((err) => { if (alive) el.innerHTML = `<div class="empty">${esc(err.message)}</div>`; });
 
   return () => { alive = false; };

@@ -9,14 +9,15 @@ import { battleCase, battleExpiresAt, leagueOf } from '../../core/battle.js';
 import { fillerItem } from '../../core/drop.js';
 import {
   battleEmote, battleHistory, battleLive, battleRating, battleRematch, deleteBattleSet, saveBattleSet,
-  battleBots, battleCost, battleCreate, battleGet, battleJoin, battleLeave, battleList, caseCost, customCases, souvenirPacks, isOnline, myBattleId, playerCard, settleBattle,
+  battleBots, battleCallFriend, battleCost, battleCreate, battleGet, battleJoin, battleLeave, battleList, caseCost, customCases, souvenirPacks, isOnline, myBattleId, playerCard, settleBattle,
 } from '../../state/api.js';
 import { getState } from '../../state/store.js';
 import { casePic } from '../components/crate.js';
 import { shareLink } from '../../platform/telegram.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
-import { $, confirmModal, esc, money, toast } from '../dom.js';
+import { pickFriend } from '../components/friendPick.js';
+import { $, closeModal, confirmModal, esc, money, toast } from '../dom.js';
 
 const MODE = { classic: 'Обычный', reverse: 'Наоборот' };
 const MODE_HINT = { classic: 'Кто выбил дороже всех, забирает все предметы', reverse: 'Забирает тот, кто выбил дешевле всех' };
@@ -126,7 +127,7 @@ function createView(el, friend = 0) {
   const pool = [...(ec ? [ec] : []), ...customCases(), ...souvenirPacks(), ...CASES];
   let query = '';
   el.innerHTML = `<div class="panel bnew">
-    ${friend ? '<div class="bcall" id="bcall">Вызов другу 1 на 1</div>' : ''}
+    ${friend ? '<div class="bcall" id="bcall">Вызов другу 1 на 1</div>' : '<button class="btn ghost wide bfriend" id="bfriend">Вызвать друга 1 на 1</button>'}
     <div class="bnrow" ${friend ? 'hidden' : ''}><span class="mute">Игроков</span><div class="seg" id="bsize">${BATTLE.sizes.map((n) => `<button data-n="${n}">${n === 2 ? '1 на 1' : `${n} игрока`}</button>`).join('')}</div></div>
     <div class="bnrow"><span class="mute">Режим</span><div class="seg" id="bmode">${BATTLE.modes.map((m) => `<button data-m="${m}">${MODE[m]}</button>`).join('')}</div></div>
     <p class="mute bhint" id="bhint"></p>
@@ -162,6 +163,7 @@ function createView(el, friend = 0) {
   };
 
   el.addEventListener('click', async (e) => {
+    if (e.target.closest('#bfriend')) return pickFriend({ title: 'Кого вызвать', action: 'Вызвать', onPick: (f) => { closeModal(); location.hash = 'battles/new/' + f.id; } });
     const st = e.target.closest('[data-set]');
     if (st) { draft.cases = getState().battleSets.find((s) => s.name === st.dataset.set)?.cases.slice() || []; sfx.click(); return draw(); }
     const un = e.target.closest('[data-unset]');
@@ -195,7 +197,7 @@ function createView(el, friend = 0) {
   draw();
   if (friend) playerCard(friend).then((p) => {
     const x = $('#bcall', el);
-    if (x) x.innerHTML = p.rel === 'friend' ? `${playerAvatar(p)}<div><small class="mute">Вызов 1 на 1</small><div class="nm">${nameHtml(p, 'span')}</div></div>` : 'Вызвать можно только друга';
+    if (x) x.innerHTML = p.rel === 'friend' ? `${playerAvatar(p)}<div><small class="mute">Вызов 1 на 1</small><div class="nm">${nameHtml(p, 'span')}</div></div><a class="btn ghost sm" href="#battles/new" style="margin-left:auto">Убрать</a>` : 'Вызвать можно только друга';
   }).catch(() => {});
 }
 
@@ -205,7 +207,7 @@ export function renderBattle(root, [id]) {
   if (!isOnline()) return offline(root);
   root.innerHTML = `<a class="back" href="#battles">← Все батлы</a><div id="room"><div class="empty">Загружаем батл…</div></div>`;
   const el = $('#room', root);
-  let b = null, alive = true, poll = 0, raf = 0, built = false, shownRound = -1, finished = false, revealed = false, live = 0, liveBusy = false, seen = 0, rematchId = null;
+  let b = null, alive = true, poll = 0, raf = 0, built = false, shownRound = -1, finished = false, revealed = false, live = 0, liveBusy = false, seen = 0, rematchId = null, picking = false;
 
   const load = async () => {
     try {
@@ -217,6 +219,7 @@ export function renderBattle(root, [id]) {
         const r = settleBattle(b);
         if (r?.refund) toast(`Батл отменён, вернули ${money(r.refund)}`);
       }
+      if (picking && b.status !== 'open') { picking = false; if (document.getElementById('fpk')) closeModal(); } // все собрались — окно выбора друга больше не нужно
       if (changed) { built = false; render(); }
       if (b.status !== 'open') { clearInterval(poll); startLive(); }
     } catch (err) {
@@ -457,8 +460,16 @@ export function renderBattle(root, [id]) {
       if (nb) { b = nb; built = false; render(); clearInterval(poll); startLive(); }
     }
     if (e.target.closest('#binvite')) {
-      const r = await shareLink(`https://t.me/${TELEGRAM_BOT}?startapp=b_${id}`, `Залетай ко мне в батл на ${money(b.cost)}`);
-      if (r === 'copied') toast('Ссылка скопирована');
+      picking = true;
+      pickFriend({
+        title: 'Позвать в батл',
+        skip: b.players.map((p) => p.id),
+        onPick: async (f) => !!(await run(() => battleCallFriend(id, f.id), () => toast(`${f.name} получит приглашение`, 'gold'))),
+        share: async () => {
+          const r = await shareLink(`https://t.me/${TELEGRAM_BOT}?startapp=b_${id}`, `Залетай ко мне в батл на ${money(b.cost)}`);
+          if (r === 'copied') toast('Ссылка скопирована');
+        },
+      });
     }
     if (e.target.closest('#bleave')) {
       if (!(await confirmModal(b.invite === me ? 'Отказаться от вызова?' : b.creator === me ? 'Отменить батл? Деньги вернутся.' : 'Выйти из комнаты? Деньги вернутся.', 'Да'))) return;

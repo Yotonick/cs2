@@ -30,8 +30,11 @@ const fmt = (n) => Math.floor(n).toLocaleString('ru-RU');
 const bar = (k) => `<div class="prog"><i style="width:${Math.max(0, Math.min(1, k)) * 100}%"></i></div>`;
 const dateRu = (d) => new Date(d + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 
+let busy = false; // быстрый двойной тап не должен слать второй запрос
 async function run(fn, ok) {
-  try { const r = await fn(); ok?.(r); return r; } catch (err) { sfx.error(); toast(err.message, 'bad'); return null; }
+  if (busy) return null;
+  busy = true;
+  try { const r = await fn(); ok?.(r); return r; } catch (err) { sfx.error(); toast(err.message, 'bad'); return null; } finally { busy = false; }
 }
 
 export function renderProfile(root, [tab = 'stats']) {

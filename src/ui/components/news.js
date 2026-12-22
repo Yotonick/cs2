@@ -40,7 +40,7 @@ export function showAdminCard(c) {
 export function showChallenge(p) {
   openModal(`<div class="wnew acard">
     <div class="nhero"><span class="lim">${p.accepted ? 'Вызов принят' : 'Вызов'}</span><div class="aico">⚔️</div><h3>${esc(p.from)}</h3></div>
-    <p class="atext">${p.accepted ? 'принял твой вызов. Батл уже идёт!' : `зовёт на батл 1 на 1. Кейсов: ${p.cases | 0}, вход ${money(p.cost)}. Победитель забирает всё.`}</p>
+    <p class="atext">${p.accepted ? 'принял твой вызов. Батл уже идёт!' : p.open ? `зовёт к себе в батл. Игроков: ${p.size | 0}, кейсов: ${p.cases | 0}, вход ${money(p.cost)}. Место займёт тот, кто зайдёт первым.` : `зовёт на батл 1 на 1. Кейсов: ${p.cases | 0}, вход ${money(p.cost)}. Победитель забирает всё.`}</p>
     <div class="nbtns"><button class="btn ghost" data-close>Позже</button><button class="btn" data-go>${p.accepted ? 'Смотреть' : 'К батлу'}</button></div>
   </div>`, (box, close) => {
     box.classList.add('newsbox');

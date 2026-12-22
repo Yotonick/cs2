@@ -307,6 +307,8 @@ export function battleCreate({ cases, size, mode, invite }) {
   return battleCall('/api/battles', { cases, size, mode, ...(invite ? { invite } : {}) });
 }
 export const battleJoin = (id) => battleCall(`/api/battles/${encodeURIComponent(id)}/join`);
+// Позвать друга в свою открытую комнату: карточка в игре и сообщение от бота
+export const battleCallFriend = (id, to) => req(`/api/battles/${encodeURIComponent(id)}/call`, { method: 'POST', body: { to: Number(to) } });
 export const battleBots = (id) => battleCall(`/api/battles/${encodeURIComponent(id)}/bots`);
 export const battleLeave = (id) => battleCall(`/api/battles/${encodeURIComponent(id)}/leave`);
 
