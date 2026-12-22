@@ -113,8 +113,13 @@ function settleProgress(s) {
 // Лимитка: сколько осталось сегодня. Знает только сервер; null — гость, лимитки нет
 let limitedInfo = null;
 // Счётчики за день и неделю только убывают/растут: если пришло число постарше, оставляем своё
-export function setLimited(x) { limitedInfo = x && Number.isInteger(x.left) ? { day: x.day, left: limitedInfo?.day === x.day ? Math.min(x.left, limitedInfo.left) : x.left } : null; }
-export const limitedLeft = () => (!limitedInfo ? null : limitedInfo.day === dayKey() ? limitedInfo.left : LIMITED.perDay);
+export function setLimited(x) {
+  const same = limitedInfo?.day === x?.day && limitedInfo?.perDay === x?.perDay; // партию могли увеличить посреди дня
+  limitedInfo = x && Number.isInteger(x.left) ? { ...x, left: same ? Math.min(x.left, limitedInfo.left) : x.left } : null;
+}
+// Правила партии: { perDay: всего, perHand: в одни руки, mine: сколько я уже открыл сегодня }
+export const limitedRules = () => ({ perDay: limitedInfo?.perDay ?? LIMITED.perDay, perHand: limitedInfo?.perHand ?? LIMITED.perHand, mine: getState().limited?.day === dayKey() ? getState().limited.n : 0 });
+export const limitedLeft = () => (!limitedInfo ? null : limitedInfo.day === dayKey() ? limitedInfo.left : limitedRules().perDay);
 // Общая цель недели: сколько открыли все вместе. Знает только сервер; null — гость
 let goalInfo = null;
 export function setGoal(x) { goalInfo = x && Number.isInteger(x.n) ? { week: x.week, n: goalInfo?.week === x.week ? Math.max(x.n, goalInfo.n) : x.n } : null; }
@@ -171,6 +176,8 @@ export async function openCase(caseId, count = 1, { free = false, ticket = false
   if (c.limited) {
     if (limitedLeft() === null) throw new Error('Лимитка открывается только в Telegram');
     if (ticket || limitedLeft() < count) throw new Error(limitedLeft() ? `Осталось только ${limitedLeft()}` : 'Лимитка на сегодня закончилась');
+    const { perHand, mine } = limitedRules();
+    if (mine + count > perHand) throw new Error(mine < perHand ? `Тебе осталось ${perHand - mine} на сегодня` : `Ты уже открыл свои ${perHand}, приходи завтра`);
   }
   const cost = free || ticket ? 0 : round2(caseCost(c) * count);
   if (getState().balance + 1e-9 < cost) throw new Error('Недостаточно средств');
@@ -191,6 +198,7 @@ export async function openCase(caseId, count = 1, { free = false, ticket = false
     s.stats.opened += count;
     if (s.goal.week !== weekKey()) s.goal = { week: weekKey(), n: 0, got: [] };
     s.goal.n += count;
+    if (c.limited) s.limited = { day: dayKey(), n: limitedRules().mine + count };
     s.stats.spent = round2(s.stats.spent + cost);
     addXp(s, 'case', cost);
     if (kind) s.pity[kind] = sum;
@@ -1541,8 +1549,9 @@ export async function setNick(nick) {
 export function adminMoney(amount) {
   amount = round2(+amount || 0);
   if (!amount || Math.abs(amount) > 100000) throw new Error('Сумма от -100000 до 100000');
+  const was = getState().balance;
   act((s) => { s.balance = round2(Math.max(0, s.balance + amount)); });
-  return getState().balance;
+  return { balance: getState().balance, delta: round2(getState().balance - was) }; // delta — сколько изменилось на деле (ниже нуля не уходим)
 }
 
 // Выдать скин: id из каталога, флоат внутри диапазона скина, паттерн 0–999, StatTrak — если бывает
@@ -1567,12 +1576,13 @@ export function adminTake(uid) {
   return inst;
 }
 
-// Подарить бесплатные открытия кейса
-export function adminCase(id, n) {
+// Подарить бесплатные открытия кейса; back — отмена: забрать, сколько ещё осталось
+export function adminCase(id, n, back = false) {
   n = Math.floor(+n);
   if (!(n >= 1 && n <= 50)) throw new Error('От 1 до 50 открытий');
   if (!customCase(id) && !getCase(id)) throw new Error('Кейс не найден');
-  act((s) => { s.cases[id] = (s.cases[id] || 0) + n; });
+  if (back && !getState().cases[id]) throw new Error('Игрок уже открыл этот кейс');
+  act((s) => { s.cases[id] = Math.max(0, (s.cases[id] || 0) + (back ? -n : n)); if (!s.cases[id]) delete s.cases[id]; });
   return { name: caseName(id), n };
 }
 

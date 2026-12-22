@@ -18,9 +18,10 @@ import { uid } from '../src/core/rng.js';
 import { botById, botProfiles, botsOnline, isBotId } from '../src/core/bots.js';
 import * as A from '../src/state/actions.js';
 import { cleanSettings, fresh, getState, migrate, useState } from '../src/state/store.js';
+import { adminNote, itemName } from '../src/core/adminNote.js';
 import { limitedCase } from '../src/core/custom.js';
 import { checkInitData } from './auth.js';
-import { MSG, botSend, h, notify, ownerText, pingStat, sendReminders } from './bot.js';
+import { MSG, botDelete, botSend, h, notify, ownerText, pingStat, sendReminders } from './bot.js';
 
 const ORIGINS = ['https://yotonick.github.io', 'http://localhost:5173', 'http://localhost:4173'];
 
@@ -109,11 +110,14 @@ const countStmt = (env, key, n, G) => env.DB.prepare(`INSERT INTO settings (key,
 
 // ---------- лимитка дня ----------
 
-// Счётчик партии лежит в settings: key = 'limited:<день>', value — сколько открыто
+// Счётчик партии лежит в settings: key = 'limited:<день>', value — сколько открыто.
+// Размер партии и сколько можно в одни руки владелец меняет в админке: key = 'limitcfg' (нет записи — числа из config.js)
 const limitKey = () => 'limited:' + dayKey();
 async function loadLimited(env) {
-  const r = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(limitKey()).first();
-  const x = { day: dayKey(), left: Math.max(0, LIMITED.perDay - (Number(r?.value) || 0)) };
+  const { results } = await env.DB.prepare(`SELECT key, value FROM settings WHERE key IN (?, 'limitcfg')`).bind(limitKey()).all();
+  const get = (k) => results.find((r) => r.key === k)?.value;
+  const { perDay, perHand } = { ...LIMITED, ...JSON.parse(get('limitcfg') || '{}') };
+  const x = { day: dayKey(), left: Math.max(0, perDay - (Number(get(limitKey())) || 0)), perDay, perHand };
   A.setLimited(x);
   return x;
 }
@@ -389,32 +393,10 @@ const lootLines = (items, money) => {
   return l;
 };
 
-const KIND_ACC = { frame: 'рамку', color: 'цвет ника', badge: 'значок', bg: 'фон профиля' };
-const KIND_NAME = { frame: 'рамка', color: 'цвет ника', badge: 'значок', bg: 'фон профиля' };
-const cosmoName = (kind, id) => (COSMO[{ frame: 'frames', color: 'colors', badge: 'badges', bg: 'bgs' }[kind]] || []).find((x) => x.id === id)?.n || id;
-
-// Что написать игроку о выдаче в админке → { icon, kind: gift | info, title, sub, item | case (что нарисовать на карточке) }
-function adminNote(b) {
-  const m = Math.abs(+b.amount || 0).toFixed(2);
-  const gift = (icon, title, sub, more) => ({ icon, kind: 'gift', title, sub, ...more }), info = (icon, title) => ({ icon, kind: 'info', title });
-  switch (b.act) {
-    case 'money': return +b.amount >= 0 ? gift('💰', `+$${m} на баланс`, 'Уже на счету. На какой кейс спустишь?') : info('💸', `С баланса списано $${m}`);
-    case 'grant': return gift('✨', `Открыли ${KIND_ACC[b.kind] || 'награду'} «${cosmoName(b.kind, b.id)}»`, 'Примерь в Профиле, на вкладке «Стиль».');
-    case 'revoke': return info('📦', `Больше нет: ${KIND_NAME[b.kind] || 'награда'} «${cosmoName(b.kind, b.id)}»`);
-    case 'tag': return gift('🏷', `Твой новый тег: ${String(b.text || '').trim().toUpperCase().slice(0, 8)}`, 'Теперь его видят все рядом с твоим ником.');
-    case 'untag': return info('🏷', `Тег ${String(b.text || '').toUpperCase()} снят`);
-    case 'item': return gift('🔫', b.itemName, 'Уже лежит в твоём инвентаре.', { item: b.inst });
-    case 'take': return info('📦', `Больше нет в инвентаре: ${b.itemName}`);
-    case 'case': return gift('📦', `Кейс «${b.caseName}»${b.n > 1 ? ` ×${Math.floor(b.n)}` : ''}`, 'Открывай бесплатно, он ждёт на своей странице.', { case: String(b.case) });
-    default: return info('✏️', b.nick ? `Твой ник теперь «${String(b.nick).trim()}»` : 'Твой ник снова как в Telegram');
-  }
-}
 const noteMsg = (n) => ({
   pic: n.kind === 'gift' ? 'gift' : '', button: n.kind === 'gift' ? '🎁 Смотреть подарок' : undefined,
   text: `${n.icon} <b>${h(n.title)}</b>${n.sub ? `\n\n${h(n.sub)}` : ''}${n.comment ? `\n\n<blockquote>💬 ${h(n.comment)}</blockquote>` : ''}`,
 });
-
-const itemName = (inst) => { const it = getItem(inst.id); return `${it.sv ? 'Сувенирный ' : inst.st ? 'StatTrak™ ' : ''}${it.n}${it.ph ? ` (${it.ph})` : ''}`; };
 
 // Кому уходит рассылка
 const GROUPS = {
@@ -478,9 +460,10 @@ async function handle(req, env, ctx) {
     if (!ACTS.has(fn)) throw new HttpError(400, 'Нет такого действия');
     const args = Array.isArray(b.args) ? b.args.slice(0, 5) : [];
     // Лимитка одна на всех: место в партии занимаем в той же транзакции, что и открытие
-    const lim = fn === 'openCase' && args[0] === 'x-limited' ? { key: limitKey(), n: 0 } : null;
+    const lim = fn === 'openCase' && args[0] === 'x-limited' ? { key: limitKey(), n: 0, perDay: 0 } : null;
     if (lim) {
-      const { left } = await loadLimited(env);
+      const { left, perDay } = await loadLimited(env);
+      lim.perDay = perDay;
       lim.n = Math.max(1, Math.min(5, args[1] | 0));
       if (left < lim.n) throw new HttpError(409, left ? `Осталось только ${left}` : 'Лимитка на сегодня закончилась');
     }
@@ -488,7 +471,7 @@ async function handle(req, env, ctx) {
     const out = await withState(env, u.id, () => A[fn](...args), {
       tag: fn,
       ...(lim ? {
-        cond: { sql: 'COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = ?), 0) + ? <= ?', binds: [lim.key, lim.n, LIMITED.perDay] },
+        cond: { sql: 'COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = ?), 0) + ? <= ?', binds: [lim.key, lim.n, lim.perDay] },
         condMsg: 'Не успел: лимитку уже разобрали',
       } : {}),
       // Редкие дропы — в общую ленту (от «Засекреченного», без наклеек)
@@ -887,6 +870,16 @@ async function handle(req, env, ctx) {
     }
 
     // Рассылка: клиент зовёт по кругу с after, пока не придёт next = null. dry — только посчитать получателей
+    // Лимитка дня: размер партии и сколько можно в одни руки. Действует сразу, и на сегодняшнюю партию тоже
+    if (path === '/api/admin/limit' && m === 'POST') {
+      const b = await body(req), perDay = Math.floor(+b.perDay), perHand = Math.floor(+b.perHand);
+      if (!(perDay >= 1 && perDay <= 10000)) throw new HttpError(400, 'Партия: от 1 до 10000');
+      if (!(perHand >= 1 && perHand <= perDay)) throw new HttpError(400, 'В одни руки: от 1 и не больше всей партии');
+      await env.DB.prepare(`INSERT INTO settings (key, value) VALUES ('limitcfg', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1`).bind(JSON.stringify({ perDay, perHand })).run();
+      shared = null;
+      return json(req, { limited: await loadLimited(env) });
+    }
+
     if (path === '/api/admin/broadcast' && m === 'POST') {
       const b = await body(req);
       const cond = Object.hasOwn(GROUPS, b.group) ? GROUPS[b.group] : null;
@@ -967,16 +960,19 @@ async function handle(req, env, ctx) {
         await env.DB.prepare('UPDATE users SET banned = ? WHERE id = ?').bind(b.act === 'ban' ? 1 : 0, id).run();
         return json(req, { user: await card() });
       }
+      // Отмена выдачи: b.back — обратное действие, nid и mid — карточка в почте и сообщение бота, которые надо убрать
+      const undo = b.act === 'undo', q = undo ? b.back || {} : b, quiet = undo || !!b.quiet;
       const fns = {
-        money: () => A.adminMoney(b.amount),
-        grant: () => A.adminGrant(String(b.kind), String(b.id), true),
-        revoke: () => A.adminGrant(String(b.kind), String(b.id), false),
-        tag: () => A.adminTag(b.text, b.color, { reserved: true }),
-        untag: () => A.adminTag(b.text, '', { remove: true }),
-        nick: () => A.adminNick(String(b.nick ?? '')),
-        item: () => { const r = A.adminItem(b.item); b.itemName = itemName(r.inst); b.inst = r.inst; return r; },
-        take: () => { const inst = A.adminTake(String(b.uid)); b.itemName = itemName(inst); return true; },
-        case: () => { const r = A.adminCase(String(b.case), b.n); b.caseName = r.name; return r; },
+        money: () => A.adminMoney(q.amount),
+        grant: () => A.adminGrant(String(q.kind), String(q.id), true),
+        revoke: () => A.adminGrant(String(q.kind), String(q.id), false),
+        tag: () => A.adminTag(q.text, q.color, { reserved: true }),
+        untag: () => A.adminTag(q.text, '', { remove: true }),
+        nick: () => A.adminNick(String(q.nick ?? '')),
+        item: () => { const r = A.adminItem(q.item); q.inst = r.inst; return r; },
+        take: () => { q.inst = A.adminTake(String(q.uid)); return true; },
+        case: () => { const r = A.adminCase(String(q.case), q.n); q.caseName = r.name; return r; },
+        uncase: () => A.adminCase(String(q.case), q.n, true),
       };
       const comment = String(b.comment || '').trim().slice(0, 300);
       // Просто написать игроку (без выдачи)
@@ -985,19 +981,23 @@ async function handle(req, env, ctx) {
         if (!text) throw new HttpError(400, 'Напиши текст сообщения');
         const note = { icon: '✉️', kind: 'msg', title: '', text };
         await inboxInsert(env, [[id, 'admin', note, 0]], '1').run();
-        const bot = await botSend(env, id, { pic: 'mail', text: ownerText(text) });
+        const bot = !!(await botSend(env, id, { pic: 'mail', text: ownerText(text) }));
         await pingStat(env, 'admin', bot ? 1 : 0, bot ? 0 : 1);
         return json(req, { bot, user: await card() });
       }
-      if (!fns[b.act]) throw new HttpError(400, 'Нет такого действия');
-      let note;
-      const out = await withState(env, id, fns[b.act], { skipInbox: true, tag: 'admin', extra: (G) => {
-        note = { ...adminNote(b), ...(comment ? { comment } : {}) }; // после действия: название скина известно только тогда
+      if (!Object.hasOwn(fns, q.act) || (q.act === 'uncase' && !undo)) throw new HttpError(400, 'Нет такого действия');
+      const nid = uid(); // метка карточки в почте: по ней отмена найдёт и уберёт её, если игрок ещё не видел
+      let note = null;
+      const out = await withState(env, id, fns[q.act], { skipInbox: true, tag: 'admin', extra: (G) => {
+        if (undo) return b.nid ? [env.DB.prepare(`DELETE FROM inbox WHERE user_id = ? AND kind = 'admin' AND json_extract(payload, '$.nid') = ? AND ${G}`).bind(id, String(b.nid))] : [];
+        if (quiet) return [];
+        note = { ...adminNote(q), ...(comment ? { comment } : {}), nid }; // после действия: название скина известно только тогда
         return [inboxInsert(env, [[id, 'admin', note, 0]], G)];
       } });
-      const bot = await botSend(env, id, noteMsg(note));
-      await pingStat(env, 'admin', bot ? 1 : 0, bot ? 0 : 1);
-      return json(req, { result: out.result, bot, user: await card() });
+      if (undo && b.mid) await botDelete(env, id, b.mid);
+      const mid = note ? await botSend(env, id, noteMsg(note)) : 0, bot = note ? !!mid : null; // null — выдали тихо
+      if (note) await pingStat(env, 'admin', bot ? 1 : 0, bot ? 0 : 1);
+      return json(req, { result: out.result, bot, undo: { nid, mid: Number(mid) || 0 }, user: await card() });
     }
   }
 
@@ -1069,8 +1069,8 @@ async function handle(req, env, ctx) {
 export default {
   // Напоминания по расписанию (кому — уже выбрал entry.js)
   async remind(env, due) {
-    const { left } = await loadLimited(env);
-    await sendReminders(env, due, { knife: limitedCase(dayKey()).n.replace(`${LIMITED.name}: `, ''), left });
+    const { left, perDay } = await loadLimited(env);
+    await sendReminders(env, due, { knife: limitedCase(dayKey()).n.replace(`${LIMITED.name}: `, ''), left, total: perDay });
   },
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });

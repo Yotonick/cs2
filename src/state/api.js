@@ -150,7 +150,8 @@ export const promoCreate = (p) => req('/api/promos', { method: 'POST', body: p }
 export const promoDelete = (hash) => req('/api/promos/' + encodeURIComponent(hash), { method: 'DELETE' });
 
 // Админка владельца: статистика, поиск игроков, выдача денег/косметики/тегов, ник, бан.
-// act: money {amount} | grant/revoke {kind,id} | tag {text,color} | untag {text} | nick {nick} | ban | unban
+// comment — слова от владельца, quiet — выдать молча. Ответ: { user, bot: написал ли бот (null — выдали молча), result, undo: { nid, mid } }
+// act: undo { back: обратное действие, nid, mid } | money {amount} | item {item} | take {uid} | case {case,n} | grant/revoke {kind,id} | tag {text,color} | untag {text} | nick {nick} | ban | unban
 export const adminStats = () => req('/api/admin/stats');
 export const adminUsers = (q = '') => req('/api/admin/users?q=' + encodeURIComponent(q));
 export const adminUser = (id) => req('/api/admin/user/' + Number(id));
@@ -168,6 +169,8 @@ async function liveCall(body) { const r = await req('/api/admin/live', body ? { 
 export const adminLive = () => liveCall();
 export const adminLiveStart = (b) => liveCall({ act: 'start', ...b });
 export const adminLiveStop = (id) => liveCall({ act: 'stop', id });
+// Лимитка: размер партии и сколько можно в одни руки → { day, left, perDay, perHand }
+export async function adminLimit(perDay, perHand) { const r = await req('/api/admin/limit', { method: 'POST', body: { perDay, perHand } }); gotLive(null, r.limited); return r.limited; }
 export const broadcastCount = async (group) => (await req('/api/admin/broadcast', { method: 'POST', body: { group, dry: true } })).n;
 // Рассылка идёт порциями; onStep(отправлено) — для полоски на экране. → { n: сколько игроков, bot: скольким написал бот }
 export async function broadcast(group, text, onStep) {

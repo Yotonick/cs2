@@ -1317,6 +1317,64 @@ a.trow,.plinks a{color:var(--ink)}
 .gwn em{display:block;height:4px;margin-top:5px;background:var(--act)}
 .gwho b{font-weight:600}
 
+/* админка: карточка игрока и окно «Выдать» */
+.agv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}
+.agv>b{grid-column:1/-1;font:600 15px var(--cond);text-transform:uppercase;color:var(--mute)}
+.agv .btn{flex-direction:column;gap:2px;padding:8px 2px;font-size:15px}
+.agv i{font-style:normal;font-size:20px;line-height:1.2}
+.alim{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center}
+.alim .prog{margin-top:8px}
+.alimf{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.alimf input{width:100%;min-width:0}
+@media(max-width:440px){.alimf{grid-template-columns:1fr 1fr}.alimf .btn{grid-column:1/-1}}
+.gv{text-align:left}
+.gv [hidden]{display:none!important}
+.gv input:not([type=checkbox]):not([type=range]){width:100%;min-width:0}
+.gvh{display:flex;align-items:center;gap:12px;margin-right:48px}
+.gvh>div{min-width:0;flex:1}.gvh .nm{display:flex;align-items:center;font:600 18px var(--cond)}
+.gvbal{font:600 18px var(--cond);color:var(--act)}
+.gvt{margin:14px 0}
+.gvtypes{display:flex;gap:6px;overflow-x:auto;margin:8px -2px 10px;padding:0 2px 4px;scrollbar-width:none}
+.gvtypes .chip{flex:0 0 auto}
+.gvsort{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}.gvsort>*{min-width:0;height:40px;font-size:14px}
+.gvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.gvscroll{max-height:42vh;overflow:auto;margin-top:8px;overscroll-behavior:contain}
+.gpk{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:8px 6px 10px;background:linear-gradient(180deg,#6b6e74,#4b4e55);border-bottom:4px solid var(--rc);color:var(--ink);text-align:center}
+.gpk img,.gpk .crate{height:58px;width:100%;object-fit:contain;background:none}
+.gpk .crate img{max-height:58px;width:auto;max-width:100%;margin:auto}
+.gpk small,.gpk b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.gpk b{font:600 13px var(--cond)}
+.gpk em{font-style:normal;font-size:12px;color:#d9f7e4}
+.gpk.on{outline:3px solid var(--act);outline-offset:-3px}
+.gvset{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:16px;margin-top:10px}
+.gvset .it img{height:110px}
+.gvw{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.gvw .chip{justify-content:center;padding:6px 2px}
+.gvset input[type=range]{width:100%;margin:14px 0 4px;padding:0;accent-color:var(--act);height:28px;background:none;border:0}
+.gvl{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:8px;margin-top:8px}
+.gvpat{display:flex;gap:6px}
+@media(max-width:520px){.gvset{grid-template-columns:1fr;gap:12px}.gvset #gpv{max-width:230px;margin:auto;width:100%}}
+.gvsign{display:grid;grid-template-columns:1fr 1fr}
+.gv .gvbig{margin:12px 0 6px;font:600 34px var(--cond);text-align:center}
+.gvwas{margin-top:12px;text-align:center;color:var(--mute)}.gvwas b{color:var(--ink)}
+.gvq{justify-content:center}
+.gvn{display:flex;align-items:center;gap:8px;margin-top:12px}.gvn .mute{flex:1}.gvn input{flex:0 0 64px;width:64px!important;text-align:center}
+.gvstyle{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-top:10px}
+.gst{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;padding:12px 4px 8px;min-height:92px;background:var(--panel4);border:2px solid var(--line2);color:var(--ink)}
+.gst.on{border-color:var(--act);background:var(--act-bg)}
+.gst:disabled{opacity:.45}
+.gsi{font-size:28px;line-height:1.3}.gsc{font:700 26px var(--cond)}.gst small{font-size:12px;line-height:1.2}
+.gsb{position:relative;display:block;width:80%;height:40px;overflow:hidden}
+#gsp{margin-top:4px}#gsp .nm{display:flex;align-items:center;justify-content:center}
+#gvf{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+#gvf .check{margin:10px 0}
+#gvd{margin:14px 0 0}.gvdone .btn{flex:0 0 auto}
+#gvd summary{cursor:pointer;color:var(--teal)}
+#gvp h4{margin:12px 0 6px}
+.gvcard{max-width:360px;background:rgba(38,42,52,.9);pointer-events:none}
+.tgp q{display:block;margin:0 14px 12px;padding:4px 10px;border-left:3px solid #5eb5f7;quotes:none;font-size:14px}
+.gvdone{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;background:var(--act-bg);border-left:4px solid var(--act)}
+
 /* компьютер: меню сжимается, чтобы не налезать на кнопки справа */
 @media(min-width:721px){.bar{gap:12px}nav button{padding:0 8px;font-size:15px}}
 @media(min-width:721px) and (max-width:1300px){.logo b{display:none}}
