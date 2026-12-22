@@ -1412,7 +1412,7 @@ export function applyInbox(entries) {
         notices.push({ text: title || p.text || '', kind: 'gold', card: { icon: p.icon, kind: p.kind || '', title, sub: p.sub || '', text: p.text || '', comment: p.comment || '', item: p.item || null, case: p.case || '' } });
       } else if (kind === 'challenge') {
         // Личный вызов друга (или ответ на него). Протухший не показываем
-        if (Date.now() < p.until) notices.push({ text: p.accepted ? `${p.from} принял твой вызов` : `${p.from} зовёт на батл 1 на 1`, kind: 'gold', battle: p });
+        if (Date.now() < p.until) notices.push({ text: p.accepted ? `${p.from} принял твой вызов` : p.open ? `${p.from} зовёт к себе в батл` : `${p.from} зовёт на батл 1 на 1`, kind: 'gold', battle: p });
       } else if (kind === 'battle') {
         // p = { id, cases, cost, mine: [inst…], won, items, pot }
         s.stats.opened += p.cases;

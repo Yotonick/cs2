@@ -514,13 +514,19 @@ async function handle(req, env, ctx) {
 
   if (path === '/api/top' && m === 'GET') {
     const col = { inv: 'inv_value', best: 'best_price', knives: 'knives', battles: 'battles_won', elo: 'elo' }[url.searchParams.get('by')] || 'inv_value';
-    // friends=1 — только я и мои друзья, без ботов
-    const fr = url.searchParams.get('friends') === '1', only = fr ? `AND (id = ?1 OR id IN (${FRIEND_IDS}))` : '';
+    const fr = url.searchParams.get('friends') === '1'; // только я и мои друзья, без ботов
+    if (fr) { // друзей показываем всех, даже с нулём: кто всё продал или ещё не играл, просто стоит ниже
+      const { results } = await env.DB.prepare(`SELECT id, name, nick, look, photo, rank, inv_value, best_price, best_item, knives, battles_won, CASE WHEN elo_games > 0 THEN elo ELSE 0 END AS elo FROM users
+        WHERE banned = 0 AND (id = ?1 OR id IN (${FRIEND_IDS})) ORDER BY ${col} DESC, name LIMIT ${FRIENDS.max + 1}`).bind(u.id).all();
+      const rows = results.map(pub).map((r) => ({ ...r, best_item: r.best_item ? JSON.parse(r.best_item) : null })).sort((a, b) => b[col] - a[col]);
+      const mine = rows.find((r) => r.id === u.id);
+      return json(req, { rows, me: mine ? { v: mine[col], place: rows.filter((r) => r[col] > mine[col]).length + 1 } : null });
+    }
     const { results } = await env.DB.prepare(`SELECT id, name, nick, look, photo, rank, inv_value, best_price, best_item, knives, battles_won, elo FROM users
-      WHERE ${col === 'elo' ? 'elo_games' : col} > 0 AND ?1 = ?1 ${only} ORDER BY ${col} DESC LIMIT ?2`).bind(u.id, LEADERBOARD.size).all();
-    const mine = await env.DB.prepare(`SELECT ${col === 'elo' ? 'CASE WHEN elo_games > 0 THEN elo ELSE 0 END' : col} AS v, (SELECT COUNT(*) FROM users WHERE ${col === 'elo' ? 'elo_games > 0 AND ' : ''}1 ${only} AND ${col} > (SELECT ${col} FROM users WHERE id = ?1)) + 1 AS place FROM users WHERE id = ?1`).bind(u.id).first();
+      WHERE ${col === 'elo' ? 'elo_games' : col} > 0 ORDER BY ${col} DESC LIMIT ?1`).bind(LEADERBOARD.size).all();
+    const mine = await env.DB.prepare(`SELECT ${col === 'elo' ? 'CASE WHEN elo_games > 0 THEN elo ELSE 0 END' : col} AS v, (SELECT COUNT(*) FROM users WHERE ${col === 'elo' ? 'elo_games > 0 AND ' : ''}${col} > (SELECT ${col} FROM users WHERE id = ?1)) + 1 AS place FROM users WHERE id = ?1`).bind(u.id).first();
     // Боты стоят в топе вместе с игроками (core/bots.js)
-    const bots = fr ? [] : botProfiles().filter((b) => b[col] > 0);
+    const bots = botProfiles().filter((b) => b[col] > 0);
     if (mine) mine.place += bots.filter((b) => b[col] > mine.v).length;
     const rows = results.map(pub).map((r) => ({ ...r, best_item: r.best_item ? JSON.parse(r.best_item) : null }))
       .concat(bots.map(({ showcase, opened, username, ...b }) => b))
@@ -699,7 +705,7 @@ async function handle(req, env, ctx) {
     if (to) ping(ctx, env, to, 'battle', u.id, MSG.battle(u.name, setup.cost, Math.round(BATTLE.inviteExpireMs / 3600000), id));
     return reply(req, out, { battle: await getBattle(env, id) });
   }
-  const bm = path.match(/^\/api\/battles\/([\w-]+)(?:\/(join|bots|leave))?$/);
+  const bm = path.match(/^\/api\/battles\/([\w-]+)(?:\/(join|bots|leave|call))?$/);
   if (bm) {
     let b = await getBattle(env, bm[1]);
     if (!b) throw new HttpError(404, 'Батл не найден');
@@ -716,6 +722,18 @@ async function handle(req, env, ctx) {
     const save = (f, guard = '1') => env.DB.prepare(`UPDATE battles SET players = ?, status = ?, start_at = ?, result = ? WHERE id = ? AND players = ? AND status = 'open' AND ${guard}`)
       .bind(JSON.stringify(f.players), f.status, f.startAt, f.result && JSON.stringify(f.result), b.id, oldPlayers);
 
+    if (act === 'call') { // позвать друга в обычную комнату; место за ним не держим
+      const to = Number((await body(req)).to);
+      if (!inRoom || b.invite) throw new HttpError(403, 'Звать можно только в свою открытую комнату');
+      if (b.players.some((p) => p.id === to)) throw new HttpError(409, 'Он уже в комнате');
+      if ((await relation(env, u.id, to)) !== 'friend') throw new HttpError(403, 'Позвать можно только друга');
+      const now = Date.now();
+      const r = await env.DB.prepare(`INSERT INTO pings (user_id, kind, ref, t) VALUES (?1, 'call', ?2, ?3) ON CONFLICT(user_id, kind, ref) DO UPDATE SET t = ?3 WHERE t <= ?3 - ?4`).bind(to, b.id, now, BATTLE.callGapMs).run();
+      if (!r.meta.changes) throw new HttpError(409, 'Его уже позвали, подожди пару минут');
+      await inboxInsert(env, [[to, 'challenge', { battle: b.id, from: u.name, open: true, size: b.size, cost: b.cost, cases: b.cases.length, until: battleExpiresAt(b) }, 0]], '1').run();
+      ping(ctx, env, to, 'battle', u.id, MSG.call(u.name, b.cost, b.size, b.id));
+      return json(req, { ok: true });
+    }
     if (act === 'join') {
       if (inRoom) return json(req, { battle: b });
       if (b.invite && b.invite !== u.id) throw new HttpError(403, 'Это личный вызов, войти может только приглашённый');

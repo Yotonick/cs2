@@ -21,6 +21,7 @@ const ICON = {
   top: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v3M8 21h8M9 21l1-4h4l1 4"/>',
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>',
   admin: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  friends: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.500-6s6 2 6.500 6"/><path d="M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500c2 .8 3.200 2.700 3.500 5.500"/>',
   more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   gift: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.5S10 7 12 7zM12 7c1.5-3 5-3.5 5-1.5S14 7 12 7z"/>',
   sndOn: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
@@ -34,6 +35,7 @@ export const NAV = [
   { hash: 'inventory', label: 'Инвентарь' },
   { hash: 'battles', label: 'Батлы' },
   { hash: 'craft', label: 'Крафт' },
+  { hash: 'friends', label: 'Друзья', more: true, phone: true }, // на компьютере — в Профиле, в меню нет места
   { hash: 'market', label: 'Рынок', more: true },
   { hash: 'top', label: 'Топ', more: true },
   { hash: 'trade', label: 'Обмен', more: true },
@@ -46,7 +48,7 @@ export const NAV = [
 export function renderHeader() {
   $('#header').innerHTML = `<div class="bar">
     <a class="logo" href="#cases"><i></i>${esc(GAME_NAME.split(' ')[0])} <b>${esc(GAME_NAME.split(' ').slice(1).join(' '))}</b></a>
-    <nav>${NAV.map((n) => `<button data-nav="${n.hash}" class="${n.more ? 'deskonly' : ''}">${svg(n.hash)}<span>${n.label}</span></button>`).join('')}<button class="navmore" id="navMore">${svg('more')}<span>Ещё</span></button></nav>
+    <nav>${NAV.filter((n) => !n.phone).map((n) => `<button data-nav="${n.hash}" class="${n.more ? 'deskonly' : ''}">${svg(n.hash)}<span>${n.label}</span></button>`).join('')}<button class="navmore" id="navMore">${svg('more')}<span>Ещё</span></button></nav>
     <div class="wallet">
       <button class="iconbtn" id="soundBtn" title="Звук"></button>
       <button class="rankbtn" id="rankBtn" title="Ранг и задания"></button>
@@ -92,7 +94,7 @@ export function setActiveNav(hash) {
 
 // Меню «Ещё» на телефоне
 function openMore() {
-  openModal(`<h3>Ещё</h3><div class="morenav">${NAV.filter((n) => n.more).concat(isOwner() ? [{ hash: 'admin', label: 'Админка' }] : []).map((n) => `<button data-go="${n.hash}">${svg(n.hash)}${n.label}</button>`).join('')}</div>`,
+  openModal(`<h3>Ещё</h3><div class="morenav">${NAV.filter((n) => n.more).concat(isOwner() ? [{ hash: 'admin', label: 'Админка' }] : []).map((n) => `<button data-go="${n.hash}">${svg(n.hash)}${n.label}${n.hash === 'friends' && friendReq() ? ` <b class="mcnt">${friendReq()}</b>` : ''}</button>`).join('')}</div>`,
     (box, close) => box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-go]');
       if (b) { close(); location.hash = b.dataset.go; }

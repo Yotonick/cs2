@@ -66,7 +66,9 @@ function route(keep = false) {
   cleanup?.();
   if (name !== 'player') beforePlayer = location.hash.slice(1) || 'cases';
   closeModal();
-  const root = document.getElementById('app');
+  // Каждый экран получает новый элемент: обработчики прошлого экрана уходят вместе с ним и не срабатывают второй раз
+  const root = document.createElement('div');
+  document.getElementById('app').replaceChildren(root);
   cleanup = view(root, params.map(decodeURIComponent)) || null;
   setActiveNav(PARENT[name] || name);
   setBackButton(!!ROUTES[name] && name !== 'cases');
