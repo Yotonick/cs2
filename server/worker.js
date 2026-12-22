@@ -404,7 +404,74 @@ const GROUPS = {
   new: 'created > ?1 - 604800000',
   sleep: 'updated < ?1 - 604800000',
   top: 'id IN (SELECT id FROM users ORDER BY inv_value DESC LIMIT 10)',
+  online: 'updated > ?1 - 300000',
 };
+const BULK = 5; // раздача: игроков за один запрос (у каждого читаем и пишем всё состояние, это дорого)
+const USER_SORT = { seen: 'u.updated', bal: 'balance', inv: 'u.inv_value', opened: 'u.opened', new: 'u.created' };
+
+// ---------- выдача из админки, журнал и отмена ----------
+
+// Действия над состоянием игрока. Каждое кладёт в q.back обратное действие (или null, если отменять нечего): его хранит журнал
+const adminFns = (q) => ({
+  money: () => { const r = A.adminMoney(q.amount); q.back = r.delta ? { act: 'money', amount: -r.delta } : null; return r; },
+  grant: () => { q.back = A.adminGrant(String(q.kind), String(q.id), true) ? { act: 'revoke', kind: q.kind, id: q.id } : null; return true; },
+  revoke: () => { q.back = A.adminGrant(String(q.kind), String(q.id), false) ? { act: 'grant', kind: q.kind, id: q.id } : null; return true; },
+  tag: () => { const was = A.adminTag(q.text, q.color, { reserved: true }); q.back = was ? { act: 'tag', ...was } : { act: 'untag', text: q.text }; return true; },
+  untag: () => { const was = A.adminTag(q.text, '', { remove: true }); q.back = was && { act: 'tag', ...was }; return true; },
+  nick: () => { const was = getState().cosmo.nick; q.back = { act: 'nick', nick: was }; return A.adminNick(String(q.nick ?? '')); },
+  item: () => { const r = A.adminItem(q.item); q.inst = r.inst; q.back = { act: 'take', uid: r.inst.uid }; return r; },
+  take: () => { q.inst = A.adminTake(String(q.uid)); q.back = { act: 'put', inst: q.inst }; return true; },
+  case: () => { const r = A.adminCase(String(q.case), q.n); q.caseName = r.name; q.back = { act: 'uncase', case: q.case, n: r.n }; return r; },
+});
+const undoFns = (q) => ({ ...adminFns(q), put: () => A.adminPut(q.inst), uncase: () => A.adminCase(String(q.case), q.n, true) });
+
+const logStmt = (env, x, G = '1') => env.DB.prepare(`INSERT INTO adminlog (nid, t, user_id, icon, title, comment, quiet, back, batch) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE ${G}`)
+  .bind(x.nid || uid(), Date.now(), x.user, x.icon, x.title, x.comment || '', x.quiet ? 1 : 0, x.back ? JSON.stringify(x.back) : '', x.batch || '');
+const firstLine = (t) => { const l = t.split('\n')[0].trim(); return l.length > 80 ? l.slice(0, 79) + '…' : l; };
+
+// Выдать (или забрать) одному игроку: состояние, карточка в почту и запись в журнал — одной транзакцией. Сообщение бота — отдельно, sendNote
+// nid — метка выдачи: по ней работает отмена, а повтор той же раздачи (batch) не выдаёт второй раз
+async function giveTo(env, id, b, { comment, quiet, batch = '' }) {
+  const q = { ...b }, fns = adminFns(q);
+  if (!Object.hasOwn(fns, q.act)) throw new HttpError(400, 'Нет такого действия');
+  const nid = batch ? `${batch}-${id}` : uid();
+  let note;
+  const out = await withState(env, id, fns[q.act], {
+    skipInbox: true, tag: 'admin',
+    ...(batch ? { cond: { sql: 'NOT EXISTS (SELECT 1 FROM adminlog WHERE nid = ?)', binds: [nid] }, condMsg: 'Уже выдано' } : {}),
+    extra: (G) => {
+      note = { ...adminNote(q), ...(comment ? { comment } : {}), nid }; // после действия: название скина известно только тогда
+      return [logStmt(env, { nid, user: id, icon: note.icon, title: note.title, comment, quiet, back: q.back, batch }, G), ...(quiet ? [] : [inboxInsert(env, [[id, 'admin', note, 0]], G)])];
+    },
+  });
+  return { result: out.result, nid, note: quiet ? null : note, can: !!q.back };
+}
+
+// Сообщение бота о выдаче; его номер запоминаем в журнале, чтобы отмена могла его убрать. → дошло ли (null — выдали молча)
+async function sendNote(env, id, { note, nid }) {
+  if (!note) return null;
+  const mid = await botSend(env, id, noteMsg(note));
+  if (Number(mid) > 1) await env.DB.prepare('UPDATE adminlog SET mid = ? WHERE nid = ?').bind(Number(mid), nid).run();
+  return !!mid;
+}
+
+// Отменить запись журнала: обратное действие, убрать непрочитанную карточку и сообщение бота
+async function undoRow(env, row) {
+  if (!row) throw new HttpError(404, 'Такой выдачи нет в журнале');
+  if (row.undone) throw new HttpError(409, 'Уже отменено');
+  if (!row.back) throw new HttpError(400, 'Это отменить нельзя');
+  const q = JSON.parse(row.back);
+  await withState(env, row.user_id, undoFns(q)[q.act], {
+    skipInbox: true, tag: 'admin',
+    cond: { sql: '(SELECT undone FROM adminlog WHERE nid = ?) = 0', binds: [row.nid] }, condMsg: 'Уже отменено',
+    extra: (G) => [
+      env.DB.prepare(`DELETE FROM inbox WHERE user_id = ? AND kind = 'admin' AND json_extract(payload, '$.nid') = ? AND ${G}`).bind(row.user_id, row.nid),
+      env.DB.prepare(`UPDATE adminlog SET undone = ? WHERE nid = ? AND ${G}`).bind(Date.now(), row.nid),
+    ],
+  });
+  if (row.mid) await botDelete(env, row.user_id, row.mid);
+}
+
 const BATCH = 18; // игроков за один запрос: у Cloudflare ограничено число обращений наружу
 
 // Сумма слива по видам: сохранённое в состоянии + мини-игры за всё время
@@ -798,7 +865,7 @@ async function handle(req, env, ctx) {
     if (!p) return reply(req, await withState(env, u.id, () => A.redeemPromo(code), { tag: 'promo' }));
     if (p.until && Date.now() > p.until) throw new HttpError(409, 'Промокод истёк');
     if (p.max_uses && p.uses >= p.max_uses) throw new HttpError(409, 'Промокод уже закончился');
-    const out = await withState(env, u.id, () => A.grantPromo(h, p.money), {
+    const out = await withState(env, u.id, () => A.grantPromo(h, p.money, p.gift ? JSON.parse(p.gift) : null), {
       tag: 'promo',
       cond: { sql: '(SELECT max_uses = 0 OR uses < max_uses FROM promos WHERE hash = ?) = 1', binds: [h] },
       condMsg: 'Промокод уже закончился',
@@ -817,13 +884,16 @@ async function handle(req, env, ctx) {
       const b = await body(req);
       const code = A.promoCode(b.code);
       if (!/^[A-ZА-ЯЁ0-9_-]{3,24}$/.test(code)) throw new HttpError(400, 'Код: 3–24 символа, буквы, цифры, _ и -');
-      const money = money2(b.money);
-      if (!(money >= 0.01 && money <= 1000)) throw new HttpError(400, 'Сумма от $0.01 до $1000');
+      // Награда — деньги или подарок: скин либо открытия кейса
+      let gift = null;
+      if (b.gift) { try { gift = A.checkGift(b.gift); } catch (e) { throw new HttpError(400, e.message); } }
+      const money = gift ? 0 : money2(b.money);
+      if (!gift && !(money >= 0.01 && money <= 1000)) throw new HttpError(400, 'Сумма от $0.01 до $1000');
       const days = Math.max(0, Math.min(365, Math.floor(+b.days || 0)));
       const uses = Math.max(0, Math.min(100000, Math.floor(+b.uses || 0)));
       const h = await A.promoHash(code);
-      const r = await env.DB.prepare('INSERT INTO promos (hash, code, money, until, max_uses, uses, created) VALUES (?, ?, ?, ?, ?, 0, ?) ON CONFLICT(hash) DO NOTHING')
-        .bind(h, code, money, days ? Date.now() + days * 86400000 : 0, uses, Date.now()).run();
+      const r = await env.DB.prepare('INSERT INTO promos (hash, code, money, until, max_uses, uses, created, gift) VALUES (?, ?, ?, ?, ?, 0, ?, ?) ON CONFLICT(hash) DO NOTHING')
+        .bind(h, code, money, days ? Date.now() + days * 86400000 : 0, uses, Date.now(), gift ? JSON.stringify(gift) : '').run();
       if (!r.meta.changes) throw new HttpError(409, 'Такой промокод уже есть');
       return json(req, { ok: true });
     }
@@ -852,10 +922,61 @@ async function handle(req, env, ctx) {
       const like = q.replace(/[%_\\]/g, (c) => '\\' + c);
       const where = !q ? '1' : /^\d+$/.test(q) ? 'id = ?1' : `(username LIKE ?1 ESCAPE '\\' OR name LIKE ?2 ESCAPE '\\' OR nick LIKE ?2 ESCAPE '\\')`;
       const binds = !q ? [] : /^\d+$/.test(q) ? [Number(q)] : [like + '%', '%' + like + '%'];
-      const { results } = await env.DB.prepare(`SELECT id, name, nick, look, username, photo, rank, inv_value, opened, banned, updated FROM users
-        WHERE ${where} ORDER BY updated DESC LIMIT 30`).bind(...binds).all();
-      return json(req, { rows: results.map((r) => ({ ...pub(r), tgName: r.name })) });
+      // group — фильтр (как в рассылке), sort — порядок, page — по 30 игроков; у каждого баланс из состояния
+      const g = url.searchParams.get('group'), cond = Object.hasOwn(GROUPS, g) ? GROUPS[g] : '1', by = url.searchParams.get('sort');
+      const sort = Object.hasOwn(USER_SORT, by) ? USER_SORT[by] : USER_SORT.seen, page = Math.max(0, Math.floor(+url.searchParams.get('page') || 0));
+      const pick = `SELECT id FROM users WHERE ?3 > 0 AND ${where} AND ${cond.replaceAll('?1', '?3')}`, args = [binds[0] ?? 0, binds[1] ?? 0, Date.now()];
+      const { results } = await env.DB.prepare(`SELECT u.id, u.name, u.nick, u.look, u.username, u.photo, u.rank, u.inv_value, u.opened, u.banned, u.updated, json_extract(s.state, '$.balance') AS balance
+        FROM users u LEFT JOIN states s ON s.id = u.id WHERE ?1 = ?1 AND ?2 = ?2 AND u.id IN (${pick}) ORDER BY ${sort} DESC, u.id LIMIT 30 OFFSET ${page * 30}`).bind(...args).all();
+      const total = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM users WHERE ?1 = ?1 AND ?2 = ?2 AND id IN (${pick})`).bind(...args).first()).n;
+      return json(req, { total, rows: results.map((r) => ({ ...pub(r), tgName: r.name })) });
     }
+
+    // Раздача: одно и то же группе (to: 'all') или выбранным (to: [id…]). Идёт порциями: клиент повторяет запрос с after = next.
+    // batch — метка раздачи: если ответ потерялся, повтор той же порции никому не выдаст второй раз
+    if (path === '/api/admin/give' && m === 'POST') {
+      const b = await body(req), g = b.give || {};
+      const ids = Array.isArray(b.to) ? b.to.map(Number).filter(Number.isSafeInteger).slice(0, 500) : null;
+      const cond = ids ? 'id IN (SELECT value FROM json_each(?2))' : Object.hasOwn(GROUPS, b.to) ? `${GROUPS[b.to]} AND ?2 = ?2` : null;
+      if (!cond) throw new HttpError(400, 'Нет такой группы');
+      const where = `banned = 0 AND ?1 > 0 AND ${cond} AND id IN (SELECT id FROM states)`, args = [Number(b.at) || Date.now(), JSON.stringify(ids || [])];
+      if (b.dry) return json(req, { n: (await env.DB.prepare(`SELECT COUNT(*) AS n FROM users WHERE ${where}`).bind(...args).first()).n });
+      if (!['money', 'item', 'case', 'grant', 'tag'].includes(g.act) || (g.act === 'money' && !(+g.amount > 0))) throw new HttpError(400, 'Так раздать нельзя');
+      if (!/^[a-z0-9]{8,24}$/.test(b.batch || '')) throw new HttpError(400, 'Нет метки раздачи');
+      const comment = String(b.comment || '').trim().slice(0, 300), quiet = !!b.quiet;
+      const { results } = await env.DB.prepare(`SELECT id, name, nick FROM users WHERE ${where} AND id > ?3 ORDER BY id LIMIT ${BULK}`).bind(...args, Number(b.after) || 0).all();
+      const done = [], fail = [];
+      let again = 0;
+      for (const r of results) {
+        try { done.push([r.id, await giveTo(env, r.id, g, { comment, quiet, batch: b.batch })]); } catch (e) {
+          if (e.message === 'Уже выдано') again++; else fail.push({ name: r.nick || r.name, error: e.message });
+        }
+      }
+      const sent = await Promise.all(done.map(([id, x]) => sendNote(env, id, x).catch(() => false)));
+      const bot = sent.filter(Boolean).length;
+      if (!quiet && done.length) await pingStat(env, 'admin', bot, done.length - bot);
+      return json(req, { next: results.length === BULK ? results.at(-1).id : null, n: done.length + again, bot, fail });
+    }
+
+    // Отменить всю раздачу, тоже порциями. Кто уже продал или открыл — попадает в fail
+    if (path === '/api/admin/undo' && m === 'POST') {
+      const b = await body(req);
+      const { results } = await env.DB.prepare(`SELECT l.*, u.name, u.nick FROM adminlog l JOIN users u ON u.id = l.user_id WHERE l.batch = ?1 AND l.batch != '' AND l.undone = 0 AND l.nid > ?2 ORDER BY l.nid LIMIT ${BULK}`).bind(String(b.batch || ''), String(b.after || '')).all();
+      const fail = [];
+      let n = 0;
+      for (const r of results) { try { await undoRow(env, r); n++; } catch (e) { fail.push({ name: r.nick || r.name, error: e.message }); } }
+      return json(req, { next: results.length === BULK ? results.at(-1).nid : null, n, fail });
+    }
+
+    // Журнал: кому, что и когда. Раздача — одной строкой (n — скольким, un — у скольких отменено). ?user=<id> — только этот игрок
+    if (path === '/api/admin/log' && m === 'GET') {
+      const user = Number(url.searchParams.get('user')) || 0, before = Number(url.searchParams.get('before')) || Date.now() + 1e6;
+      const { results } = await env.DB.prepare(`SELECT l.nid, l.batch, MAX(l.t) AS t, l.icon, l.title, l.comment, l.quiet, l.back != '' AS can, COUNT(*) AS n, SUM(l.undone > 0) AS un, l.user_id, u.name, u.nick, u.look, u.photo
+        FROM adminlog l LEFT JOIN users u ON u.id = l.user_id WHERE ?1 = 0 OR l.user_id = ?1
+        GROUP BY CASE WHEN l.batch != '' AND ?1 = 0 THEN l.batch ELSE l.nid END HAVING MAX(l.t) < ?2 ORDER BY t DESC LIMIT 31`).bind(user, before).all();
+      return json(req, { more: results.length > 30, rows: results.slice(0, 30).map(({ name, nick, look, photo, user_id, ...r }) => ({ ...r, user: user_id ? pub({ id: user_id, name: name || '?', nick: nick || '', look: look || '{}', photo: photo || '' }) : null })) });
+    }
+
     // Ивенты: список, запуск, остановка
     if (path === '/api/admin/live') {
       if (m === 'POST') {
@@ -892,6 +1013,7 @@ async function handle(req, env, ctx) {
       const { results } = await env.DB.prepare(`SELECT id FROM users WHERE ${where} AND id > ?2 ORDER BY id LIMIT ${BATCH}`).bind(at, Number(b.after) || 0).all();
       if (!results.length) return json(req, { next: null, n: 0, bot: 0 });
       const note = { icon: '📣', kind: 'news', title: '', text };
+      if (!Number(b.after)) await logStmt(env, { user: 0, icon: '📣', title: `Рассылка: ${firstLine(text)}` }).run();
       await env.DB.prepare(`INSERT INTO inbox (user_id, kind, payload, avail_at, created) SELECT id, 'admin', ?1, 0, ?2 FROM users WHERE id IN (${results.map((r) => Number(r.id)).join(',')})`)
         .bind(JSON.stringify(note), Date.now()).run();
       const sent = await Promise.all(results.map((r) => botSend(env, r.id, { pic: 'news', text: ownerText(text) })));
@@ -957,47 +1079,29 @@ async function handle(req, env, ctx) {
       const b = await body(req);
       if (b.act === 'ban' || b.act === 'unban') {
         if (isOwner(env, id)) throw new HttpError(400, 'Себя забанить нельзя');
-        await env.DB.prepare('UPDATE users SET banned = ? WHERE id = ?').bind(b.act === 'ban' ? 1 : 0, id).run();
+        await env.DB.batch([env.DB.prepare('UPDATE users SET banned = ? WHERE id = ?').bind(b.act === 'ban' ? 1 : 0, id),
+          logStmt(env, { user: id, icon: '⛔', title: b.act === 'ban' ? 'Заблокирован' : 'Разблокирован', quiet: true })]);
         return json(req, { user: await card() });
       }
-      // Отмена выдачи: b.back — обратное действие, nid и mid — карточка в почте и сообщение бота, которые надо убрать
-      const undo = b.act === 'undo', q = undo ? b.back || {} : b, quiet = undo || !!b.quiet;
-      const fns = {
-        money: () => A.adminMoney(q.amount),
-        grant: () => A.adminGrant(String(q.kind), String(q.id), true),
-        revoke: () => A.adminGrant(String(q.kind), String(q.id), false),
-        tag: () => A.adminTag(q.text, q.color, { reserved: true }),
-        untag: () => A.adminTag(q.text, '', { remove: true }),
-        nick: () => A.adminNick(String(q.nick ?? '')),
-        item: () => { const r = A.adminItem(q.item); q.inst = r.inst; return r; },
-        take: () => { q.inst = A.adminTake(String(q.uid)); return true; },
-        case: () => { const r = A.adminCase(String(q.case), q.n); q.caseName = r.name; return r; },
-        uncase: () => A.adminCase(String(q.case), q.n, true),
-      };
       const comment = String(b.comment || '').trim().slice(0, 300);
       // Просто написать игроку (без выдачи)
       if (b.act === 'msg') {
         const text = String(b.text || '').trim().slice(0, 1000);
         if (!text) throw new HttpError(400, 'Напиши текст сообщения');
         const note = { icon: '✉️', kind: 'msg', title: '', text };
-        await inboxInsert(env, [[id, 'admin', note, 0]], '1').run();
+        await env.DB.batch([inboxInsert(env, [[id, 'admin', note, 0]], '1'), logStmt(env, { user: id, icon: '✉️', title: `Письмо: ${firstLine(text)}` })]);
         const bot = !!(await botSend(env, id, { pic: 'mail', text: ownerText(text) }));
         await pingStat(env, 'admin', bot ? 1 : 0, bot ? 0 : 1);
         return json(req, { bot, user: await card() });
       }
-      if (!Object.hasOwn(fns, q.act) || (q.act === 'uncase' && !undo)) throw new HttpError(400, 'Нет такого действия');
-      const nid = uid(); // метка карточки в почте: по ней отмена найдёт и уберёт её, если игрок ещё не видел
-      let note = null;
-      const out = await withState(env, id, fns[q.act], { skipInbox: true, tag: 'admin', extra: (G) => {
-        if (undo) return b.nid ? [env.DB.prepare(`DELETE FROM inbox WHERE user_id = ? AND kind = 'admin' AND json_extract(payload, '$.nid') = ? AND ${G}`).bind(id, String(b.nid))] : [];
-        if (quiet) return [];
-        note = { ...adminNote(q), ...(comment ? { comment } : {}), nid }; // после действия: название скина известно только тогда
-        return [inboxInsert(env, [[id, 'admin', note, 0]], G)];
-      } });
-      if (undo && b.mid) await botDelete(env, id, b.mid);
-      const mid = note ? await botSend(env, id, noteMsg(note)) : 0, bot = note ? !!mid : null; // null — выдали тихо
-      if (note) await pingStat(env, 'admin', bot ? 1 : 0, bot ? 0 : 1);
-      return json(req, { result: out.result, bot, undo: { nid, mid: Number(mid) || 0 }, user: await card() });
+      if (b.act === 'undo') {
+        await undoRow(env, await env.DB.prepare('SELECT * FROM adminlog WHERE nid = ? AND user_id = ?').bind(String(b.nid || ''), id).first());
+        return json(req, { user: await card() });
+      }
+      const g = await giveTo(env, id, b, { comment, quiet: !!b.quiet });
+      const bot = await sendNote(env, id, g);
+      if (bot !== null) await pingStat(env, 'admin', bot ? 1 : 0, bot ? 0 : 1);
+      return json(req, { result: g.result, bot, undo: { nid: g.nid, can: g.can }, user: await card() });
     }
   }
 

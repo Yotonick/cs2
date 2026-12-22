@@ -13,6 +13,7 @@ import { coinflip as flip, crashMult, crashPoint, mineHit, mineLayout, minesMult
 import { CAPSULES, CASES, ITEMS, collectionItems, getCase, getItem, itemCase, slotOf, slotSides, wearRange } from '../core/catalog.js';
 import { isLuckyDrop, pityKind, pityLeft, pityNext } from '../core/pity.js';
 import { BATTLE, FAV_CASES_MAX, LIMITED } from '../config.js';
+import { adminNote } from '../core/adminNote.js';
 import { battleCase } from '../core/battle.js';
 import { instanceFromSeed, instanceInWear, rollCase, rollLucky } from '../core/drop.js';
 import { caseMultHistory, caseStatus, itemMultHistory, listingSeeds, lotChance, marketAt, orderChance, recentEvents, tickOf } from '../core/market.js';
@@ -1260,13 +1261,17 @@ export const promoCode = (code) => String(code || '').trim().toUpperCase();
 export const promoHash = (code) => sha256(promoCode(code));
 
 // Промокод из базы сервера (их создаёт владелец в профиле): проверки срока и лимита — на сервере
-export function grantPromo(h, money) {
+// gift — подарок вместо денег. → сумма или, если подарок, что показать на карточке (core/adminNote.js)
+export function grantPromo(h, money, gift = null) {
   if (getState().progress.promo[h]) throw new Error('Этот промокод уже активирован');
+  let got = money;
+  if (gift?.act === 'item') got = adminNote({ act: 'item', inst: adminItem(gift.item, 'promo').inst });
+  if (gift?.act === 'case') got = adminNote({ ...gift, caseName: adminCase(gift.case, gift.n).name });
   act((s) => {
     s.progress.promo[h] = Date.now();
     reward(s, money);
   });
-  return money;
+  return got;
 }
 
 export async function redeemPromo(code) {
@@ -1555,7 +1560,7 @@ export function adminMoney(amount) {
 }
 
 // Выдать скин: id из каталога, флоат внутри диапазона скина, паттерн 0–999, StatTrak — если бывает
-export function adminItem({ id, fl, pat, st } = {}) {
+function giftInst({ id, fl, pat, st } = {}, type) {
   const it = getItem(String(id));
   if (!it || it.tour) throw new Error('Скин не найден');
   const plain = it.fmin < 0;
@@ -1564,9 +1569,28 @@ export function adminItem({ id, fl, pat, st } = {}) {
   pat = plain || pat === '' || pat == null ? null : +pat;
   if (pat !== null && !(Number.isInteger(pat) && pat >= 0 && pat <= 999)) throw new Error('Паттерн от 0 до 999');
   if (st && !it.st) throw new Error('У этого предмета не бывает StatTrak');
-  const inst = makeInstance(String(id), { fl, pat, st: !!st, source: { type: 'admin' } });
-  act((s) => { s.inv.push(inst); s.dex[inst.id] ??= inst.t; });
+  return makeInstance(String(id), { fl, pat, st: !!st, source: { type } });
+}
+export function adminItem(x, type = 'admin') {
+  const inst = giftInst(x, type);
+  adminPut(inst);
   return { inst, price: priceOf(inst) };
+}
+// Положить готовый предмет (отмена «забрать» возвращает тот же самый)
+export function adminPut(inst) {
+  act((s) => { s.inv.push(inst); s.dex[inst.id] ??= inst.t; });
+}
+
+// Подарок промокода: проверить и оставить только нужное. → { act: 'item', item } | { act: 'case', case, n }
+export function checkGift(g) {
+  if (g?.act === 'item') { const { id, fl, pat, st } = g.item || {}; giftInst({ id, fl, pat, st }, 'promo'); return { act: 'item', item: { id: String(id), fl: fl ?? null, pat: pat ?? null, st: !!st } }; }
+  if (g?.act === 'case') { const n = caseCount(g.n); if (!customCase(String(g.case)) && !getCase(String(g.case))) throw new Error('Кейс не найден'); return { act: 'case', case: String(g.case), n }; }
+  throw new Error('Выбери награду');
+}
+function caseCount(n) {
+  n = Math.floor(+n);
+  if (!(n >= 1 && n <= 50)) throw new Error('От 1 до 50 открытий');
+  return n;
 }
 
 // Забрать предмет (если выдал не то)
@@ -1578,30 +1602,33 @@ export function adminTake(uid) {
 
 // Подарить бесплатные открытия кейса; back — отмена: забрать, сколько ещё осталось
 export function adminCase(id, n, back = false) {
-  n = Math.floor(+n);
-  if (!(n >= 1 && n <= 50)) throw new Error('От 1 до 50 открытий');
+  n = caseCount(n);
   if (!customCase(id) && !getCase(id)) throw new Error('Кейс не найден');
   if (back && !getState().cases[id]) throw new Error('Игрок уже открыл этот кейс');
   act((s) => { s.cases[id] = Math.max(0, (s.cases[id] || 0) + (back ? -n : n)); if (!s.cases[id]) delete s.cases[id]; });
   return { name: caseName(id), n };
 }
 
+// → изменилось ли что-то
 export function adminGrant(kind, id, on = true) {
   cosmoKind(kind);
   if (!findCosmo(kind, id)) throw new Error('Нет такого');
+  const was = getState().cosmo.owned[kind].includes(id);
   act((s) => {
     const l = s.cosmo.owned[kind];
     if (on && !l.includes(id)) l.push(id);
     if (!on) { s.cosmo.owned[kind] = l.filter((x) => x !== id); if (s.cosmo.eq[kind] === id) s.cosmo.eq[kind] = ''; }
   });
-  return true;
+  return was !== on;
 }
 
+// → каким тег был до этого ({ text, color }) или null, если его не было
 export function adminTag(text, color, { reserved = false, remove = false } = {}) {
   text = String(text || '').trim().toUpperCase().slice(0, 8);
   if (!text) throw new Error('Введи текст тега');
   if (!reserved && COSMO.reservedTags.includes(text)) throw new Error('Этот тег только у владельца');
   color = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#2fd66e';
+  const old = getState().cosmo.tags.find((t) => t.text === text), was = old ? { ...old } : null;
   act((s) => {
     const i = s.cosmo.tags.findIndex((t) => t.text === text);
     if (remove) {
@@ -1613,7 +1640,7 @@ export function adminTag(text, color, { reserved = false, remove = false } = {})
     if (i >= 0) s.cosmo.tags[i].color = color;
     else { s.cosmo.tags.push({ text, color }); if (s.cosmo.eq.tag == null) s.cosmo.eq.tag = s.cosmo.tags.length - 1; }
   });
-  return true;
+  return was;
 }
 
 export function adminNick(nick) {

@@ -97,7 +97,8 @@ CREATE TABLE IF NOT EXISTS promos (
   until INTEGER NOT NULL DEFAULT 0, -- до какого момента действует (0 — бессрочно)
   max_uses INTEGER NOT NULL DEFAULT 0, -- сколько игроков может активировать (0 — без лимита)
   uses INTEGER NOT NULL DEFAULT 0,
-  created INTEGER NOT NULL
+  created INTEGER NOT NULL,
+  gift TEXT NOT NULL DEFAULT ''    -- вместо денег: { act: 'item', item } или { act: 'case', case, n } (JSON)
 );
 
 -- Этап 9: косметика и админка. Для уже созданной базы (один раз):
@@ -152,3 +153,20 @@ CREATE TABLE IF NOT EXISTS pings (
   t INTEGER NOT NULL,
   PRIMARY KEY (user_id, kind, ref)
 ) WITHOUT ROWID;
+
+-- Этап 13: журнал выдач из админки и подарки в промокодах. Для уже созданной базы (один раз): ALTER TABLE promos ADD COLUMN gift TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS adminlog (
+  nid TEXT PRIMARY KEY,            -- метка выдачи (у раздачи — <batch>-<id игрока>)
+  t INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,        -- 0 — рассылка всем
+  icon TEXT NOT NULL,
+  title TEXT NOT NULL,
+  comment TEXT NOT NULL DEFAULT '',
+  quiet INTEGER NOT NULL DEFAULT 0, -- выдали молча
+  back TEXT NOT NULL DEFAULT '',   -- обратное действие (JSON); пусто — отменить нельзя
+  batch TEXT NOT NULL DEFAULT '',  -- метка раздачи нескольким игрокам
+  mid INTEGER NOT NULL DEFAULT 0,  -- номер сообщения бота
+  undone INTEGER NOT NULL DEFAULT 0
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS adminlog_t ON adminlog (t);
+CREATE INDEX IF NOT EXISTS adminlog_batch ON adminlog (batch);

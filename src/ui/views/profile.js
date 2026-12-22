@@ -13,6 +13,7 @@ import { itemCard } from '../components/itemCard.js';
 import { avatar, coverHtml, nameHtml, rankBadge, tagHtml } from '../components/player.js';
 import { KIND_NAMES, achShown, howText, isOwned, listOf, lookOf } from '../../core/cosmo.js';
 import { showItem } from '../components/inspect.js';
+import { showAdminCard } from '../components/news.js';
 import { $, confirmModal, duration, esc, money, toast } from '../dom.js';
 
 const TABS = [
@@ -110,7 +111,11 @@ function statsView(el) {
 
   $('#promo', el).addEventListener('submit', async (e) => {
     e.preventDefault();
-    await run(() => redeemPromo($('#code', el).value), (m) => { sfx.coins(); toast(`Промокод активирован · +${money(m)}`, 'gold'); $('#code', el).value = ''; });
+    await run(() => redeemPromo($('#code', el).value), (m) => {
+      $('#code', el).value = '';
+      if (typeof m === 'object') return showAdminCard({ ...m, text: '', comment: '' }); // в коде был скин или кейс
+      sfx.coins(); toast(`Промокод активирован · +${money(m)}`, 'gold');
+    });
   });
 
 

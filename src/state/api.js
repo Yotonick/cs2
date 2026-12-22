@@ -142,6 +142,7 @@ export const setNick = wrap('setNick');
 export const setAchShow = wrap('setAchShow');
 export const claimNews = wrap('claimNews');
 const redeemLocal = wrap('redeemPromo');
+// → сумма или, если в коде подарок, что показать на карточке (core/adminNote.js)
 // Онлайн промокод проверяет сервер: и коды из config.js, и созданные владельцем в игре
 export const redeemPromo = async (code) => (server ? apply(await req('/api/promo', { method: 'POST', body: { code } })).result : redeemLocal(code));
 // Только для владельца: свои промокоды (создать, список, удалить)
@@ -150,10 +151,31 @@ export const promoCreate = (p) => req('/api/promos', { method: 'POST', body: p }
 export const promoDelete = (hash) => req('/api/promos/' + encodeURIComponent(hash), { method: 'DELETE' });
 
 // Админка владельца: статистика, поиск игроков, выдача денег/косметики/тегов, ник, бан.
-// comment — слова от владельца, quiet — выдать молча. Ответ: { user, bot: написал ли бот (null — выдали молча), result, undo: { nid, mid } }
-// act: undo { back: обратное действие, nid, mid } | money {amount} | item {item} | take {uid} | case {case,n} | grant/revoke {kind,id} | tag {text,color} | untag {text} | nick {nick} | ban | unban
+// comment — слова от владельца, quiet — выдать молча. Ответ: { user, bot: написал ли бот (null — выдали молча), result, undo: { nid, can } }
+// act: undo { nid } — отменить запись журнала | money {amount} | item {item} | take {uid} | case {case,n} | grant/revoke {kind,id} | tag {text,color} | untag {text} | nick {nick} | ban | unban
 export const adminStats = () => req('/api/admin/stats');
-export const adminUsers = (q = '') => req('/api/admin/users?q=' + encodeURIComponent(q));
+// group — фильтр (all, online, new, sleep, top), sort — порядок (seen, bal, inv, opened, new) → { total, rows }
+export const adminUsers = (q = '', { group = 'all', sort = 'seen', page = 0 } = {}) => req(`/api/admin/users?q=${encodeURIComponent(q)}&group=${group}&sort=${sort}&page=${page}`);
+export const adminLog = (user = 0, before = 0) => req(`/api/admin/log?user=${Number(user)}&before=${Number(before)}`);
+export const adminGiveCount = async (to) => (await req('/api/admin/give', { method: 'POST', body: { to, dry: true } })).n;
+// Раздача и её отмена идут порциями. Порцию, на которой пропала связь, повторяем: сервер по batch не выдаст второй раз
+async function steps(path, body, onStep) {
+  const sum = { n: 0, bot: 0, fail: [] };
+  for (let after; after !== null;) {
+    const go = () => req(path, { method: 'POST', body: { ...body, after } });
+    const r = await go().catch(() => go());
+    sum.n += r.n; sum.bot += r.bot || 0; sum.fail.push(...r.fail); after = r.next;
+    onStep?.(sum.n);
+  }
+  await refreshState();
+  return sum;
+}
+// → { n: скольким, bot: скольким написал бот, fail: [{ name, error }], batch }
+export async function adminGiveMany(to, give, { comment = '', quiet = false } = {}, onStep) {
+  const batch = Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => x.toString(16).padStart(2, '0')).join('');
+  return { ...(await steps('/api/admin/give', { to, give, comment, quiet, batch, at: Date.now() }, onStep)), batch };
+}
+export const adminUndoAll = (batch) => steps('/api/admin/undo', { batch });
 export const adminUser = (id) => req('/api/admin/user/' + Number(id));
 export async function adminAct(id, body) {
   const r = await req('/api/admin/user/' + Number(id), { method: 'POST', body });

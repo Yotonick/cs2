@@ -69,7 +69,8 @@ function route(keep = false) {
   // Каждый экран получает новый элемент: обработчики прошлого экрана уходят вместе с ним и не срабатывают второй раз
   const root = document.createElement('div');
   document.getElementById('app').replaceChildren(root);
-  cleanup = view(root, params.map(decodeURIComponent)) || null;
+  const off = view(root, params.map(decodeURIComponent));
+  cleanup = typeof off === 'function' ? off : null; // экран мог вернуть что-то другое (например, промис) — тогда убирать нечего
   setActiveNav(PARENT[name] || name);
   setBackButton(!!ROUTES[name] && name !== 'cases');
   if (keep !== true) scrollTo(0, 0);
