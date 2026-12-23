@@ -1471,3 +1471,23 @@ a.trow,.plinks a{color:var(--ink)}
   .stslot.hero img{height:190px}
 }
 #ticketBtn{width:min(100%,460px);height:52px;font-size:19px}
+
+/* Обновления */
+.wnew .nall{display:block;margin:0 auto 14px;background:none;border:0;font:inherit;font-size:14px;cursor:pointer}
+.upd{padding:16px;margin-top:12px}
+.upd h3{margin:4px 0 0;font:300 24px/1.15 var(--body);text-transform:uppercase}
+.upd time{color:var(--mute);font-size:14px}
+.upd .fresh{margin-left:8px;padding:2px 8px;background:var(--teal);color:#fff;font:600 12px var(--cond);text-transform:uppercase}
+.upd ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.upd li{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;line-height:1.35}
+.upd li i{font-style:normal;font-size:20px;line-height:1.2;text-align:center;color:var(--nc,var(--mute))}
+.upd li b{display:block;font-weight:600}
+.upd li span{color:#c3c7ce;font-size:14px}
+.upd details{margin-top:12px}
+.upd summary{cursor:pointer;color:var(--teal);min-height:32px;display:flex;align-items:center}
+.upd details ul{margin-top:6px;gap:6px;font-size:14px}
+.upd details li{grid-template-columns:1fr;padding-left:12px;border-left:2px solid var(--line2)}
+.upd .ugo{display:inline-block;margin-top:14px}
+@media(min-width:760px){.upd ul:not(details ul){grid-template-columns:1fr 1fr}}
+.plinks{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:640px){.plinks{grid-template-columns:repeat(2,minmax(0,1fr))}}

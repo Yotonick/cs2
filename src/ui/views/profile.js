@@ -77,6 +77,7 @@ function statsView(el) {
     <a href="#friends"><b>Друзья</b><small class="mute">Кто в игре и заявки</small><i class="fcnt" id="fcnt"></i></a>
     <a href="#history"><b>История</b><small class="mute">График и дропы</small></a>
     <a href="#player/${myBattleId()}"><b>Мой профиль</b><small class="mute">Как видят другие</small></a>
+    <a href="#updates"><b>Обновления</b><small class="mute">Что нового в игре</small></a>
   </div>
   <div class="pgrid">
     <div class="panel rankcard" id="rank"></div>

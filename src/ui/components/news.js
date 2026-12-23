@@ -87,6 +87,7 @@ export function showNews() {
     ${n.more ? `<details class="nmore"><summary>И ещё ${n.more.length} новинок</summary><ul>${n.more.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     ${n.bonus ? `<div class="ngift"><span>Подарок за прочтение</span><b>+${money(n.bonus)}</b></div>` : ''}
     <div class="nbtns"><button class="btn ghost" data-a="ok">Понятно</button>${n.cta ? `<button class="btn" data-a="go">${esc(n.cta.text)}</button>` : ''}</div>
+    <button class="lnk nall" data-a="all">Все обновления</button>
   </div>`, (box, close) => {
     box.classList.add('newsbox');
     document.getElementById('modal').classList.add('glass');
@@ -96,6 +97,7 @@ export function showNews() {
       await claim();
       close();
       if (b.dataset.a === 'go') location.hash = n.cta.hash;
+      if (b.dataset.a === 'all') location.hash = 'updates';
     });
   }, { onClose: () => { document.getElementById('modal').classList.remove('glass'); claim(); } });
 }

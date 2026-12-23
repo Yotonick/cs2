@@ -31,6 +31,7 @@ npm run server:build  # сборка сервера → server/dist/worker.js (�
 
 ```
 src/
+  changelog.js     история обновлений для экрана #updates (большие анонсы берутся из NEWS в config.js); выходит обнова — допиши сверху
   config.js        все числа баланса (шансы, цены ключа, бонусы, тайминги ленты)
   core/            ЧИСТАЯ ЛОГИКА без DOM — потом переедет на сервер (этап 6)
     catalog.js     кейсы/предметы, редкости, износ, картинки
@@ -60,7 +61,7 @@ src/
     api.js         ЕДИНСТВЕННЫЙ вход для UI: в Telegram шлёт действия на сервер, в браузере зовёт actions.js локально; батлы, топ, обмен
     net.js         запросы к серверу cs2-sim с подписью Telegram
   ui/              интерфейс; зовёт только state/api.js и читает store
-    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #daily, #battles, #battles/new[/<друг>], #battles/history, #battle/<id>, #top/<вкладка>[/friends], #player/<id>, #friends, #history, #trade/<вкладка>[/<игрок>], #admin[/<вкладка>|/<id>] — только владельцу)
+    views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #daily, #battles, #battles/new[/<друг>], #battles/history, #battle/<id>, #top/<вкладка>[/friends], #player/<id>, #friends, #history, #updates, #trade/<вкладка>[/<игрок>], #admin[/<вкладка>|/<id>] — только владельцу)
     components/    crate (картинка своего кейса), player (аватар в рамке, ник с цветом/значком/тегом, значок ранга), news (окно «Что нового» при входе, анонсы — NEWS в config.js), friendPick (окно «кого позвать»), access (окно «Разреши боту писать» при входе), itemCard, inspect (осмотр предмета), stand (стенд лоадаута в профиле), chart (графики), feed (лента дропов), boosts (полоса ивентов), scratch (слой краски для скретч-билета), dropCalc (калькулятор «сколько выбивать»), roulette, progressToasts (уведомления о ранге и ачивках)
     dom.js         esc(), money(), toast, модалки
   platform/        telegram.js — Telegram Mini App: вход, кнопка «Назад», вибрация, облачное сохранение (см. docs/TELEGRAM.md)
