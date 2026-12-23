@@ -1,9 +1,8 @@
-// Лоадаут CT/T: какие скины надеты за каждую сторону. Пока только для красоты —
-// на этапе 6 станет витриной в публичном профиле.
+// Лоадаут CT/T: какие скины надеты за каждую сторону. Другие видят его стендом в профиле (components/stand.js).
 // Клик по пустому слоту — выбор из подходящих предметов инвентаря, по надетому — осмотр.
 
 import { LOADOUT_GROUPS, SLOT_NAMES, slotOf, slotSides } from '../../core/catalog.js';
-import { equip, priceOf } from '../../state/api.js';
+import { equip, isOnline, myBattleId, priceOf } from '../../state/api.js';
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
@@ -42,7 +41,7 @@ export function renderLoadout(root) {
         }
         return `<div class="it pick empty-slot" data-slot="${esc(slot)}"><div class="plus">+</div><div class="n">${esc(SLOT_NAMES[slot] || slot)}</div><div class="s mute">Стандартный</div></div>`;
       }).join('')}</div>`;
-    }).join('') + `<p class="mute" style="margin-top:18px">Стоимость лоадаута: <b>${money(worth)}</b></p>`;
+    }).join('') + `<p class="mute" style="margin-top:18px">Стоимость лоадаута: <b>${money(worth)}</b>${isOnline() ? ` · <a class="lnk" href="#player/${myBattleId()}">Стенд в профиле</a>` : ''}</p>`;
   };
   draw();
   const unsub = subscribe(draw);
