@@ -45,7 +45,9 @@ function logTab(el) {
 
 // ---------- главная: статистика, игроки ----------
 
-const GROUPS = [['all', 'Все'], ['online', 'В игре'], ['new', 'Новые'], ['sleep', 'Пропали']];
+// Может ли бот писать игроку (users.bot)
+const BOT = { 1: '🔔 Бот может писать', 0: 'Доступ бота ещё не проверяли', '-1': '🔕 <b class="down">Не дал боту доступ</b>', '-2': '🔕 <b class="down">Заблокировал бота</b>' };
+const GROUPS = [['all', 'Все'], ['online', 'В игре'], ['new', 'Новые'], ['sleep', 'Пропали'], ['nobot', 'Без бота']];
 const SORTS = [['seen', 'Кто заходил последним'], ['bal', 'Сначала с большим балансом'], ['inv', 'Сначала с дорогим инвентарём'], ['opened', 'Кто больше открыл'], ['new', 'Сначала новые']];
 
 function mainView(el) {
@@ -69,6 +71,7 @@ function mainView(el) {
       cell('Инвентари', money(s.inv || 0), 'money'),
       cell('Батлов за сутки', fmt(s.battles)),
       cell('Обменов за сутки', fmt(s.trades)),
+      cell('Бот не может писать', fmt(s.nobot || 0), s.nobot ? 'down' : ''),
       cell('В бане', fmt(s.banned)),
     ].join('');
   }).catch((e) => { $('#ast', el).innerHTML = `<div class="mute">${esc(e.message)}</div>`; });
@@ -174,7 +177,7 @@ function userView(el, id) {
     el.innerHTML = `<a class="btn ghost sm" href="#admin" style="margin-bottom:12px">← Все игроки</a>
       <div class="panel">
         <div class="pcard">${avatar(u)}<div><h3 class="pname">${nameHtml(u, 'span')}</h3>${rankBadge(u.rank)}</div></div>
-        <div class="mute" style="font-size:13px">Telegram: ${esc(u.tgName)}${u.username ? ' · @' + esc(u.username) : ''} · id ${u.id}<br>Был в игре ${esc(ago(u.updated))}${u.banned ? ' · <b style="color:var(--red)">в бане</b>' : ''}</div>
+        <div class="mute" style="font-size:13px">Telegram: ${esc(u.tgName)}${u.username ? ' · @' + esc(u.username) : ''} · id ${u.id}<br>Был в игре ${esc(ago(u.updated))}${u.banned ? ' · <b style="color:var(--red)">в бане</b>' : ''}<br>${BOT[u.bot] || BOT[0]}</div>
         ${u.cosmo ? `<div class="agv"><b>Выдать</b>${GIVE.map(([t, i, n]) => `<button class="btn" data-give="${t}"><i>${i}</i>${n}</button>`).join('')}</div>` : '<p class="mute" style="margin:12px 0 0">Игрок ещё не заходил после переноса сохранений на сервер, выдавать пока нечего.</p>'}
       </div>
       <div class="tabs seg4" id="aut" style="margin:12px 0">${UTABS.map(([t, n]) => `<button data-ut="${t}">${n}</button>`).join('')}</div><div id="aub"></div>`;

@@ -6,7 +6,7 @@
 // Все действия async и бросают Error с понятным текстом. Поля состояния с «_» сервер не отдаёт клиенту (секреты вроде точки краша).
 
 import { cloudAvailable, inTelegram, tgUser } from '../platform/telegram.js';
-import { BONUS, COLLECTIONS, ECONOMY, GAMES, MARKET, NAME_TAG, STICKERS, TRADEUP, UPGRADE } from '../config.js';
+import { ACCESS, BONUS, COLLECTIONS, ECONOMY, GAMES, MARKET, NAME_TAG, STICKERS, TRADEUP, UPGRADE } from '../config.js';
 import { suggestTradeups, stickerCraftCheck, stickerCraftRoll, tradeupCheck, tradeupRoll, upgradeChance, upgradeRoll, upgradeLuck, luckNext } from '../core/craft.js';
 import { CLICKER } from '../config.js';
 import { coinflip as flip, crashMult, crashPoint, mineHit, mineLayout, minesMult, plinkoDrop, plinkoLevel, rouletteSpin, scratchTicket, towerLevel, towerMult, towerStep } from '../core/games.js';
@@ -1476,6 +1476,17 @@ export async function claimNews(id) {
     if (n.bonus) { s.balance = round2(s.balance + n.bonus); s.stats.bonusEarned = round2((s.stats.bonusEarned || 0) + n.bonus); }
   });
   return n.bonus || 0;
+}
+
+// Бот может писать игроку: бонус один раз. Зовёт только сервер, когда сам проверил доступ (в ACTS этого действия нет)
+export async function claimAccess() {
+  if (getState().access) return 0;
+  act((s) => {
+    s.access = true;
+    s.balance = round2(s.balance + ACCESS.money);
+    s.stats.bonusEarned = round2((s.stats.bonusEarned || 0) + ACCESS.money);
+  });
+  return ACCESS.money;
 }
 
 // ---------- косметика (этап 9) ----------

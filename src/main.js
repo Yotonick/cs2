@@ -24,12 +24,13 @@ import { renderPlayer } from './ui/views/player.js';
 import { renderFriends } from './ui/views/friends.js';
 import { renderHistory } from './ui/views/history.js';
 import { renderTrade } from './ui/views/trade.js';
+import { accessGate } from './ui/components/access.js';
 import { startProgressToasts } from './ui/components/progressToasts.js';
 import { connectServer, isOnline, onLive, onNotices, poll, processMarket, setSetting, takeNotices } from './state/api.js';
 import { ONLINE } from './config.js';
 import { activeEvent } from './core/events.js';
 import { attachRemote, getState } from './state/store.js';
-import { cloudAvailable, cloudLoad, cloudSave, inTelegram, initTelegram, askWriteAccess, setBackButton, setVibroCheck, startParam, tgUser } from './platform/telegram.js';
+import { cloudAvailable, cloudLoad, cloudSave, inTelegram, initTelegram, setBackButton, setVibroCheck, startParam, tgUser } from './platform/telegram.js';
 import { fullName } from './ui/components/itemCard.js';
 import { sfx } from './audio/sfx.js';
 import { money, toast } from './ui/dom.js';
@@ -172,11 +173,11 @@ function pollTick() {
 function wake() { lastInput = Date.now(); if (Date.now() - lastPoll >= ONLINE.pollMs) onlineLoop(); }
 
 start().then(async () => {
+  await accessGate(); // бот должен иметь право писать; всё остальное — после
   marketLoop();
   setInterval(marketLoop, 20000);
   showNotices();
   setTimeout(showNews, 600); // «Что нового» — после того как открылся экран
-  setTimeout(askWriteAccess, 4000); // разрешить боту писать (один раз)
   onNotices(() => setTimeout(showNotices, 0));
   onlineLoop();
   setInterval(pollTick, 3000);

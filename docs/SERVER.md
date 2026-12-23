@@ -28,6 +28,7 @@
 | GET | `/api/me` | кто я |
 | GET | `/api/state?rev=` | своё состояние (+ забрать почту); если `rev` не изменился — без состояния |
 | POST | `/api/state/import` | завести новое сохранение `{ settings }` (только если его ещё нет) |
+| POST | `/api/bot/check` | может ли бот писать игроку → `{ bot, result }`; есть доступ — один раз бонус |
 | POST | `/api/act` | игровое действие `{ fn, args }` (список — `ACTS` в `worker.js`) → `{ result, state, rev, events, notices }` |
 | GET | `/api/users?q=` | поиск игрока по @нику или имени |
 | GET | `/api/user/<id>/inv` | предметы игрока, которые можно выменять (без замка) |
@@ -91,6 +92,7 @@ VITE_SERVER_URL=http://localhost:8787 npm run dev
 ALTER TABLE users ADD COLUMN nick TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN look TEXT NOT NULL DEFAULT '{}';
 ALTER TABLE users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN bot INTEGER NOT NULL DEFAULT 0;
 ```
 Имя игрока для других = ник из игры (`users.nick`) или имя в Telegram. `look` — что надето (рамка, цвет ника, значок, тег), пишется при каждом сохранении. Владельцу (`OWNER_ID`) сервер сам выдаёт тег DEV и рамку «Разработчик».
 
