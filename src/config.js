@@ -33,9 +33,10 @@ const SMGS = ['MP9', 'MAC-10', 'MP7', 'MP5-SD', 'UMP-45', 'P90', 'PP-Bizon'];
 const SHOTGUNS = ['Nova', 'XM1014', 'Sawed-Off', 'MAG-7', 'M249', 'Negev'];
 const RIFLES = ['AK-47', 'M4A4', 'M4A1-S', 'FAMAS', 'Galil AR', 'AUG', 'SG 553'];
 export const CUSTOM = {
-  rtp: 0.87,
+  rtp: 0.92,        // эпические и легендарные; у остальных своя (rtp в строке кейса)
   floor: 0.35,      // основной набор не дешевле 30% цены кейса (меньше «пыли»)
-  cheapFrom: 0.15,  // если в наборе нет дешёвого — добавляем cheapCount скинов за 15–50% цены, иначе окупаемость не удержать
+  cheapFrom: 0.15,  // если в наборе нет дешёвого — добавляем cheapCount скинов за 15–50% средней отдачи, иначе окупаемость не удержать
+  cheapTo: 0.5,     // верхняя граница дешёвых. У дорогих разделов свои границы (sections.cheap): там пустой дроп обиднее всего
   cheapCount: 4,
   maxX: 40,         // самый дорогой предмет не дороже 40 цен кейса
   alphaMax: 2.5,    // насколько резко дорогие предметы становятся реже (больше — реже ножи, чаще «окуп»)
@@ -45,8 +46,8 @@ export const CUSTOM = {
     { id: 'common', name: 'Обычные', tag: 'Common', color: '#8a8f98' },
     { id: 'uncommon', name: 'Необычные', tag: 'Uncommon', color: '#3aa55c' },
     { id: 'rare', name: 'Редкие', tag: 'Rare', color: '#3f6fd8' },
-    { id: 'epic', name: 'Эпические', tag: 'Epic', color: '#9a4fd6' },
-    { id: 'legendary', name: 'Легендарные', tag: 'Legendary', color: '#d39a2c' },
+    { id: 'epic', name: 'Эпические', tag: 'Epic', color: '#9a4fd6', cheap: [0.5, 0.8] },
+    { id: 'legendary', name: 'Легендарные', tag: 'Legendary', color: '#d39a2c', cheap: [0.5, 0.8] },
   ],
   cases: [
     // обычные: дешёвые, окупаемость 90%
@@ -82,7 +83,7 @@ export const CUSTOM = {
     { id: 'lucia', n: 'Lucia', sec: 'rare', price: 5.49, r: [1, 2, 3], kw: 'Pink|Rose|Heart|Love|Lady|Queen|Princess|Bloom|Flower', plus: { k: [1], n: 2 }, maxX: 200, rtp: 0.88 },
     { id: 'burgundy', n: 'Burgundy', sec: 'rare', price: 5.99, r: [1, 2, 3], kw: 'Wine|Crimson|Maroon|Red|Ruby|Velvet|Blood|Cherry', rtp: 0.88 },
     { id: 'quarantine', n: 'Operation Quarantine', sec: 'rare', price: 6.49, r: [1, 2, 3], kw: 'Virus|Plague|Bio|Hazard|Toxic|Mask|Medic|Outbreak|Zombie|Infect|Orange', plus: { k: [1, 2], n: 3 }, maxX: 200, rtp: 0.88 },
-    // эпические: 87%, ножи и перчатки чаще
+    // эпические: 92%, ножи и перчатки чаще
     { id: 'xmaslights', n: 'Christmas Lights', sec: 'epic', price: 6.99, r: [2, 3], kw: 'Light|Glow|Neon|Candy|Winter|Snow|Holiday|Color|Festive', plus: { k: [1], n: 3 }, maxX: 150 },
     { id: 'gift', n: 'Gift', sec: 'epic', price: 7.99, r: [2, 3], kw: 'Gift|Present|Gold|Red|Ribbon|Candy|Winter|Snow', plus: { k: [1, 2], n: 4 }, maxX: 150 },
     { id: 'obsidian', n: 'Obsidian', sec: 'epic', price: 9.49, r: [2, 3], kw: 'Obsidian|Black|Lava|Magma|Crystal|Dark|Void|Shadow|Night', plus: { k: [1], n: 4 }, maxX: 120 },
@@ -93,17 +94,17 @@ export const CUSTOM = {
     { id: 'snowflake', n: 'Snowflake', sec: 'epic', price: 19.49, r: [2, 3], kw: 'Snow|Ice|Frost|Winter|Arctic|Glacier|Cold|Blue|Crystal', plus: { k: [1, 2], n: 4 }, maxX: 80 },
     { id: 'gta6ultimate', n: 'GTA 6 Ultimate', sec: 'epic', price: 20.99, r: [3], kw: 'Gold|Neon|Royal|Luxury|Pink|Vice|Fade', plus: { k: [1, 2], n: 5 }, maxX: 80 },
     { id: 'heavenly', n: 'Heavenly', sec: 'epic', price: 24.99, r: [3], kw: 'Angel|Heaven|Wing|Halo|Holy|Divine|Light|White|Sky|Cloud', plus: { k: [1, 2], n: 5 }, maxX: 60 },
-    // легендарные: 85%, в основном ножи и перчатки
-    { id: 'nebula', n: 'Nebula', sec: 'legendary', price: 29.99, r: [3, 4], k: [0, 1], kw: 'Galaxy|Space|Cosmic|Nebula|Star|Doppler|Gamma|Ultraviolet', maxX: 50, rtp: 0.85 },
-    { id: 'sunsetclub', n: 'Sunset Club', sec: 'legendary', price: 32.99, r: [3, 4], k: [0, 1, 2], kw: 'Sunset|Fade|Beach|Palm|Trop|Summer|Vice', maxX: 50, rtp: 0.85 },
-    { id: 'premiumcache', n: 'Premium Cache', sec: 'legendary', price: 39.99, r: [3, 4], k: [1, 2], maxX: 40, rtp: 0.85 },
-    { id: 'goldenhour', n: 'Golden Hour', sec: 'legendary', price: 44.99, r: [3, 4], k: [0, 1, 2], kw: 'Gold|Fade|Amber|Sun|Lore|Bronze|Tiger', maxX: 40, rtp: 0.85 },
-    { id: 'caviar', n: 'Caviar', sec: 'legendary', price: 59.99, r: [4], k: [1, 2], kw: 'Black|Night|Pearl|Dark|Ultraviolet|Slaughter|Marble|Stained', maxX: 30, rtp: 0.85 },
-    { id: 'diamond', n: 'Diamond', sec: 'legendary', price: 69.99, r: [4], k: [1, 2], kw: 'Doppler|Crystal|Diamond|Marble|Sapphire|Fade|Damascus|Freehand', maxX: 30, rtp: 0.85 },
-    { id: 'royalsapphire', n: 'Royal Sapphire', sec: 'legendary', price: 79.99, r: [4], k: [1, 2], kw: 'Sapphire|Blue|Doppler|Royal|Gamma|Steel|Night', maxX: 30, rtp: 0.85 },
-    { id: 'oasis', n: 'Oasis', sec: 'legendary', price: 84.99, r: [4], k: [1, 2], kw: 'Desert|Oasis|Sand|Palm|Lore|Emerald|Tiger|Safari', maxX: 25, rtp: 0.85 },
-    { id: 'champagne', n: 'Champagne', sec: 'legendary', price: 99.99, r: [4], k: [1, 2], kw: 'Gold|Fade|Pearl|Marble|Lore|Doppler|Amber', maxX: 25, rtp: 0.85 },
-    { id: 'emperor', n: 'Emperor Eternity', sec: 'legendary', price: 174.99, r: [4], k: [1, 2], maxX: 20, rtp: 0.85 },
+    // легендарные: 92%, в основном ножи и перчатки
+    { id: 'nebula', n: 'Nebula', sec: 'legendary', price: 29.99, r: [3, 4], k: [0, 1], kw: 'Galaxy|Space|Cosmic|Nebula|Star|Doppler|Gamma|Ultraviolet', maxX: 50 },
+    { id: 'sunsetclub', n: 'Sunset Club', sec: 'legendary', price: 32.99, r: [3, 4], k: [0, 1, 2], kw: 'Sunset|Fade|Beach|Palm|Trop|Summer|Vice', maxX: 50 },
+    { id: 'premiumcache', n: 'Premium Cache', sec: 'legendary', price: 39.99, r: [3, 4], k: [1, 2], maxX: 40 },
+    { id: 'goldenhour', n: 'Golden Hour', sec: 'legendary', price: 44.99, r: [3, 4], k: [0, 1, 2], kw: 'Gold|Fade|Amber|Sun|Lore|Bronze|Tiger', maxX: 40 },
+    { id: 'caviar', n: 'Caviar', sec: 'legendary', price: 59.99, r: [4], k: [1, 2], kw: 'Black|Night|Pearl|Dark|Ultraviolet|Slaughter|Marble|Stained', maxX: 30 },
+    { id: 'diamond', n: 'Diamond', sec: 'legendary', price: 69.99, r: [4], k: [1, 2], kw: 'Doppler|Crystal|Diamond|Marble|Sapphire|Fade|Damascus|Freehand', maxX: 30 },
+    { id: 'royalsapphire', n: 'Royal Sapphire', sec: 'legendary', price: 79.99, r: [4], k: [1, 2], kw: 'Sapphire|Blue|Doppler|Royal|Gamma|Steel|Night', maxX: 30 },
+    { id: 'oasis', n: 'Oasis', sec: 'legendary', price: 84.99, r: [4], k: [1, 2], kw: 'Desert|Oasis|Sand|Palm|Lore|Emerald|Tiger|Safari', maxX: 25 },
+    { id: 'champagne', n: 'Champagne', sec: 'legendary', price: 99.99, r: [4], k: [1, 2], kw: 'Gold|Fade|Pearl|Marble|Lore|Doppler|Amber', maxX: 25 },
+    { id: 'emperor', n: 'Emperor Eternity', sec: 'legendary', price: 174.99, r: [4], k: [1, 2], maxX: 20 },
   ],
 };
 
