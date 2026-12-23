@@ -13,6 +13,7 @@ import { changeHtml } from '../components/chart.js';
 import { getState } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { holdProgress, releaseProgress } from '../components/progressToasts.js';
+import { lookOf } from '../../core/cosmo.js';
 import { spinRoulette } from '../components/roulette.js';
 import { itemCard, specialTag } from '../components/itemCard.js';
 import { crateArt } from '../components/crate.js';
@@ -219,7 +220,8 @@ export function renderCase(root, [caseId]) {
     rolls.innerHTML = res.drops.map(() => `<div class="roll"></div>`).join('');
     stage.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); // если сцена и так на экране, ничего не двигается
     const fast = getState().settings.fast;
-    const spins = res.drops.map((d, i) => spinRoulette(rolls.children[i], c, d.inst, { fast, sound: i === 0 }));
+    const look = lookOf(getState());
+    const spins = res.drops.map((d, i) => spinRoulette(rolls.children[i], c, d.inst, { fast, sound: i === 0, look }));
     skips = spins.map((s) => s.skip);
     skipBtn.hidden = false; // встаёт на место «Открыть», палец никуда не двигается
     openBtn.hidden = true;

@@ -33,7 +33,7 @@ import { RANK_COUNT, goalStatusOf, guideDone, newGuideSteps, achievementList, da
 import { msToNextDay } from '../core/time.js';
 import { makeInstance } from '../core/drop.js';
 import { COSMO, GOAL, GUIDE, NEWS, PRESTIGE, TRADE } from '../config.js';
-import { checkNick, eventOpen, findCosmo, isOwned, listOf, lookOf } from '../core/cosmo.js';
+import { KINDS, checkNick, eventOpen, findCosmo, hasCharm, isOwned, listOf, lookOf } from '../core/cosmo.js';
 
 const today = () => dayKey(); // игровой день, общий для всех (core/time.js)
 
@@ -1491,7 +1491,7 @@ export async function claimAccess() {
 
 // ---------- косметика (этап 9) ----------
 
-const KIND_LIST = ['frame', 'color', 'badge', 'bg', 'page'];
+const KIND_LIST = Object.keys(KINDS);
 const cosmoKind = (kind) => { if (!KIND_LIST.includes(kind)) throw new Error('Неизвестный вид'); return kind; };
 
 // Редкий бонус к открытию кейса: рамка, цвет или значок, который «только выпадает»
@@ -1528,6 +1528,11 @@ export async function equipCosmo(kind, id) {
     const i = id === null || id === '' ? null : Number(id);
     if (i !== null && !s0.cosmo.tags[i]) throw new Error('Нет такого тега');
     act((s) => { s.cosmo.eq.tag = i; });
+    return true;
+  }
+  if (kind === 'charm') {
+    if (id && !hasCharm(s0, id)) throw new Error('Такого брелка у тебя нет');
+    act((s) => { s.cosmo.eq.charm = id || ''; });
     return true;
   }
   cosmoKind(kind);

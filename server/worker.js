@@ -273,15 +273,33 @@ function inboxInsert(env, rows, where) {
     .bind(...rows.flatMap(([u, k, p, at]) => [u, k, JSON.stringify(p), at, now]));
 }
 
+// Для заставки VS: { <id>: { rank, item: самый дорогой нож (нет — самый дорогой скин), w: побед над этим соперником } }
+async function introOf(env, rows, players) {
+  const out = {};
+  for (const r of rows) {
+    const top = JSON.parse(r.showcase || '[]').filter((x) => getItem(x.id));
+    const it = top.find((x) => getItem(x.id).k === 1) || top[0];
+    out[r.id] = { rank: r.rank, item: it ? { id: it.id, fl: it.fl, st: it.st, pat: it.pat } : null };
+  }
+  if (players.length === 2 && rows.length === 2) { // счёт встреч — только 1 на 1 между живыми
+    const has = players.map((p) => `%"id":${Number(p.id)},%`);
+    const { results } = await env.DB.prepare(`SELECT json_extract(players, '$[' || json_extract(result, '$.winner') || '].id') AS w, COUNT(*) AS n FROM battles
+      WHERE status = 'done' AND size = 2 AND players LIKE ?1 AND players LIKE ?2 GROUP BY w`).bind(...has).all();
+    for (const p of players) out[p.id].w = results.find((x) => x.w === p.id)?.n || 0;
+  }
+  return out;
+}
+
 // Новый список игроков: если комната заполнилась — разыгрываем
 async function fill(env, b, players) {
   if (players.length < b.size) return { players, status: 'open', startAt: null, result: null };
   const now = Date.now();
   const result = rollBattle({ ...b, players }, marketAt(now));
   const ids = players.filter((p) => !p.bot).map((p) => Number(p.id));
-  const { results } = await env.DB.prepare(`SELECT id, elo FROM users WHERE id IN (${ids.join(',')})`).all();
+  const { results } = await env.DB.prepare(`SELECT id, elo, rank, showcase FROM users WHERE id IN (${ids.join(',')})`).all();
   const elo = new Map(results.map((x) => [x.id, x.elo]));
   result.elo = eloDeltas(players.map((p) => ({ ...p, elo: elo.get(p.id) })), result.winner);
+  result.intro = await introOf(env, results, players);
   return { players, status: 'done', startAt: now + BATTLE.startDelayMs, result };
 }
 

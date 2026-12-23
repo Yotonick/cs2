@@ -603,6 +603,20 @@ export const ACHIEVEMENT_STARS = 1;
 // Новый анонс — добавить сверху. Показывается самый свежий непрочитанный.
 export const NEWS = [
   {
+    id: 'style-2', bonus: 5,
+    tag: 'Обновление',
+    title: 'Батлы со стилем',
+    sub: 'Теперь соперник видит, с кем играет',
+    page: 'storm',
+    items: [
+      { icon: '⚔️', t: 'Заставка VS', d: 'Перед батлом: ваши фоны, лучшие скины и счёт встреч', c: '#eb4b4b' },
+      { icon: '🎞️', t: 'Своя лента', d: 'Линия, указатель и подложка, в кейсах и в батлах', c: '#3fd3e6' },
+      { icon: '🔑', t: 'Брелок на аватарке', d: 'Повесь любой свой, он качается', c: '#d32ce6' },
+      { icon: '🎄', t: 'К празднику', d: 'Указатель «Леденец» и снежная лента бесплатно', c: '#2fd66e' },
+    ],
+    cta: { text: 'Собрать ленту', hash: 'profile/look/tape' },
+  },
+  {
     id: 'ny-2027', bonus: 10,
     tag: 'Обновление',
     title: 'С наступающим!',
@@ -765,6 +779,40 @@ export const COSMO = {
     { id: 'gold', n: 'Золотой зал', how: 'rank', rank: 15 },
     { id: 'aurora', n: 'Полярное сияние', how: 'drop' },
     { id: 'space', n: 'Космос', how: 'drop' },
+  ],
+  // Своя лента открытия (кейсы и батлы): c — цвет линии (любой фон CSS), s — сплошной цвет указателя
+  lines: [
+    { id: 'white', n: 'Белая', c: '#f2f5f8', s: '#f2f5f8', how: 'rank', rank: 0 },
+    { id: 'red', n: 'Лазер', c: '#ff4d4d', s: '#ff4d4d', how: 'buy', price: 5 },
+    { id: 'green', n: 'Зелёная', c: '#2fd66e', s: '#2fd66e', how: 'buy', price: 5 },
+    { id: 'teal', n: 'Бирюза', c: '#3fd3e6', s: '#3fd3e6', how: 'buy', price: 8 },
+    { id: 'pink', n: 'Розовая', c: '#e86ac8', s: '#e86ac8', how: 'buy', price: 10 },
+    { id: 'fire', n: 'Пламя', c: 'linear-gradient(135deg,#ffe14d,#ff7a1a 50%,#ff2d1a)', s: '#ff8a2a', how: 'buy', price: 40 },
+    { id: 'shine', n: 'Радуга', c: 'linear-gradient(135deg,#ff6b6b,#ffd36a 25%,#2fd66e 50%,#3fd3e6 75%,#e86ac8)', s: '#ffd36a', how: 'buy', price: 75 },
+    { id: 'ice', n: 'Лёд', c: 'linear-gradient(135deg,#fff,#8fd4ff 50%,#fff)', s: '#a8dcff', how: 'drop' },
+  ],
+  // Указатель над лентой: рисунки — components/tape.js → POINTERS
+  pointers: [
+    { id: 'arrows', n: 'Стрелки', how: 'rank', rank: 0 },
+    { id: 'candy', n: 'Леденец', how: 'event', from: '2026-12-15', to: '2027-01-14' },
+    { id: 'rhomb', n: 'Ромб', how: 'buy', price: 10 },
+    { id: 'bullet', n: 'Патрон', how: 'buy', price: 20 },
+    { id: 'scope', n: 'Прицел', how: 'buy', price: 30 },
+    { id: 'blade', n: 'Клинок', how: 'knives', knives: 1 },
+    { id: 'crown', n: 'Корона', how: 'rank', rank: 14 },
+    { id: 'bolt', n: 'Молния', how: 'drop' },
+  ],
+  // Подложка под карточками: bg — узор из фонов шапки (.pbg.bg-<bg>)
+  tapes: [
+    { id: 'steel', n: 'Сталь', bg: 'steel', how: 'rank', rank: 1 },
+    { id: 'snow', n: 'Снегопад', bg: 'snowfall', how: 'event', from: '2026-12-15', to: '2027-01-14' },
+    { id: 'camo', n: 'Камуфляж', bg: 'camo', how: 'buy', price: 10 },
+    { id: 'carbon', n: 'Карбон', bg: 'carbon', how: 'buy', price: 15 },
+    { id: 'hazard', n: 'Опасная зона', bg: 'hazard', how: 'buy', price: 20 },
+    { id: 'embers', n: 'Угли', bg: 'embers', how: 'buy', price: 45 },
+    { id: 'damask', n: 'Дамаск', bg: 'damask', how: 'knives', knives: 2 },
+    { id: 'elite', n: 'Элита', bg: 'elite', how: 'rank', rank: 16 },
+    { id: 'reactor', n: 'Реактор', bg: 'reactor', how: 'drop' },
   ],
   achShow: 3,                              // сколько ачивок можно выставить в профиле
 };

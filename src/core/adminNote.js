@@ -1,12 +1,12 @@
 // Что игрок увидит о выдаче из админки: общий текст для карточки в игре, сообщения бота и предпросмотра в самой админке.
 // → { icon, kind: gift | info, title, sub, item | case (что нарисовать на карточке) }
 
-import { COSMO } from '../config.js';
 import { getItem } from './catalog.js';
+import { KIND_NAMES, findCosmo } from './cosmo.js';
 
-const KIND_ACC = { frame: 'рамку', color: 'цвет ника', badge: 'значок', bg: 'шапку профиля', page: 'фон профиля' };
-const KIND_NAME = { frame: 'рамка', color: 'цвет ника', badge: 'значок', bg: 'шапка профиля', page: 'фон профиля' };
-const cosmoName = (kind, id) => (COSMO[{ frame: 'frames', color: 'colors', badge: 'badges', bg: 'bgs', page: 'pages' }[kind]] || []).find((x) => x.id === id)?.n || id;
+const KIND_ACC = { frame: 'рамку', color: 'цвет ника', badge: 'значок', bg: 'шапку профиля', page: 'фон профиля', line: 'линию ленты', pointer: 'указатель', tape: 'подложку ленты' };
+const KIND_NAME = Object.fromEntries(Object.entries(KIND_NAMES).map(([k, n]) => [k, n.toLowerCase()]));
+const cosmoName = (kind, id) => findCosmo(kind, id)?.n || id;
 
 export const itemName = (inst) => { const it = getItem(inst.id); return `${it.sv ? 'Сувенирный ' : inst.st ? 'StatTrak™ ' : ''}${it.n}${it.ph ? ` (${it.ph})` : ''}`; };
 

@@ -8,8 +8,9 @@ import { fillerItem } from '../../core/drop.js';
 import { rand } from '../../core/rng.js';
 import { sfx } from '../../audio/sfx.js';
 import { goldCard, itemCard } from './itemCard.js';
+import { dressTape } from './tape.js';
 
-export function spinRoulette(container, c, winInst, { fast = false, sound = true } = {}) {
+export function spinRoulette(container, c, winInst, { fast = false, sound = true, look = null } = {}) {
   const { cards, winIndex: W, cardWidth, gap } = ROULETTE;
   const step = cardWidth + gap;
   // В кейсах CS2 нож прячется за золотой ★-карточкой (канон); в своих кейсах показываем сам предмет
@@ -29,6 +30,7 @@ export function spinRoulette(container, c, winInst, { fast = false, sound = true
 
   container.innerHTML = `<div class="strip">${html.join('')}</div>`;
   const strip = container.firstElementChild;
+  dressTape(container, look); // линия, указатель и подложка игрока
   const center = container.clientWidth / 2;
   const offset = nearMiss ? 2 + rand() * 6 : 10 + rand() * (cardWidth - 20);
   const target = center - (W * step + offset);

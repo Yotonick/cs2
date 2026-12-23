@@ -62,8 +62,8 @@ const fresh = () => ({
   // Косметика (этап 9): свой ник, открытое (купленное/выбитое/выданное), надетое, теги от владельца
   cosmo: {
     nick: '', nickAt: 0,
-    owned: { frame: [], color: [], badge: [], bg: [], page: [] },
-    eq: { frame: '', color: '', badge: '', bg: '', page: '', tag: null },
+    owned: { frame: [], color: [], badge: [], bg: [], page: [], line: [], pointer: [], tape: [] },
+    eq: { frame: '', color: '', badge: '', bg: '', page: '', line: '', pointer: '', tape: '', charm: '', tag: null },
     ach: [],          // ачивки в витрине профиля
     tags: [],         // [{ text, color }] — выдаёт владелец; tag в eq — индекс
   },

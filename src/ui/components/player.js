@@ -3,6 +3,7 @@
 // Рамки рисует CSS (.avf.fr-<id>), список — config.js → COSMO.
 
 import { RANKS, TELEGRAM_BOT } from '../../config.js';
+import { getItem, imgUrl } from '../../core/catalog.js';
 import { findCosmo } from '../../core/cosmo.js';
 import { esc } from '../dom.js';
 
@@ -14,7 +15,9 @@ export function avatar(p, cls = '') {
     ? `<img class="av" src="${esc(p.photo)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'av',textContent:this.dataset.l}))" data-l="${esc(name[0])}">`
     : `<i class="av ${p?.bot ? 'bot' : ''}">${p?.bot ? 'BOT' : esc(name[0])}</i>`;
   const f = p?.look?.f && findCosmo('frame', p.look.f) ? p.look.f : '';
-  return `<span class="avf ${f ? 'fr-' + f : ''} ${cls}">${inner}</span>`;
+  // Брелок висит только на крупной аватарке (big) и в батле (hang): в списках он был бы кашей
+  const ch = p?.look?.h && /\b(big|hang)\b/.test(cls) ? getItem(p.look.h) : null;
+  return `<span class="avf ${f ? 'fr-' + f : ''} ${cls}">${inner}${ch?.k === 4 ? `<img class="avch" src="${esc(imgUrl(ch.img, 128))}" alt="" onerror="this.remove()">` : ''}</span>`;
 }
 
 // Пилюля тега: [DEV]
@@ -40,7 +43,7 @@ export function coverHtml(p, inner) {
 }
 
 // Фон страницы профиля. Меняет общий фон, пока открыт экран; pageBg('') возвращает обычный
-const pageUrl = (id, small = false) => `${import.meta.env.BASE_URL}pages/${id}${small ? '-s' : ''}.webp`;
+export const pageUrl = (id, small = false) => `${import.meta.env.BASE_URL}pages/${id}${small ? '-s' : ''}.webp`;
 export function pageBg(id) {
   const ok = !!id && !!findCosmo('page', id), el = document.querySelector('.bg');
   document.body.classList.toggle('scene-page', ok);
