@@ -1427,16 +1427,21 @@ a.trow,.plinks a{color:var(--ink)}
 .stage.on #rolls{padding:14px 0;animation:rollin .3s .12s ease-out both}
 @keyframes rollin{from{opacity:0;transform:scaleY(.7)}}
 .stage .roll{margin-top:0;margin-bottom:0}
-.stage:is(.n2,.n3,.n4,.n5) .roll{height:var(--rh)}
-.stage:is(.n2,.n3,.n4,.n5) .strip{padding:5px 0;height:100%;box-sizing:border-box}
-.stage:is(.n2,.n3,.n4,.n5) .it{display:flex;align-items:center;justify-content:center;min-height:0;height:100%;padding:4px 6px 8px;box-sizing:border-box}
-.stage:is(.n2,.n3,.n4,.n5) .it>:not(img:first-of-type,.goldcard){display:none}
-.stage:is(.n2,.n3,.n4,.n5) .it>img{height:100%;width:auto;max-width:100%;margin:0;object-fit:contain}
-.stage:is(.n2,.n3,.n4,.n5) .goldcard{height:auto;margin:0;font-size:38px;line-height:1}
-.stage.n2{--rh:138px}.stage.n3{--rh:104px}.stage.n4{--rh:min(84px,12.5vh)}.stage.n5{--rh:min(72px,10.2vh)}
-/* 3–5 лент выше картинки кейса: на время прячем подписи под ними, чтобы кнопка осталась на экране */
-.stage:is(.n3,.n4,.n5)~:is(.limbar,.cname,.cmeta,.mult){display:none}
-.stage:is(.n3,.n4,.n5)~.openrow{margin-top:6px}
+/* x2–x5: открытие на весь экран. Высоту экрана делим на число лент, но крупнее обычной лента не бывает */
+.spin{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;justify-content:center;gap:14px;overflow:hidden;overscroll-behavior:contain;touch-action:none;
+  padding:calc(var(--sat) + 12px) 0 calc(14px + env(safe-area-inset-bottom));background:rgba(16,18,23,.95);animation:rollin2 .2s ease-out;
+  --rh:min(172px,calc((100dvh - var(--sat) - env(safe-area-inset-bottom) - 100px - (var(--n) - 1)*8px)/var(--n)))}
+@keyframes rollin2{from{opacity:0}}
+.spinrolls{display:grid;gap:8px}
+.spin .roll{height:var(--rh);margin:0}
+.spin .strip{height:100%;box-sizing:border-box;padding:4px 0}
+.spin .it{display:flex;flex-direction:column;box-sizing:border-box;height:100%;padding:3px 10px 8px}
+.spin .it>img:first-of-type{flex:1 1 0;min-height:0;height:0;margin-bottom:-6px}
+.spin .it>:not(img){flex:0 0 auto;position:relative}
+.spin .it :is(.n,.s){line-height:1.15}
+.spin .it>.goldcard{flex:1 1 0;min-height:0;height:0;font-size:44px;line-height:1}
+.spin .btn{width:min(calc(100% - 30px),460px);margin:0 auto;flex:0 0 auto}
+@media(max-height:620px){.spin .it>:not(img:first-of-type,.goldcard){display:none}.spin .it>img:first-of-type{margin-bottom:0}}
 .pity{margin:16px auto 0}
 @media(max-width:720px){
   .cimg{padding:8px 0 4px}
@@ -1545,8 +1550,7 @@ body.scene-page .pcover.bare::after{background:linear-gradient(180deg,transparen
 .tptr svg{position:absolute;left:0;top:-2px;transform-origin:50% 0;transform:translateX(-50%) scale(var(--ps,1));overflow:visible}
 .tptr svg+svg{top:auto;bottom:-2px;transform-origin:50% 100%;transform:translateX(-50%) scale(var(--ps,1)) translateY(-100%) rotate(180deg)}
 .tptr.pt-scope svg{top:50%;transform-origin:50% 50%;transform:translate(-50%,-50%) scale(var(--ps,1))}
-.stage.n2 .tptr{--ps:.8}
-.stage:is(.n3,.n4,.n5) .tptr{--ps:.58}
+.spin .tptr{--ps:.72}
 /* в батле лента едет вниз: указатели по бокам */
 .reel .tptr{left:0;right:0;top:50%;bottom:auto;width:auto;height:0}
 .reel .tptr svg{left:0;top:0;transform-origin:50% 50%;transform:translate(-50%,-50%) rotate(-90deg) translateY(50%) scale(.72)}
