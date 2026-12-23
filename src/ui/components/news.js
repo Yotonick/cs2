@@ -56,6 +56,7 @@ export function showChallenge(p) {
   }, { onClose: () => document.getElementById('modal').classList.remove('glass') });
 }
 
+const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'новинка' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'новинки' : 'новинок');
 export function showNews() {
   const n = pendingNews();
   if (!n) return;
@@ -84,7 +85,7 @@ export function showNews() {
       ${n.sub ? `<p>${esc(n.sub)}</p>` : ''}
     </div>
     <div class="ngrid">${n.items.map((it) => `<div class="nit" style="--nc:${esc(it.c || '#2fd66e')}"><i>${it.icon}</i><b>${esc(it.t)}</b><span>${esc(it.d)}</span></div>`).join('')}</div>
-    ${n.more ? `<details class="nmore"><summary>И ещё ${n.more.length} новинок</summary><ul>${n.more.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    ${n.more ? `<details class="nmore"><summary>И ещё ${n.more.length} ${plural(n.more.length)}</summary><ul>${n.more.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     ${n.bonus ? `<div class="ngift"><span>Подарок за прочтение</span><b>+${money(n.bonus)}</b></div>` : ''}
     <div class="nbtns"><button class="btn ghost" data-a="ok">Понятно</button>${n.cta ? `<button class="btn" data-a="go">${esc(n.cta.text)}</button>` : ''}</div>
     <button class="lnk nall" data-a="all">Все обновления</button>

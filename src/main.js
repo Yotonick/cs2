@@ -2,6 +2,7 @@
 // #battles, #battles/new, #battle/<id>, #top/<вкладка>, #trade/<вкладка>[/<игрок>]), ивенты, рынок, связь с сервером.
 
 import './styles/main.css';
+import { checkVersion, watchVersion } from './platform/version.js';
 import { renderHeader, setActiveNav } from './ui/header.js';
 import { initModal, closeModal } from './ui/dom.js';
 import { startFeed } from './ui/components/feed.js';
@@ -174,6 +175,8 @@ function pollTick() {
 // Вернулся к игре — сразу свежие данные
 function wake() { lastInput = Date.now(); if (Date.now() - lastPoll >= ONLINE.pollMs) onlineLoop(); }
 
+checkVersion(); // старая копия из кэша — сразу перезагрузиться на свежую
+watchVersion();
 start().then(async () => {
   await accessGate(); // бот должен иметь право писать; всё остальное — после
   marketLoop();
