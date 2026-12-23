@@ -62,23 +62,25 @@ export function renderCase(root, [caseId]) {
     ${c.limited || c.event ? '<span style="flex:1"></span>' : '<span style="flex:1"></span><button class="snd favc" id="favc"></button>'}
     <button class="snd ${st.sound ? '' : 'off'}" id="snd" aria-label="Звук">${SND}</button>
   </div>
-  <div class="cimg ${c.custom ? 'custom' : ''}">${c.custom ? crateArt(c, { size: 512 }) : `<img src="${esc(imgUrl(c.img, 512))}" alt="" onerror="this.style.visibility='hidden'">`}</div>
+  <div class="stage" id="stage">
+    <div class="cimg ${c.custom ? 'custom' : ''}">${c.custom ? crateArt(c, { size: 512 }) : `<img src="${esc(imgUrl(c.img, 512))}" alt="" onerror="this.style.visibility='hidden'">`}</div>
+    <div id="rolls"></div>
+  </div>
   ${statusBar(c)}
   <div class="cname">${esc(c.n)}</div>
   <div class="cmeta">${c.sec === 'souvenir' ? `Ключ не нужен · ${c.items.length} скинов карты, на каждом золотые наклейки турнира` : c.sec === 'charm' ? `Ключ не нужен · ${c.items.length} брелоков, вешаются на любое оружие` : c.custom ? `Ключ не нужен · ${c.items.length} предметов, шанс у каждого свой` : c.capsule ? `Капсула ${money(boxPrice(c))}, ключ не нужен` : `Кейс ${money(boxPrice(c))} + ключ ${money(ECONOMY.keyPrice)}`}${c.event || c.capsule || c.custom ? '' : ` · ${changeHtml(caseHistory(c))} за 12 ч · <a href="#market/cases">график</a>`}</div>
   <div class="mult" id="count">${Array.from({ length: ECONOMY.maxOpenAtOnce }, (_, i) => `<button data-n="${i + 1}">x${i + 1}</button>`).join('')}</div>
-  <div class="pity" id="pity" hidden></div>
   <div class="openrow">
+    <button class="btn gold" id="ticketBtn" hidden></button>
     <button class="btn big" id="openBtn"></button>
+    <button class="btn big ghost" id="skipBtn" hidden>Пропустить</button>
     <div class="sub">
       ${c.event ? `<button class="btn gold" id="giftBtn">Открыть бесплатно</button>` : ''}
-      <button class="btn gold" id="ticketBtn" hidden></button>
       <label class="check"><input type="checkbox" id="fast" ${st.fast ? 'checked' : ''}> Быстрое открытие</label>
       <label class="check">Продавать сразу <select id="asell" aria-label="Автопродажа">${AUTOSELL.map((x) => `<option value="${x}" ${x === st.autosell ? 'selected' : ''}>${x ? `дешевле ${money(x)}` : 'выкл'}</option>`).join('')}</select></label>
-      <button class="btn ghost" id="skipBtn" hidden>Пропустить</button>
     </div>
   </div>
-  <div id="rolls"></div>
+  <div class="pity" id="pity" hidden></div>
   <div class="csec row spread" id="cont"><h2>${c.capsule ? 'Содержимое капсулы' : c.pack ? 'Содержимое набора' : 'Содержимое кейса'}</h2><span class="mute" style="font-size:13px">Нажми на предмет: сколько его выбивать</span></div>
   <div class="odds">${c.custom ? '' : RARITIES.map((r, i) => c.pool[i].length ? `<span style="border-color:${r.color}">${esc(names[i])} · ${pct(ECONOMY.rarityOdds[i])}</span>` : '').join('')}</div>
   <div class="cgrid" id="contents"></div>
@@ -163,9 +165,9 @@ export function renderCase(root, [caseId]) {
       giftBtn.textContent = ready ? 'Открыть бесплатно' : 'Бесплатно — завтра';
     }
     const left = getState().cases[c.id] || 0;
-    ticketBtn.hidden = !left;
-    ticketBtn.disabled = spinning;
-    ticketBtn.textContent = `Открыть бесплатно${left > 1 ? ` (${left})` : ''}`;
+    ticketBtn.hidden = !left || spinning;
+    const n = Math.min(count, left);
+    ticketBtn.textContent = `${n > 1 ? `Бесплатно ${n} шт` : 'Открыть бесплатно'}${left > n ? ` · есть ${left}` : ''}`;
   };
   refresh();
 
@@ -174,21 +176,38 @@ export function renderCase(root, [caseId]) {
     if (!n || spinning) return;
     count = +n.dataset.n;
     setSetting('openCount', count);
+    stageOff();
     refresh();
   });
   $('#fast', root).addEventListener('change', (e) => setSetting('fast', e.target.checked));
   $('#asell', root).addEventListener('change', (e) => setSetting('autosell', +e.target.value));
   skipBtn.addEventListener('click', () => skips.forEach((f) => f()));
 
-  async function doOpen(how = '') {
+  // Ленты крутятся на месте кейса: высоту сцены держим, чтобы кнопка под ней не прыгала
+  const stage = $('#stage', root), rolls = $('#rolls', root);
+  function stageOn(n) {
+    if (!stage.classList.contains('on')) stage.style.minHeight = stage.offsetHeight + 'px';
+    stage.className = `stage on n${n}`;
+  }
+  function stageOff() {
+    stage.className = 'stage';
+    stage.style.minHeight = '';
+    rolls.innerHTML = '';
+  }
+
+  // how: '' — за деньги, 'gift' — подарок ивента (один в день), 'ticket' — бесплатные открытия; n — сколько штук
+  async function doOpen(how = '', n = count) {
     if (spinning) return;
+    if (how === 'gift') n = 1;
+    if (how === 'ticket') n = Math.min(n, getState().cases[c.id] || 0);
     sfx.unlock();
     let res;
     holdProgress(); // ачивки и ранг — после ленты, чтобы не спойлерить дроп
     try {
-      res = await openCase(c.id, how ? 1 : count, { free: how === 'gift', ticket: how === 'ticket' });
+      res = await openCase(c.id, n, { free: how === 'gift', ticket: how === 'ticket' });
     } catch (err) {
       releaseProgress();
+      stageOff();
       sfx.error();
       toast(err.message, 'bad');
       return;
@@ -196,21 +215,23 @@ export function renderCase(root, [caseId]) {
     spinning = true;
     refresh();
     sfx.open();
-    const rolls = $('#rolls', root);
+    stageOn(res.drops.length);
     rolls.innerHTML = res.drops.map(() => `<div class="roll"></div>`).join('');
-    rolls.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    stage.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); // если сцена и так на экране, ничего не двигается
     const fast = getState().settings.fast;
     const spins = res.drops.map((d, i) => spinRoulette(rolls.children[i], c, d.inst, { fast, sound: i === 0 }));
     skips = spins.map((s) => s.skip);
-    skipBtn.hidden = false;
+    skipBtn.hidden = false; // встаёт на место «Открыть», палец никуда не двигается
+    openBtn.hidden = true;
     await Promise.all(spins.map((s) => s.done));
     skipBtn.hidden = true;
+    openBtn.hidden = false;
     spinning = false;
     refresh();
     const maxR = Math.max(...res.drops.map((d) => getItem(d.inst.id).r));
     sfx.reveal(maxR);
     if (res.drops.some((d) => patternInfo(d.inst)?.cls === 'gem')) setTimeout(() => sfx.gem(), 350);
-    await autosell(res.drops, maxR);
+    await autosell(res.drops, maxR, how);
     setTimeout(releaseProgress, 1200);
   }
 
@@ -219,7 +240,8 @@ export function renderCase(root, [caseId]) {
   ticketBtn.addEventListener('click', () => doOpen('ticket'));
 
   // Автопродажа: дешевле порога — сразу в деньги (редкие паттерны не трогаем). Если ушло всё, окно не показываем
-  async function autosell(drops, maxR) {
+  async function autosell(drops, maxR, how) {
+    const n = drops.length;
     const lim = getState().settings.autosell;
     const cheap = lim ? drops.filter((d) => priceOf(d.inst) < lim && !patternInfo(d.inst)?.cls) : [];
     if (cheap.length) {
@@ -230,10 +252,23 @@ export function renderCase(root, [caseId]) {
         drops = drops.filter((d) => !cheap.includes(d));
       } catch (err) { toast(err.message, 'bad'); }
     }
-    if (drops.length) showResult(drops, maxR);
+    if (drops.length) showResult(drops, maxR, how, n);
   }
 
-  function showResult(drops, maxR) {
+  // «Ещё раз» повторяет то, что открывали: есть ещё бесплатные — бесплатно, кончились — предлагаем купить один
+  function nextOpen(how, n) {
+    const left = getState().cases[c.id] || 0;
+    if (how === 'ticket' && left) {
+      const k = Math.min(n, left);
+      return { how, n: k, text: `Ещё ${k > 1 ? `${k} шт` : 'раз'} бесплатно · есть ${left}` };
+    }
+    if (how) return { how: '', n: 1, text: `Открыть за ${money(caseCost(c))}` };
+    return { how, n, text: `Ещё ${n > 1 ? `${n} шт` : 'раз'} · ${money(caseCost(c) * n)}` };
+  }
+
+  function showResult(drops, maxR, how, n) {
+    const next = nextOpen(how, n);
+    let again = false;
     const total = drops.reduce((s, d) => s + d.price, 0);
     const net = drops.reduce((s, d) => s + sellPrice(d.inst), 0);
     const uids = drops.map((d) => d.inst.uid);
@@ -259,7 +294,7 @@ export function renderCase(root, [caseId]) {
     html += `<div class="row">
         <button class="btn ghost" data-a="sell">Продать за ${money(net)}</button>
         <button class="btn ghost" data-a="keep">В инвентарь</button>
-        <button class="btn" data-a="again">Ещё раз · ${money(caseCost(c) * count)}</button>
+        <button class="btn" data-a="again">${next.text}</button>
       </div>`;
     openModal(html, (box, close) => {
       box.addEventListener('click', async (e) => {
@@ -272,9 +307,9 @@ export function renderCase(root, [caseId]) {
           close();
         }
         if (a === 'keep') close();
-        if (a === 'again') { close(); doOpen(); }
+        if (a === 'again') { again = true; close(); doOpen(next.how, next.n); }
       });
-    }, { wide: drops.length > 1 });
+    }, { wide: drops.length > 1, onClose: () => { if (!again) stageOff(); } }); // закрыл окно — кейс возвращается
     const gem = drops.map((d) => patternInfo(d.inst)).find((p) => p?.cls === 'gem');
     if (gem) toast(`Редкий паттерн: ${gem.label}!`, 'gold');
     else if (maxR === 4) toast('★ Редкий особый предмет!', 'gold');

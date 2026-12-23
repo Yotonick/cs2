@@ -19,6 +19,7 @@ import { botById, botProfiles, botsOnline, isBotId } from '../src/core/bots.js';
 import * as A from '../src/state/actions.js';
 import { cleanSettings, fresh, getState, migrate, useState } from '../src/state/store.js';
 import { adminNote, itemName } from '../src/core/adminNote.js';
+import { loadoutOf } from '../src/core/loadout.js';
 import { limitedCase } from '../src/core/custom.js';
 import { checkInitData } from './auth.js';
 import { MSG, botCheck, botDelete, botSend, h, notify, ownerText, pingStat, sendReminders } from './bot.js';
@@ -627,12 +628,12 @@ async function handle(req, env, ctx) {
   }
   if (um && m === 'GET') {
     if (um[2]) return json(req, { items: await inventoryOf(env, Number(um[1])) });
-    const r = await env.DB.prepare('SELECT id, name, nick, look, username, photo, rank, inv_value, best_price, best_item, knives, opened, showcase, battles_won, elo, elo_games, created, updated FROM users WHERE id = ?')
+    const r = await env.DB.prepare('SELECT id, name, nick, look, username, photo, rank, inv_value, best_price, best_item, knives, opened, showcase, battles_won, elo, elo_games, created, updated, (SELECT state FROM states s WHERE s.id = users.id) AS state FROM users WHERE id = ?')
       .bind(Number(um[1])).first();
     if (!r) throw new HttpError(404, 'Игрок не найден');
-    const { updated, ...p } = pub(r), rel = await relation(env, u.id, r.id);
+    const { updated, state, ...p } = pub(r), rel = await relation(env, u.id, r.id);
     // Когда заходил, видят только друзья
-    return json(req, { ...p, best_item: r.best_item ? JSON.parse(r.best_item) : null, showcase: JSON.parse(r.showcase), rel, ...(rel === 'friend' ? seenOf(updated) : {}) });
+    return json(req, { ...p, best_item: r.best_item ? JSON.parse(r.best_item) : null, showcase: JSON.parse(r.showcase), loadout: state ? loadoutOf(JSON.parse(state)) : null, rel, ...(rel === 'friend' ? seenOf(updated) : {}) });
   }
 
   if (path === '/api/friends' && m === 'GET') {

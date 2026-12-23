@@ -3,10 +3,13 @@
 
 import { ACHIEVEMENTS, TELEGRAM_BOT } from '../../config.js';
 import { getItem } from '../../core/catalog.js';
+import { loadoutOf } from '../../core/loadout.js';
+import { getState } from '../../state/store.js';
 import { friendAdd, friendRemove, isOnline, myBattleId, playerCard } from '../../state/api.js';
 import { shareLink } from '../../platform/telegram.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
+import { mountStand, standHtml } from '../components/stand.js';
 import { avatar, coverHtml, nameHtml, offlinePanel, rankBadge, seenText } from '../components/player.js';
 import { $, confirmModal, esc, money, toast } from '../dom.js';
 import { eloBadge } from './battles.js';
@@ -33,12 +36,14 @@ export function renderPlayer(root, [id]) {
   const draw = () => {
     const items = p.showcase.filter((x) => getItem(x.id));
     const ach = (p.look?.a || []).map((a) => ACHIEVEMENTS.find((x) => x.id === a)).filter(Boolean);
+    const lo = p.rel === 'me' ? loadoutOf(getState()) : p.loadout; // у ботов и на старом сервере лоадаута нет
     const cell = (label, value) => `<div><small class="mute">${label}</small><b>${value}</b></div>`;
     root.innerHTML = `${coverHtml(p, `${avatar(p, 'big')}<div><div class="nm">${nameHtml(p, 'span')}</div>${rankBadge(p.rank)}${p.rel === 'friend' ? `<div class="seen ${p.online ? 'on' : ''}">${seenText(p)}</div>` : ''}</div>`)}
       <div class="pbtns">
         ${p.rel === 'me' ? '<a class="btn" href="#profile/look">Настроить стиль</a>' : p.bot ? '' : `${p.rel === 'friend' ? `<a class="btn" href="#battles/new/${p.id}">Вызвать на батл</a>` : ''}${FRIEND_BTN[p.rel] || ''}<a class="btn ghost" href="#trade/new/${p.id}">Обмен, подарок</a>`}
         ${p.bot ? '' : '<button class="btn ghost" data-share>Поделиться</button>'}
       </div>
+      ${lo ? standHtml(lo, p.rel === 'me') : ''}
       ${ach.length ? `<div class="panel"><h3>Ачивки</h3><div class="achshow">${ach.map((a) => `<div><i>★</i><b>${esc(a.name)}</b><small class="mute">${esc(a.text)}</small></div>`).join('')}</div></div>`
         : p.rel === 'me' ? '<div class="panel mute">Выбери до трёх ачивок в <a class="lnk" href="#profile/ach">Профиль → Ачивки</a>, и они появятся здесь.</div>' : ''}
       <div class="panel"><h3>Статистика</h3><div class="pstats">
@@ -47,6 +52,7 @@ export function renderPlayer(root, [id]) {
       </div></div>
       ${p.best_item && getItem(p.best_item.id) ? `<div class="panel"><h3>Лучший дроп</h3><div class="items small">${itemCard(p.best_item, { price: p.best_price })}</div></div>` : ''}
       ${items.length ? `<div class="panel"><h3>Самое дорогое в инвентаре</h3><div class="items small">${items.map((x) => itemCard(x)).join('')}</div></div>` : ''}`;
+    if (lo) mountStand(root, lo, p.rel === 'me');
   };
 
   const load = async () => {

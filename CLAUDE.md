@@ -52,6 +52,7 @@ src/
     games.js       мини-игры: краш, монетка, рулетка цветов, скретч-билет, мины, башня, плинко (экраны — games.js и gamesRounds.js)
     progress.js    прогрессия: опыт и ранги, задания дня, недельный дроп, пропуск сезона, ачивки
     adminNote.js   что игрок увидит о выдаче из админки (сервер и предпросмотр)
+    loadout.js     что надето за CT и T — для стенда в профиле (сервер и игра)
     battle.js      батлы: проверка комнаты, розыгрыш раундов, рейтинг Elo и лиги (крутится на сервере)
   state/
     store.js       состояние игрока + localStorage + миграции сохранений
@@ -60,7 +61,7 @@ src/
     net.js         запросы к серверу cs2-sim с подписью Telegram
   ui/              интерфейс; зовёт только state/api.js и читает store
     views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #daily, #battles, #battles/new[/<друг>], #battles/history, #battle/<id>, #top/<вкладка>[/friends], #player/<id>, #friends, #history, #trade/<вкладка>[/<игрок>], #admin[/<вкладка>|/<id>] — только владельцу)
-    components/    crate (картинка своего кейса), player (аватар в рамке, ник с цветом/значком/тегом, значок ранга), news (окно «Что нового» при входе, анонсы — NEWS в config.js), friendPick (окно «кого позвать»), access (окно «Разреши боту писать» при входе), itemCard, inspect (осмотр предмета), chart (графики), feed (лента дропов), boosts (полоса ивентов), scratch (слой краски для скретч-билета), dropCalc (калькулятор «сколько выбивать»), roulette, progressToasts (уведомления о ранге и ачивках)
+    components/    crate (картинка своего кейса), player (аватар в рамке, ник с цветом/значком/тегом, значок ранга), news (окно «Что нового» при входе, анонсы — NEWS в config.js), friendPick (окно «кого позвать»), access (окно «Разреши боту писать» при входе), itemCard, inspect (осмотр предмета), stand (стенд лоадаута в профиле), chart (графики), feed (лента дропов), boosts (полоса ивентов), scratch (слой краски для скретч-билета), dropCalc (калькулятор «сколько выбивать»), roulette, progressToasts (уведомления о ранге и ачивках)
     dom.js         esc(), money(), toast, модалки
   platform/        telegram.js — Telegram Mini App: вход, кнопка «Назад», вибрация, облачное сохранение (см. docs/TELEGRAM.md)
   audio/sfx.js     звуки: сэмплы из public/sounds (Kenney и SoundKit, CC0), раскладка в config.js → SOUND, см. docs/SOUNDS.md
