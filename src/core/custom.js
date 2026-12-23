@@ -112,7 +112,8 @@ function build(spec) {
   // Нет дешёвых предметов (ножевые кейсы) — добавляем скины подешевле цены кейса, как на кейс-сайтах:
   // иначе окупаемость не опустить ниже 100%
   if (picked.length && picked.reduce((m, x) => Math.min(m, x.v), Infinity) > target * 0.5) {
-    const lo2 = target * (CUSTOM.cheapFrom ?? 0.15), hi2 = target * 0.5;
+    const [from, to] = CUSTOM.sections.find((x) => x.id === spec.sec)?.cheap || [CUSTOM.cheapFrom, CUSTOM.cheapTo];
+    const lo2 = target * from, hi2 = target * to;
     let pool = all({ ...spec, k: [0], r: undefined }).filter((x) => x.v >= lo2 && x.v <= hi2);
     if (pool.length < 4) pool = all({ k: [0] }).filter((x) => x.v >= lo2 && x.v <= hi2);
     picked = picked.concat(spread(pool, CUSTOM.cheapCount ?? 4, spec.id + ':cheap'));
