@@ -48,6 +48,24 @@ async function tg(env, method, body) {
 
 let noPics = 0; // баннеры не открылись (например, сайт ещё не обновился) — 10 минут шлём без них
 
+// Почему не дошло: −2 — заблокировал бота, −1 — не давал доступ, 0 — другая причина (сбой, лимит), доступ тут ни при чём
+export function whyNot(r) {
+  const d = r.description || '';
+  if (r.error_code === 403) return /blocked|deactivated|kicked/i.test(d) ? -2 : -1;
+  return r.error_code === 400 && /chat not found|PEER_ID_INVALID/i.test(d) ? -1 : 0;
+}
+// Запоминаем в users.bot: при следующем входе игра попросит доступ
+async function failed(env, chatId, r) {
+  const why = whyNot(r);
+  if (why) await env.DB.prepare('UPDATE users SET bot = ?1 WHERE id = ?2 AND bot != ?1').bind(why, chatId).run().catch(() => {});
+  return false;
+}
+// Может ли бот писать → 1, −1, −2 или 0 (не узнали). Игроку ничего не приходит, только «печатает…» на пару секунд
+export async function botCheck(env, chatId) {
+  const r = await tg(env, 'sendChatAction', { chat_id: chatId, action: 'typing' });
+  return r.ok ? 1 : whyNot(r);
+}
+
 // Бот может писать, только если игрок разрешил (нажал Start или согласился в игре), иначе Telegram вернёт ошибку,
 // и игрок увидит всё только в игре. → номер сообщения (или true), false — не дошло
 export async function botSend(env, chatId, { pic, text, button = '🎮 Открыть игру', go = '', tip = false }) {
@@ -58,11 +76,11 @@ export async function botSend(env, chatId, { pic, text, button = '🎮 Откр�
   if (pic && text.length <= 1000 && Date.now() > noPics) {
     const r = await tg(env, 'sendPhoto', { ...base, photo: `${GAME_URL}bot/${pic}.jpg?v=${BANNER_V}`, caption: text });
     if (r.ok) return r.result?.message_id || true;
-    if (r.error_code !== 400 || !/photo|url|file|media|webp|image|content/i.test(r.description || '')) return false; // дело не в картинке
+    if (r.error_code !== 400 || !/photo|url|file|media|webp|image|content/i.test(r.description || '')) return failed(env, chatId, r); // дело не в картинке
     noPics = Date.now() + 600000;
   }
   const r = await tg(env, 'sendMessage', { ...base, text, link_preview_options: { is_disabled: true } });
-  return r.ok === true && (r.result?.message_id || true);
+  return r.ok === true ? r.result?.message_id || true : failed(env, chatId, r);
 }
 
 // Убрать своё сообщение (отмена выдачи). Не вышло — не страшно

@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS users (
   banned INTEGER NOT NULL DEFAULT 0,
   elo INTEGER NOT NULL DEFAULT 1000, -- рейтинг батлов
   elo_games INTEGER NOT NULL DEFAULT 0,
+  bot INTEGER NOT NULL DEFAULT 0,  -- бот может писать: 1 — да, 0 — не проверяли, -1 — не давал доступ, -2 — заблокировал
   created INTEGER NOT NULL,
   updated INTEGER NOT NULL
 );

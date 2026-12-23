@@ -21,7 +21,7 @@ import { cleanSettings, fresh, getState, migrate, useState } from '../src/state/
 import { adminNote, itemName } from '../src/core/adminNote.js';
 import { limitedCase } from '../src/core/custom.js';
 import { checkInitData } from './auth.js';
-import { MSG, botDelete, botSend, h, notify, ownerText, pingStat, sendReminders } from './bot.js';
+import { MSG, botCheck, botDelete, botSend, h, notify, ownerText, pingStat, sendReminders } from './bot.js';
 
 const ORIGINS = ['https://yotonick.github.io', 'http://localhost:5173', 'http://localhost:4173'];
 
@@ -47,16 +47,17 @@ async function auth(req, env) {
   if (!u) throw new HttpError(401, 'Открой игру через Telegram');
   const now = Date.now();
   // Записи в базу дороже чтения и кончаются первыми, поэтому «был в игре» обновляем раз в ONLINE.touchMs, а не на каждый запрос
-  let r = await env.DB.prepare('SELECT nick, look, banned, name, username, photo, updated FROM users WHERE id = ?').bind(u.id).first();
+  let r = await env.DB.prepare('SELECT nick, look, banned, bot, name, username, photo, updated FROM users WHERE id = ?').bind(u.id).first();
   if (!r || now - r.updated > ONLINE.touchMs || r.name !== u.name || r.username !== u.username || r.photo !== u.photo) {
     r = await env.DB.prepare(`INSERT INTO users (id, name, username, photo, created, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?5)
-      ON CONFLICT(id) DO UPDATE SET name = ?2, username = ?3, photo = ?4, updated = ?5 RETURNING nick, look, banned`).bind(u.id, u.name, u.username, u.photo, now).first();
+      ON CONFLICT(id) DO UPDATE SET name = ?2, username = ?3, photo = ?4, updated = ?5 RETURNING nick, look, banned, bot`).bind(u.id, u.name, u.username, u.photo, now).first();
   }
   u.owner = isOwner(env, u.id);
   if (r?.banned && !u.owner) throw new HttpError(403, 'Аккаунт заблокирован');
   u.tgName = u.name;
   u.name = r?.nick || u.name; // ник из игры важнее имени в Telegram
   u.look = parseLook(r?.look);
+  u.bot = r?.bot || 0;
   return u;
 }
 
@@ -405,6 +406,7 @@ const GROUPS = {
   sleep: 'updated < ?1 - 604800000',
   top: 'id IN (SELECT id FROM users ORDER BY inv_value DESC LIMIT 10)',
   online: 'updated > ?1 - 300000',
+  nobot: 'bot < 0 AND ?1 > 0',
 };
 const BULK = 5; // раздача: игроков за один запрос (у каждого читаем и пишем всё состояние, это дорого)
 const USER_SORT = { seen: 'u.updated', bal: 'balance', inv: 'u.inv_value', opened: 'u.opened', new: 'u.created' };
@@ -507,7 +509,7 @@ async function handle(req, env, ctx) {
       if (!mail) return json(req, { owner: u.owner, rev: known, live });
     }
     const out = await withState(env, u.id, null);
-    return json(req, { owner: u.owner, live, goal: await loadGoal(env), limited: await loadLimited(env), rev: out.rev, notices: out.notices, events: out.events, ...(out.changed || known !== out.rev ? { state: publicState(out.state) } : {}) });
+    return json(req, { owner: u.owner, bot: u.bot, live, goal: await loadGoal(env), limited: await loadLimited(env), rev: out.rev, notices: out.notices, events: out.events, ...(out.changed || known !== out.rev ? { state: publicState(out.state) } : {}) });
   }
 
   // Первый вход онлайн: заводим новое сохранение. С телефона берём только настройки: баланс и предметы оттуда
@@ -518,7 +520,19 @@ async function handle(req, env, ctx) {
     Object.assign(s.settings, cleanSettings(b.settings || b.state?.settings));
     await env.DB.prepare(`INSERT INTO states (id, state, rev, tok, updated) VALUES (?, ?, 1, '', ?) ON CONFLICT(id) DO NOTHING`).bind(u.id, JSON.stringify(s), Date.now()).run();
     const out = await withState(env, u.id, null);
-    return json(req, { rev: out.rev, live, goal: await loadGoal(env), limited: await loadLimited(env), notices: out.notices, state: publicState(out.state) });
+    return json(req, { bot: u.bot, rev: out.rev, live, goal: await loadGoal(env), limited: await loadLimited(env), notices: out.notices, state: publicState(out.state) });
+  }
+
+  // Может ли бот писать игроку. Telegram спрашиваем, только пока ответа «да» нет; дальше помним его в users.bot,
+  // пока какое-нибудь сообщение не дойдёт (server/bot.js → failed). Есть доступ — бонус один раз
+  if (path === '/api/bot/check' && m === 'POST') {
+    let bot = u.bot;
+    if (bot !== 1) {
+      bot = await botCheck(env, u.id);
+      if (bot && bot !== u.bot) await env.DB.prepare('UPDATE users SET bot = ? WHERE id = ?').bind(bot, u.id).run();
+    }
+    if (bot !== 1) return json(req, { bot, result: 0 });
+    return reply(req, await withState(env, u.id, A.claimAccess, { tag: 'claimAccess' }), { bot });
   }
 
   if (path === '/api/act' && m === 'POST') {
@@ -911,7 +925,7 @@ async function handle(req, env, ctx) {
     if (path === '/api/admin/stats' && m === 'GET') {
       const now = Date.now();
       const r = await env.DB.prepare(`SELECT COUNT(*) AS users, SUM(updated > ?1) AS day, SUM(updated > ?2) AS week, SUM(updated > ?3) AS online,
-        SUM(opened) AS opened, SUM(inv_value) AS inv, SUM(banned) AS banned FROM users`).bind(now - 86400000, now - 7 * 86400000, now - 5 * 60000).first();
+        SUM(opened) AS opened, SUM(inv_value) AS inv, SUM(banned) AS banned, SUM(bot < 0) AS nobot FROM users`).bind(now - 86400000, now - 7 * 86400000, now - 5 * 60000).first();
       const b = await env.DB.prepare(`SELECT SUM(json_extract(state, '$.balance')) AS balance FROM states`).first();
       const t = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM battles WHERE created > ?1) AS battles, (SELECT COUNT(*) FROM trades WHERE created > ?1) AS trades`)
         .bind(now - 86400000).first();
@@ -1066,12 +1080,12 @@ async function handle(req, env, ctx) {
     const am = path.match(/^\/api\/admin\/user\/(\d+)$/);
     if (am) {
       const id = Number(am[1]);
-      const r = await env.DB.prepare('SELECT id, name, nick, look, username, photo, rank, inv_value, opened, knives, banned, created, updated FROM users WHERE id = ?').bind(id).first();
+      const r = await env.DB.prepare('SELECT id, name, nick, look, username, photo, rank, inv_value, opened, knives, banned, bot, created, updated FROM users WHERE id = ?').bind(id).first();
       if (!r) throw new HttpError(404, 'Игрок не найден');
       const card = async () => {
         const st = await env.DB.prepare('SELECT state FROM states WHERE id = ?').bind(id).first();
         const s = st ? JSON.parse(st.state) : null;
-        const fresh = await env.DB.prepare('SELECT nick, look, banned FROM users WHERE id = ?').bind(id).first();
+        const fresh = await env.DB.prepare('SELECT nick, look, banned, bot FROM users WHERE id = ?').bind(id).first();
         return { ...pub({ ...r, ...fresh }), tgName: r.name, owner: isOwner(env, id), balance: s?.balance ?? null, cosmo: s?.cosmo || null };
       };
       if (m === 'GET') return json(req, await card());

@@ -17,11 +17,13 @@ import { getState, mutate, setServerState } from './store.js';
 
 export * from './actions.js';
 
-let server = false, owner = false;
+let server = false, owner = false, bot = 0;
 export const isOnline = () => online;
 export const serverMode = () => server;
 // Владелец игры (сервер говорит по OWNER_ID): ему видна админка
 export const isOwner = () => owner;
+// Может ли бот писать игроку: 1 — да, 0 — ещё не проверяли, −1 — не давал доступ, −2 — заблокировал
+export const botAccess = () => bot;
 
 // ---------- связь с сервером ----------
 
@@ -48,6 +50,7 @@ function gotLive(live, limited, goal) {
 
 function apply(r) {
   if (typeof r.owner === 'boolean') owner = r.owner;
+  if (typeof r.bot === 'number') bot = r.bot;
   gotLive(r.live, r.limited, r.goal);
   if (r.state && r.rev >= rev) { rev = r.rev; setServerState(r.state); } // фоновый ответ мог опоздать — старое состояние не берём
   if (r.events?.length) A.pushProgressEvents(r.events);
@@ -63,6 +66,13 @@ export async function connectServer() {
   apply(r);
   server = true;
   return true;
+}
+
+// Проверить доступ бота; если он есть, сервер один раз даёт бонус → { bot, paid }
+export async function checkAccess() {
+  if (!server) return { bot: 0, paid: 0 };
+  const r = apply(await req('/api/bot/check', { method: 'POST', body: {} }));
+  return { bot: r.bot, paid: r.result || 0 };
 }
 
 // Подтянуть свежее состояние (подарки, обмены, итоги батлов приходят так)

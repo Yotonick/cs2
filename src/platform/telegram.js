@@ -2,6 +2,8 @@
 // Вне Telegram всё здесь молча ничего не делает — игра работает как обычный сайт.
 // Скрипт telegram-web-app.js подключён в index.html до наших модулей.
 
+import { TELEGRAM_BOT } from '../config.js';
+
 const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null;
 
 // initData не пустая только когда страница реально открыта как Mini App
@@ -27,15 +29,19 @@ export function initTelegram({ onBack }) {
   if (at('6.1')) tg.BackButton.onClick(onBack);
 }
 
-// Разрешение боту писать игроку (уведомления о подарках от владельца и т.п.). Спрашиваем один раз:
-// если игрок уже нажимал Start у бота, Telegram сразу ответит «да» без окна.
-export function askWriteAccess() {
-  if (!inTelegram || !at('6.9') || !tg.requestWriteAccess) return;
-  try {
-    if (localStorage.getItem('cs2sim.wa')) return;
-    localStorage.setItem('cs2sim.wa', '1');
-  } catch { return; }
-  tg.requestWriteAccess(() => {});
+// Окно Telegram «Разрешить боту писать?» → true / false, null — ответа нет: старый Telegram или окно не открылось.
+// Ждём недолго: Telegram на компьютере при повторном запросе может не ответить вовсе
+export function requestWrite() {
+  return new Promise((resolve) => {
+    if (!at('6.9') || !tg.requestWriteAccess) return resolve(null);
+    setTimeout(() => resolve(null), 20000);
+    try { tg.requestWriteAccess((ok) => resolve(!!ok)); } catch { resolve(null); }
+  });
+}
+// Чат с ботом: там можно нажать «Запустить» или «Разблокировать»
+export function openBot() {
+  const url = `https://t.me/${TELEGRAM_BOT}?start=access`;
+  if (at('6.1')) tg.openTelegramLink(url); else window.open(url, '_blank');
 }
 
 export function setBackButton(visible) {
