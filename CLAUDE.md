@@ -62,12 +62,13 @@ src/
     net.js         запросы к серверу cs2-sim с подписью Telegram
   ui/              интерфейс; зовёт только state/api.js и читает store
     views/         экраны (роутинг по хэшу в main.js: #cases, #case/<id>, #inventory, #collections, #collection/<id>, #loadout, #market/<вкладка>, #craft/<вкладка>, #games/<вкладка>, #profile/<вкладка>, #daily, #battles, #battles/new[/<друг>], #battles/history, #battle/<id>, #top/<вкладка>[/friends], #player/<id>, #friends, #history, #updates, #trade/<вкладка>[/<игрок>], #admin[/<вкладка>|/<id>] — только владельцу)
-    components/    crate (картинка своего кейса), player (аватар в рамке, ник с цветом/значком/тегом, значок ранга), news (окно «Что нового» при входе, анонсы — NEWS в config.js), friendPick (окно «кого позвать»), access (окно «Разреши боту писать» при входе), itemCard, inspect (осмотр предмета), stand (стенд лоадаута в профиле), chart (графики), feed (лента дропов), boosts (полоса ивентов), scratch (слой краски для скретч-билета), dropCalc (калькулятор «сколько выбивать»), roulette, progressToasts (уведомления о ранге и ачивках)
+    components/    crate (картинка своего кейса), player (аватар в рамке, ник с цветом/значком/тегом, значок ранга), news (окно «Что нового» при входе, анонсы — NEWS в config.js), friendPick (окно «кого позвать»), access (окно «Разреши боту писать» при входе), itemCard, inspect (осмотр предмета), stand (стенд лоадаута в профиле), tape (своя лента: линия, указатель, подложка), vs (заставка перед батлом), chart (графики), feed (лента дропов), boosts (полоса ивентов), scratch (слой краски для скретч-билета), dropCalc (калькулятор «сколько выбивать»), roulette, progressToasts (уведомления о ранге и ачивках)
     dom.js         esc(), money(), toast, модалки
   platform/        version.js — свежая ли версия: сверяет вшитый номер сборки с dist/version.json и перезагружает игру (Telegram держит старую копию в кэше)
                    telegram.js — Telegram Mini App: вход, кнопка «Назад», вибрация, облачное сохранение (см. docs/TELEGRAM.md)
   audio/sfx.js     звуки: сэмплы из public/sounds (Kenney и SoundKit, CC0), раскладка в config.js → SOUND, см. docs/SOUNDS.md
   data/            сгенерированные JSON — руками не править
+public/pages/       фоны страницы профиля (рисует scripts/pages.py; <id>.webp и превью <id>-s.webp), список — COSMO.pages
 public/bot/         баннеры к сообщениям бота (рисует scripts/banners.py)
 server/bot.js      сообщения от бота: тексты, отправка, напоминания по расписанию
 server/            сервер на Cloudflare Workers + D1: профили, топ, живая лента, батлы (см. docs/SERVER.md)

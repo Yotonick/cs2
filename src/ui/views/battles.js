@@ -2,6 +2,8 @@
 // Батл разыгрывает сервер; клиент только показывает раунды по времени startAt, чтобы у всех игроков всё совпадало.
 
 import { avatar as playerAvatar, nameHtml } from '../components/player.js';
+import { dressTape } from '../components/tape.js';
+import { showVs } from '../components/vs.js';
 import { BATTLE, ELO, TELEGRAM_BOT } from '../../config.js';
 import { CASES, getItem, imgUrl, rarityColor } from '../../core/catalog.js';
 import { activeEvent, eventCase } from '../../core/events.js';
@@ -26,7 +28,7 @@ async function run(fn, ok) {
   try { const r = await fn(); ok?.(r); return r; } catch (err) { sfx.error(); toast(err.message, 'bad'); return null; }
 }
 
-const avatar = (p) => (p ? playerAvatar(p) : '<i class="av">+</i>');
+const avatar = (p) => (p ? playerAvatar(p, 'hang') : '<i class="av">+</i>');
 
 function offline(root) {
   root.innerHTML = `<div class="sec"><h2>Батлы</h2></div>
@@ -207,7 +209,7 @@ export function renderBattle(root, [id]) {
   if (!isOnline()) return offline(root);
   root.innerHTML = `<a class="back" href="#battles">← Все батлы</a><div id="room"><div class="empty">Загружаем батл…</div></div>`;
   const el = $('#room', root);
-  let b = null, alive = true, poll = 0, raf = 0, built = false, shownRound = -1, finished = false, revealed = false, live = 0, liveBusy = false, seen = 0, rematchId = null, picking = false;
+  let b = null, alive = true, poll = 0, raf = 0, built = false, shownRound = -1, finished = false, revealed = false, live = 0, liveBusy = false, seen = 0, rematchId = null, picking = false, vs = null;
 
   const load = async () => {
     try {
@@ -323,6 +325,7 @@ export function renderBattle(root, [id]) {
       cells.push(`<div class="rc" style="--rc:${rarityColor(it)}">${gold ? '<span class="gq">★</span>' : `<img src="${esc(imgUrl(it.img, 128))}" alt="">`}</div>`);
     }
     reel.innerHTML = `<div class="rstrip">${cells.join('')}</div><i class="rline"></i>`;
+    dressTape(reel, b.players[+reel.dataset.reel]?.look); // у каждого крутится его лента
     const strip = reel.firstElementChild;
     const mid = reel.clientHeight / 2 - CELL / 2;
     const target = mid - WIN * CELL + (Math.random() * 30 - 15);
@@ -352,6 +355,7 @@ export function renderBattle(root, [id]) {
       el2('#bround').textContent = `через ${Math.ceil((b.startAt - now) / 1000)}`;
       if (shownRound !== -2) {
         shownRound = -2;
+        if (b.startAt - now > 1200) vs = showVs(b, me, b.startAt - now);
         el.querySelectorAll('[data-reel]').forEach((r) => { r.innerHTML = '<div class="reelwait">Старт</div>'; });
       }
       return;
@@ -481,5 +485,5 @@ export function renderBattle(root, [id]) {
   load();
   poll = setInterval(() => { if (!document.hidden) load(); }, BATTLE.pollMs);
   raf = requestAnimationFrame(tick);
-  return () => { alive = false; clearInterval(poll); clearInterval(live); cancelAnimationFrame(raf); };
+  return () => { alive = false; vs?.(); clearInterval(poll); clearInterval(live); cancelAnimationFrame(raf); };
 }

@@ -2,9 +2,11 @@
 // Чистые функции: состояние приходит параметром. Настройки — config.js → COSMO.
 
 import { ACHIEVEMENTS, COSMO, RANKS } from '../config.js';
+import { getItem } from './catalog.js';
+import { dayKey } from './time.js';
 
-export const KINDS = { frame: 'frames', color: 'colors', badge: 'badges', bg: 'bgs' };
-export const KIND_NAMES = { frame: 'Рамка', color: 'Цвет ника', badge: 'Значок', bg: 'Фон профиля', tag: 'Тег' };
+export const KINDS = { frame: 'frames', color: 'colors', badge: 'badges', bg: 'bgs', page: 'pages', line: 'lines', pointer: 'pointers', tape: 'tapes' };
+export const KIND_NAMES = { frame: 'Рамка', color: 'Цвет ника', badge: 'Значок', bg: 'Шапка профиля', page: 'Фон профиля', line: 'Линия ленты', pointer: 'Указатель', tape: 'Подложка ленты', tag: 'Тег' };
 export const listOf = (kind) => COSMO[KINDS[kind]] || [];
 export const findCosmo = (kind, id) => listOf(kind).find((x) => x.id === id) || null;
 
@@ -19,22 +21,35 @@ export function isOwned(s, kind, id) {
   return false;
 }
 
+// Брелок на аватарке — настоящий, из инвентаря (сам по себе или на оружии). Продал или отдал — пропадёт и с аватарки
+export const hasCharm = (s, id) => getItem(id)?.k === 4 && s.inv.some((x) => x.id === id || x.charm?.id === id);
+
+// Праздничное: можно забрать сейчас
+export const eventOpen = (it, day = dayKey()) => it.how === 'event' && day >= it.from && day <= it.to;
+
 export function howText(it) {
   if (it.how === 'buy') return `Купить за $${it.price}`;
   if (it.how === 'rank') return `С ранга ${RANKS.short[it.rank]}`;
   if (it.how === 'knives') return it.knives === 1 ? 'Выбей нож' : `Выбей ${it.knives} ножа`;
   if (it.how === 'prestige') return `Престиж ${it.prestige}`;
   if (it.how === 'drop') return 'Выпадает из кейсов';
+  if (it.how === 'event') return 'Праздник прошёл';
   return 'Выдаёт владелец игры';
 }
 
-// Что видят другие: { f, c, b, t: { text, color }, g: фон профиля, a: [id ачивок в витрине], p: престиж } — только надетое и открытое
+// Что видят другие: { f, c, b, t: { text, color }, g: шапка профиля, w: фон страницы профиля,
+// l, o, k: линия, указатель и подложка ленты, h: id брелка, a: [id ачивок в витрине], p: престиж } — только надетое и открытое
 export function lookOf(s) {
   const e = s.cosmo.eq, out = {};
   if (e.frame && isOwned(s, 'frame', e.frame)) out.f = e.frame;
   if (e.color && isOwned(s, 'color', e.color)) out.c = e.color;
   if (e.badge && isOwned(s, 'badge', e.badge)) out.b = e.badge;
   if (e.bg && isOwned(s, 'bg', e.bg)) out.g = e.bg;
+  if (e.page && isOwned(s, 'page', e.page)) out.w = e.page;
+  if (e.line && isOwned(s, 'line', e.line)) out.l = e.line;
+  if (e.pointer && isOwned(s, 'pointer', e.pointer)) out.o = e.pointer;
+  if (e.tape && isOwned(s, 'tape', e.tape)) out.k = e.tape;
+  if (e.charm && hasCharm(s, e.charm)) out.h = e.charm;
   if (s.progress.prestige) out.p = s.progress.prestige;
   const a = achShown(s);
   if (a.length) out.a = a;

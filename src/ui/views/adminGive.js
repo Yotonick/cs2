@@ -2,14 +2,15 @@
 
 import { CAPSULES, CASES, ITEMS, RARITIES, WEARS, getItem, imgUrl, rarityColor, splitName, wearIndex, wearRange } from '../../core/catalog.js';
 import { adminNote, itemName } from '../../core/adminNote.js';
-import { KIND_NAMES, listOf } from '../../core/cosmo.js';
+import { KINDS, KIND_NAMES, listOf } from '../../core/cosmo.js';
 import { patternInfo } from '../../core/patterns.js';
 import { adminAct, adminGiveMany, adminUndoAll, caseFullCost, charmPacks, customCases, priceOf, souvenirPacks } from '../../state/api.js';
 import { sfx } from '../../audio/sfx.js';
 import { crateArt } from '../components/crate.js';
 import { itemCard } from '../components/itemCard.js';
 import { adminCardHtml } from '../components/news.js';
-import { avatar, coverHtml, nameHtml, tagHtml } from '../components/player.js';
+import { avatar, coverHtml, nameHtml, pagePreview, tagHtml } from '../components/player.js';
+import { TAPE_KEY, tapePreview } from '../components/tape.js';
 import { $, closeModal, esc, money, openModal, toast } from '../dom.js';
 import { failText } from './adminLog.js';
 import { botPreview } from './adminTools.js';
@@ -175,15 +176,15 @@ export function openGive(u, { tab = 'item', many = null, onPick = null, onDone }
       },
       style() {
         const s = S.style;
-        body.innerHTML = `<div class="gvtypes">${['frame', 'color', 'badge', 'bg', 'tag'].map((k) => `<button class="chip ${k === s.kind ? 'on' : ''}" data-kind="${k}">${KIND_NAMES[k]}</button>`).join('')}</div><div id="gsp"></div>
+        body.innerHTML = `<div class="gvtypes">${[...Object.keys(KINDS), 'tag'].map((k) => `<button class="chip ${k === s.kind ? 'on' : ''}" data-kind="${k}">${KIND_NAMES[k]}</button>`).join('')}</div><div id="gsp"></div>
           ${s.kind === 'tag' ? `<input id="gtt" maxlength="8" placeholder="Текст, до 8 букв" value="${esc(s.text)}" style="text-transform:uppercase" autocomplete="off"><div class="swatches">${TAG_COLORS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="Цвет ${c}"></button>`).join('')}</div>`
-            : `<div class="gvstyle">${listOf(s.kind).map((it) => { const has = owned(s.kind, it.id); return `<button class="gst" data-sid="${it.id}" ${has ? 'disabled' : ''}>${s.kind === 'frame' ? avatar({ ...u, look: { f: it.id } }) : s.kind === 'badge' ? `<span class="gsi">${it.icon}</span>` : s.kind === 'bg' ? `<span class="gsb"><span class="pbg bg-${it.id}"></span></span>` : `<span class="gsc">${nameHtml({ name: 'Aa', look: { c: it.id } }, 'span')}</span>`}<small>${esc(it.n)}${has ? ' · есть' : ''}</small></button>`; }).join('')}</div>`}`;
+            : `<div class="gvstyle">${listOf(s.kind).map((it) => { const has = owned(s.kind, it.id); return `<button class="gst" data-sid="${it.id}" ${has ? 'disabled' : ''}>${s.kind === 'frame' ? avatar({ ...u, look: { f: it.id } }) : s.kind === 'badge' ? `<span class="gsi">${it.icon}</span>` : TAPE_KEY[s.kind] ? tapePreview({ [TAPE_KEY[s.kind]]: it.id }) : s.kind === 'page' ? `<span class="gsb">${pagePreview(it.id)}</span>` : s.kind === 'bg' ? `<span class="gsb"><span class="pbg bg-${it.id}"></span></span>` : `<span class="gsc">${nameHtml({ name: 'Aa', look: { c: it.id } }, 'span')}</span>`}<small>${esc(it.n)}${has ? ' · есть' : ''}</small></button>`; }).join('')}</div>`}`;
         draw.styleSync();
       },
       styleSync() {
-        const s = S.style, k = { frame: 'f', color: 'c', badge: 'b', bg: 'g' }[s.kind], text = s.text.trim().toUpperCase();
+        const s = S.style, k = { frame: 'f', color: 'c', badge: 'b', bg: 'g', page: 'w', ...TAPE_KEY }[s.kind], text = s.text.trim().toUpperCase();
         const look = { ...u.look, ...(k && s.id ? { [k]: s.id } : {}), ...(s.kind === 'tag' && text ? { t: { text, color: s.color } } : {}) };
-        $('#gsp', body).innerHTML = coverHtml({ ...u, look }, `${avatar({ ...u, look }, 'big')}<div class="nm">${nameHtml({ ...u, look }, 'span')}</div>`);
+        $('#gsp', body).innerHTML = coverHtml({ ...u, look }, `${avatar({ ...u, look }, 'big')}<div class="nm">${nameHtml({ ...u, look }, 'span')}</div>`) + (TAPE_KEY[s.kind] ? tapePreview(look, 'wide') : '');
         body.querySelectorAll('[data-sid]').forEach((b) => b.classList.toggle('on', b.dataset.sid === s.id));
         body.querySelectorAll('[data-c]').forEach((b) => b.classList.toggle('on', b.dataset.c === s.color));
         foot();

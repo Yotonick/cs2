@@ -3,6 +3,7 @@
 // Рамки рисует CSS (.avf.fr-<id>), список — config.js → COSMO.
 
 import { RANKS, TELEGRAM_BOT } from '../../config.js';
+import { getItem, imgUrl } from '../../core/catalog.js';
 import { findCosmo } from '../../core/cosmo.js';
 import { esc } from '../dom.js';
 
@@ -14,7 +15,9 @@ export function avatar(p, cls = '') {
     ? `<img class="av" src="${esc(p.photo)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'av',textContent:this.dataset.l}))" data-l="${esc(name[0])}">`
     : `<i class="av ${p?.bot ? 'bot' : ''}">${p?.bot ? 'BOT' : esc(name[0])}</i>`;
   const f = p?.look?.f && findCosmo('frame', p.look.f) ? p.look.f : '';
-  return `<span class="avf ${f ? 'fr-' + f : ''} ${cls}">${inner}</span>`;
+  // Брелок висит только на крупной аватарке (big) и в батле (hang): в списках он был бы кашей
+  const ch = p?.look?.h && /\b(big|hang)\b/.test(cls) ? getItem(p.look.h) : null;
+  return `<span class="avf ${f ? 'fr-' + f : ''} ${cls}">${inner}${ch?.k === 4 ? `<img class="avch" src="${esc(imgUrl(ch.img, 128))}" alt="" onerror="this.remove()">` : ''}</span>`;
 }
 
 // Пилюля тега: [DEV]
@@ -36,8 +39,17 @@ export function nameHtml(p, tagName = 'b') {
 // Шапка профиля с фоном игрока; inner — что лежит поверх
 export function coverHtml(p, inner) {
   const g = p?.look?.g && findCosmo('bg', p.look.g) ? p.look.g : '';
-  return `<div class="pcover"><div class="pbg ${g ? 'bg-' + g : ''}" aria-hidden="true"></div><div class="lookme">${inner}</div></div>`;
+  return `<div class="pcover ${g ? '' : 'bare'}"><div class="pbg ${g ? 'bg-' + g : ''}" aria-hidden="true"></div><div class="lookme">${inner}</div></div>`;
 }
+
+// Фон страницы профиля. Меняет общий фон, пока открыт экран; pageBg('') возвращает обычный
+export const pageUrl = (id, small = false) => `${import.meta.env.BASE_URL}pages/${id}${small ? '-s' : ''}.webp`;
+export function pageBg(id) {
+  const ok = !!id && !!findCosmo('page', id), el = document.querySelector('.bg');
+  document.body.classList.toggle('scene-page', ok);
+  if (ok) el.style.setProperty('--page', `url(${pageUrl(id)})`); else el.style.removeProperty('--page');
+}
+export const pagePreview = (id) => `<span class="pbg" style="background-image:url(${pageUrl(id, true)});background-size:cover"></span>`;
 
 // «В игре» или сколько назад заходил (сервер отдаёт это только друзьям)
 export function seenText(r) {

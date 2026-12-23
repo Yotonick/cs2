@@ -77,9 +77,9 @@ export function showNews() {
   const me = { name, photo: a.photo || '', look: { f: 'fire', c: 'shine', b: 'fire' } };
   const side = (f, c, letter) => avatar({ name: letter, look: { f, c } }, 'side');
   openModal(`<div class="wnew">
-    <div class="nhero">
+    <div class="nhero ${n.page ? 'scene' : ''}">
       <span class="lim">${esc(n.tag || 'Новое')}</span>
-      ${n.pics ? `<div class="npics">${n.pics.map((p) => `<img src="${import.meta.env.BASE_URL}cases/${esc(p)}.webp" alt="">`).join('')}</div>` : `<div class="nshow">${side('diamond', '', 'A')}${avatar(me, 'big')}${side('galaxy', '', 'K')}</div>
+      ${n.page ? `<div class="nscene" style="background-image:url(${import.meta.env.BASE_URL}pages/${esc(n.page)}.webp)"></div>` : n.pics ? `<div class="npics">${n.pics.map((p) => `<img src="${import.meta.env.BASE_URL}cases/${esc(p)}.webp" alt="">`).join('')}</div>` : `<div class="nshow">${side('diamond', '', 'A')}${avatar(me, 'big')}${side('galaxy', '', 'K')}</div>
       <div class="nm">${nameHtml(me, 'span')}</div>`}
       <h3>${esc(n.title)}</h3>
       ${n.sub ? `<p>${esc(n.sub)}</p>` : ''}

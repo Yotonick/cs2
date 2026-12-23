@@ -122,9 +122,14 @@ async function start() {
   if (isOnline()) await connectWithRetry();
 
   // Зимний ивент: лёгкий снег поверх фона (CSS, отключается при prefers-reduced-motion)
-  if (activeEvent()?.snow) document.body.insertAdjacentHTML('afterbegin', '<div class="flakes" aria-hidden="true"></div>');
+  // и украшения: гирлянда под шапкой, снег на кейсах и стенде (body.ny). Кончился ивент — всё исчезает само
+  if (activeEvent()?.snow) {
+    document.body.classList.add('ny');
+    document.body.insertAdjacentHTML('afterbegin', '<div class="flakes" aria-hidden="true"></div>');
+  }
 
   renderHeader();
+  if (activeEvent()?.snow) document.getElementById('header').insertAdjacentHTML('beforeend', '<div class="glnd" aria-hidden="true"><i></i><i></i></div>');
   startFeed(document.getElementById('feed'));
   startBoosts(document.getElementById('boosts'));
   // Ивент начался или кончился: цены и шансы другие, перерисовываем кейсы (если не крутится лента и не открыто окно)
