@@ -23,6 +23,7 @@ import { showAdminCard, showChallenge, showNews } from './ui/components/news.js'
 import { renderPlayer } from './ui/views/player.js';
 import { renderFriends } from './ui/views/friends.js';
 import { renderHistory } from './ui/views/history.js';
+import { renderUpdates } from './ui/views/updates.js';
 import { renderTrade } from './ui/views/trade.js';
 import { accessGate } from './ui/components/access.js';
 import { startProgressToasts } from './ui/components/progressToasts.js';
@@ -55,9 +56,10 @@ const ROUTES = {
   player: renderPlayer,
   friends: renderFriends,
   history: renderHistory,
+  updates: renderUpdates,
 };
 
-const PARENT = { case: 'cases', collection: 'collections', battle: 'battles', player: 'top', friends: 'profile', history: 'profile' };
+const PARENT = { case: 'cases', collection: 'collections', battle: 'battles', player: 'top', friends: 'profile', history: 'profile', updates: 'profile' };
 
 let cleanup = null, beforePlayer = 'cases'; // откуда зашли в профиль игрока — туда и «Назад»
 
@@ -81,7 +83,7 @@ function route(keep = false) {
 function goBack() {
   if (document.getElementById('modal').classList.contains('on')) return closeModal();
   const name = location.hash.slice(1).split('/')[0];
-  location.hash = name === 'collection' ? 'collections' : name === 'battle' ? 'battles' : name === 'player' ? beforePlayer : name === 'friends' || name === 'history' ? 'profile' : 'cases';
+  location.hash = name === 'collection' ? 'collections' : name === 'battle' ? 'battles' : name === 'player' ? beforePlayer : name === 'friends' || name === 'history' || name === 'updates' ? 'profile' : 'cases';
 }
 
 async function connectWithRetry() {
