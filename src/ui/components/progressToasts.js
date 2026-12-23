@@ -14,7 +14,7 @@ export function releaseProgress() { held = false; pump(); }
 
 function text(e) {
   if (e.type === 'achs') return `Новые ачивки: ${e.n} · +${money(e.money)}`;
-  if (e.type === 'cosmo') return `${e.kind === 'frame' ? 'Выпала рамка' : e.kind === 'color' ? 'Выпал цвет ника' : e.kind === 'bg' ? 'Выпал фон профиля' : 'Выпал значок'} «${e.name}»! Надень в Профиль → Стиль`;
+  if (e.type === 'cosmo') return `${e.kind === 'frame' ? 'Выпала рамка' : e.kind === 'color' ? 'Выпал цвет ника' : e.kind === 'bg' ? 'Выпала шапка профиля' : e.kind === 'page' ? 'Выпал фон профиля' : 'Выпал значок'} «${e.name}»! Надень в Профиль → Стиль`;
   if (e.type === 'rank') return `Новый ранг: ${RANKS.names[e.rank]}${e.money ? ` · +${money(e.money)}` : ''}${e.box ? `${e.money ? ' и' : ' ·'} кейс «${e.box}»` : ''}`;
   if (e.type === 'guide') return `${e.name}: готово · +${money(e.money)}`;
   if (e.type === 'guideEnd') return `Обучение пройдено! Держи кейс «${e.box}»`;

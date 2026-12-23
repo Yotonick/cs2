@@ -4,9 +4,9 @@
 import { COSMO } from '../config.js';
 import { getItem } from './catalog.js';
 
-const KIND_ACC = { frame: 'рамку', color: 'цвет ника', badge: 'значок', bg: 'фон профиля' };
-const KIND_NAME = { frame: 'рамка', color: 'цвет ника', badge: 'значок', bg: 'фон профиля' };
-const cosmoName = (kind, id) => (COSMO[{ frame: 'frames', color: 'colors', badge: 'badges', bg: 'bgs' }[kind]] || []).find((x) => x.id === id)?.n || id;
+const KIND_ACC = { frame: 'рамку', color: 'цвет ника', badge: 'значок', bg: 'шапку профиля', page: 'фон профиля' };
+const KIND_NAME = { frame: 'рамка', color: 'цвет ника', badge: 'значок', bg: 'шапка профиля', page: 'фон профиля' };
+const cosmoName = (kind, id) => (COSMO[{ frame: 'frames', color: 'colors', badge: 'badges', bg: 'bgs', page: 'pages' }[kind]] || []).find((x) => x.id === id)?.n || id;
 
 export const itemName = (inst) => { const it = getItem(inst.id); return `${it.sv ? 'Сувенирный ' : inst.st ? 'StatTrak™ ' : ''}${it.n}${it.ph ? ` (${it.ph})` : ''}`; };
 

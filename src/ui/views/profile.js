@@ -10,8 +10,8 @@ import {
 import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
-import { avatar, coverHtml, nameHtml, rankBadge, tagHtml } from '../components/player.js';
-import { KIND_NAMES, achShown, howText, isOwned, listOf, lookOf } from '../../core/cosmo.js';
+import { avatar, coverHtml, nameHtml, pageBg, pagePreview, rankBadge, tagHtml } from '../components/player.js';
+import { KIND_NAMES, achShown, eventOpen, howText, isOwned, listOf, lookOf } from '../../core/cosmo.js';
 import { showItem } from '../components/inspect.js';
 import { showAdminCard } from '../components/news.js';
 import { $, confirmModal, duration, esc, money, toast } from '../dom.js';
@@ -49,6 +49,7 @@ export function renderProfile(root, [tab = 'stats']) {
     if (b) location.hash = 'profile/' + b.dataset.tab;
   });
   const el = $('#pv', root);
+  pageBg(tab === 'look' ? me().look.w : ''); // во вкладке «Стиль» фон страницы виден сразу
   const views = { stats: statsView, tasks: tasksView, pass: passView, ach: achView, look: lookView };
   const draw = views[tab](el);
   const marks = () => {
@@ -60,7 +61,7 @@ export function renderProfile(root, [tab = 'stats']) {
   };
   marks();
   const unsub = subscribe(() => { draw?.(); marks(); });
-  return () => unsub();
+  return () => { unsub(); pageBg(''); };
 }
 
 // ---------- Профиль: ранг, статистика, промокод ----------
@@ -91,6 +92,8 @@ function statsView(el) {
     <label class="ntfr"><span><b>От друзей</b><small class="mute">Заявки, вызовы и итоги батлов, обмены и подарки</small></span><input type="checkbox" data-set="pings"><i></i></label>
     <label class="ntfr"><span><b>Напоминания</b><small class="mute">Дроп скоро сгорит, лимитка дня. Не чаще раза в день</small></span><input type="checkbox" data-set="tips"><i></i></label>
     <div class="mute" style="font-size:12px;margin-top:8px">Ночью приходят без звука.</div></div>` : ''}
+  <div class="panel ntf" style="margin-top:12px"><h3>Профили игроков</h3>
+    <label class="ntfr"><span><b>Чужие фоны</b><small class="mute">Показывать фон игрока, когда заходишь к нему</small></span><input type="checkbox" data-set="walls"><i></i></label></div>
   <div class="panel" style="margin-top:12px"><h3>Статистика</h3><div class="stats" id="st"></div></div>
   <div class="panel" style="margin-top:12px"><h3>Что выпадало из кейсов</h3><div id="rar"></div></div>`;
 
@@ -316,6 +319,7 @@ function me() {
 }
 
 function preview(kind, it) {
+  if (kind === 'page') return pagePreview(it.id);
   if (kind === 'bg') return `<span class="pbg bg-${it.id}"></span>`;
   if (kind === 'frame') return avatar({ ...me(), look: { f: it.id } });
   if (kind === 'color') return `<span class="pnm ${it.c === 'shine' ? 'shine' : ''}" ${it.c === 'shine' ? '' : `style="color:${it.c}"`}>Ник</span>`;
@@ -344,6 +348,7 @@ function lookView(el) {
 
   const draw = () => {
     const s = getState(), c = s.cosmo;
+    pageBg(me().look.w);
     $('#lme', el).innerHTML = coverHtml(me(), `${avatar(me(), 'big')}<div><div class="nm">${nameHtml(me(), 'span')}</div>${rankBadge(s.progress.rank)}
       <div class="mute" style="font-size:13px;margin-top:6px">Так тебя видят другие</div></div>`);
     const inp = $('#nick', el);
@@ -357,19 +362,21 @@ function lookView(el) {
       const own = isOwned(s, kind, it.id), on = c.eq[kind] === it.id;
       const btn = on ? `<button class="btn sm ghost" data-a="off" data-k="${kind}">Снять</button>`
         : own ? `<button class="btn sm" data-a="on" data-k="${kind}" data-id="${it.id}">Надеть</button>`
+          : eventOpen(it) ? `<button class="btn sm" data-a="buy" data-k="${kind}" data-id="${it.id}">Забрать</button>`
           : it.how === 'buy' ? `<button class="btn sm gold" data-a="buy" data-k="${kind}" data-id="${it.id}" ${s.balance + 1e-9 < it.price ? 'disabled' : ''}>${money(it.price)}</button>`
             : `<span class="mute lk">${esc(howText(it))}</span>`;
-      return `<div class="ctile ${on ? 'on' : ''} ${own ? '' : 'locked'}"><div class="cpv">${preview(kind, it)}</div><b>${esc(it.n)}</b>${btn}</div>`;
+      const till = !own && eventOpen(it) ? `<span class="lim">до ${new Date(it.to + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '')}</span>` : '';
+      return `<div class="ctile ${on ? 'on' : ''} ${own ? '' : 'locked'}">${till}<div class="cpv">${preview(kind, it)}</div><b>${esc(it.n)}</b>${btn}</div>`;
     };
     const sec = (kind, title) => `<div class="panel" style="margin-top:12px"><h3>${title}</h3><div class="cgrid">${listOf(kind)
-      .filter((it) => it.how !== 'admin' || isOwned(s, kind, it.id)).map((it) => tile(kind, it)).join('')}</div></div>`;
+      .filter((it) => (it.how !== 'admin' && it.how !== 'event') || eventOpen(it) || isOwned(s, kind, it.id)).map((it) => tile(kind, it)).join('')}</div></div>`;
     const tags = c.tags.length
       ? `<div class="cgrid">${c.tags.map((t, i) => `<div class="ctile ${c.eq.tag === i ? 'on' : ''}"><div class="cpv">${tagHtml(t)}</div><b>${esc(t.text)}</b>${c.eq.tag === i
         ? '<button class="btn sm ghost" data-a="off" data-k="tag">Снять</button>' : `<button class="btn sm" data-a="on" data-k="tag" data-id="${i}">Надеть</button>`}</div>`).join('')}</div>`
       : '<div class="mute">Теги (клантеги) выдаёт владелец игры: за турниры, помощь, просто за то, что ты свой.</div>';
-    $('#lgrid', el).innerHTML = sec('bg', 'Фоны профиля') + sec('frame', 'Рамки') + sec('color', 'Цвет ника') + sec('badge', 'Значки')
+    $('#lgrid', el).innerHTML = sec('page', 'Фон профиля') + sec('bg', 'Шапка профиля') + sec('frame', 'Рамки') + sec('color', 'Цвет ника') + sec('badge', 'Значки')
       + `<div class="panel" style="margin-top:12px"><h3>${KIND_NAMES.tag}</h3>${tags}</div>`
-      + `<p class="mute" style="font-size:12px;margin:12px 2px 0">Редкие фоны, рамки, цвета и значки иногда выпадают при открытии кейсов. Другие открываются за ранг или ножи, часть можно купить.</p>`;
+      + `<p class="mute" style="font-size:12px;margin:12px 2px 0">Фон профиля видят все, кто зайдёт к тебе. Редкие фоны, рамки, цвета и значки иногда выпадают при открытии кейсов. Другие открываются за ранг или ножи, часть можно купить.</p>`;
   };
   draw();
   return draw;

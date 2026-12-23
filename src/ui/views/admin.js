@@ -209,7 +209,7 @@ function userView(el, id) {
         <div class="panel"><div class="row spread"><h3 style="margin:0">Есть у игрока</h3><button class="btn sm" data-give="style">Добавить</button></div>
           <div class="mute" style="font-size:12px;margin-top:6px">Нажми, чтобы забрать. Открытое за ранг и ножи здесь не видно.</div>
           <h4>Теги</h4><div class="achips">${c.tags.length ? c.tags.map((t) => `<span class="chip">${tagHtml(t)}<button class="x" data-untag="${esc(t.text)}" aria-label="Снять">×</button></span>`).join('') : '<span class="mute">Нет</span>'}</div>
-          ${['frame', 'color', 'badge', 'bg'].map((k) => `<h4>${KIND_NAMES[k]}</h4><div class="achips">${has(k).map((it) => `<button class="chip" data-k="${k}" data-g="${it.id}">${k === 'badge' ? it.icon + ' ' : k === 'color' && it.c !== 'shine' ? `<i class="sw" style="background:${it.c}"></i>` : ''}${esc(it.n)} <span class="mute">×</span></button>`).join('') || '<span class="mute">Нет</span>'}</div>`).join('')}</div>`;
+          ${['frame', 'color', 'badge', 'bg', 'page'].map((k) => `<h4>${KIND_NAMES[k]}</h4><div class="achips">${has(k).map((it) => `<button class="chip" data-k="${k}" data-g="${it.id}">${k === 'badge' ? it.icon + ' ' : k === 'color' && it.c !== 'shine' ? `<i class="sw" style="background:${it.c}"></i>` : ''}${esc(it.n)} <span class="mute">×</span></button>`).join('') || '<span class="mute">Нет</span>'}</div>`).join('')}</div>`;
     } else {
       box.innerHTML = `<div class="panel amsg"><h3>Письмо игроку</h3><form id="amsg" autocomplete="off"><textarea name="text" maxlength="1000" placeholder="Первая строка станет заголовком" required></textarea><div id="apv"></div><button class="btn wide" style="margin-top:10px">Отправить</button></form></div>`;
     }

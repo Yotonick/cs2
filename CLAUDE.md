@@ -68,6 +68,7 @@ src/
                    telegram.js — Telegram Mini App: вход, кнопка «Назад», вибрация, облачное сохранение (см. docs/TELEGRAM.md)
   audio/sfx.js     звуки: сэмплы из public/sounds (Kenney и SoundKit, CC0), раскладка в config.js → SOUND, см. docs/SOUNDS.md
   data/            сгенерированные JSON — руками не править
+public/pages/       фоны страницы профиля (рисует scripts/pages.py; <id>.webp и превью <id>-s.webp), список — COSMO.pages
 public/bot/         баннеры к сообщениям бота (рисует scripts/banners.py)
 server/bot.js      сообщения от бота: тексты, отправка, напоминания по расписанию
 server/            сервер на Cloudflare Workers + D1: профили, топ, живая лента, батлы (см. docs/SERVER.md)

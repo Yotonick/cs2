@@ -36,8 +36,17 @@ export function nameHtml(p, tagName = 'b') {
 // Шапка профиля с фоном игрока; inner — что лежит поверх
 export function coverHtml(p, inner) {
   const g = p?.look?.g && findCosmo('bg', p.look.g) ? p.look.g : '';
-  return `<div class="pcover"><div class="pbg ${g ? 'bg-' + g : ''}" aria-hidden="true"></div><div class="lookme">${inner}</div></div>`;
+  return `<div class="pcover ${g ? '' : 'bare'}"><div class="pbg ${g ? 'bg-' + g : ''}" aria-hidden="true"></div><div class="lookme">${inner}</div></div>`;
 }
+
+// Фон страницы профиля. Меняет общий фон, пока открыт экран; pageBg('') возвращает обычный
+const pageUrl = (id, small = false) => `${import.meta.env.BASE_URL}pages/${id}${small ? '-s' : ''}.webp`;
+export function pageBg(id) {
+  const ok = !!id && !!findCosmo('page', id), el = document.querySelector('.bg');
+  document.body.classList.toggle('scene-page', ok);
+  if (ok) el.style.setProperty('--page', `url(${pageUrl(id)})`); else el.style.removeProperty('--page');
+}
+export const pagePreview = (id) => `<span class="pbg" style="background-image:url(${pageUrl(id, true)});background-size:cover"></span>`;
 
 // «В игре» или сколько назад заходил (сервер отдаёт это только друзьям)
 export function seenText(r) {

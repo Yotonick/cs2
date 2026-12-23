@@ -33,7 +33,7 @@ import { RANK_COUNT, goalStatusOf, guideDone, newGuideSteps, achievementList, da
 import { msToNextDay } from '../core/time.js';
 import { makeInstance } from '../core/drop.js';
 import { COSMO, GOAL, GUIDE, NEWS, PRESTIGE, TRADE } from '../config.js';
-import { checkNick, findCosmo, isOwned, listOf, lookOf } from '../core/cosmo.js';
+import { checkNick, eventOpen, findCosmo, isOwned, listOf, lookOf } from '../core/cosmo.js';
 
 const today = () => dayKey(); // игровой день, общий для всех (core/time.js)
 
@@ -1491,7 +1491,7 @@ export async function claimAccess() {
 
 // ---------- косметика (этап 9) ----------
 
-const KIND_LIST = ['frame', 'color', 'badge', 'bg'];
+const KIND_LIST = ['frame', 'color', 'badge', 'bg', 'page'];
 const cosmoKind = (kind) => { if (!KIND_LIST.includes(kind)) throw new Error('Неизвестный вид'); return kind; };
 
 // Редкий бонус к открытию кейса: рамка, цвет или значок, который «только выпадает»
@@ -1508,11 +1508,13 @@ function dropCosmo(count) {
 export async function buyCosmo(kind, id) {
   cosmoKind(kind);
   const it = findCosmo(kind, id);
-  if (!it || it.how !== 'buy') throw new Error('Это нельзя купить');
+  const free = !!it && eventOpen(it); // праздничное — бесплатно, пока идёт праздник
+  if (!free && it?.how !== 'buy') throw new Error('Это нельзя купить');
   if (isOwned(getState(), kind, id)) throw new Error('Уже есть');
-  if (getState().balance + 1e-9 < it.price) throw new Error('Недостаточно средств');
+  const price = free ? 0 : it.price;
+  if (getState().balance + 1e-9 < price) throw new Error('Недостаточно средств');
   act((s) => {
-    s.balance = round2(s.balance - it.price);
+    s.balance = round2(s.balance - price);
     s.cosmo.owned[kind].push(id);
     s.cosmo.eq[kind] = id;
   });

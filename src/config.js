@@ -603,6 +603,20 @@ export const ACHIEVEMENT_STARS = 1;
 // Новый анонс — добавить сверху. Показывается самый свежий непрочитанный.
 export const NEWS = [
   {
+    id: 'ny-2027', bonus: 10,
+    tag: 'Обновление',
+    title: 'С наступающим!',
+    sub: 'Игра нарядилась, твоя очередь',
+    page: 'newyear', // вместо картинок кейсов — сцена из фонов профиля
+    items: [
+      { icon: '🖼️', t: 'Фон профиля', d: '13 сцен на весь экран, их видит каждый гость', c: '#3fd3e6' },
+      { icon: '🎄', t: 'Новогодний набор', d: 'Рамка «Гирлянда» и фон бесплатно, до 14 января', c: '#2fd66e' },
+      { icon: '❄️', t: 'Праздник', d: 'Гирлянда над игрой и снег на кейсах', c: '#a8dcff' },
+      { icon: '👀', t: 'Примерка', d: 'В «Стиле» фон виден сразу', c: '#e4ae39' },
+    ],
+    cta: { text: 'Забрать набор', hash: 'profile/look' },
+  },
+  {
     id: 'open-1', bonus: 10,
     tag: 'Обновление',
     title: 'Открывай удобнее',
@@ -670,7 +684,8 @@ export const NEWS = [
 ];
 
 // how: buy — купить за игровые деньги (price); rank — открывается с ранга (rank — индекс в RANKS.names);
-// knives — после N выбитых ножей; drop — только выпадает из кейсов (шанс COSMO.dropChance за открытие); admin — выдаёт владелец.
+// knives — после N выбитых ножей; drop — только выпадает из кейсов (шанс COSMO.dropChance за открытие); admin — выдаёт владелец;
+// event — забрать бесплатно с from по to включительно, потом не достать (у кого есть, остаётся).
 export const COSMO = {
   nickMin: 2, nickMax: 16,
   nickCooldownMs: 7 * 24 * 3600 * 1000,   // ник можно менять раз в неделю
@@ -694,6 +709,7 @@ export const COSMO = {
     { id: 'aurora', n: 'Сияние', how: 'rank', rank: 12 },
     { id: 'lava', n: 'Лава', how: 'drop' },
     { id: 'laurel', n: 'Престиж', how: 'prestige', prestige: 1 },
+    { id: 'garland', n: 'Гирлянда', how: 'event', from: '2026-12-15', to: '2027-01-14' },
     { id: 'dev', n: 'Разработчик', how: 'admin' },
   ],
   colors: [
@@ -733,6 +749,22 @@ export const COSMO = {
     { id: 'reactor', n: 'Реактор', how: 'drop' },
     { id: 'elite', n: 'Элита', how: 'rank', rank: 17 },
     { id: 'legend', n: 'Легенда', how: 'prestige', prestige: 3 },
+  ],
+  // Фоны страницы профиля: весь экран вокруг блоков, видны каждому, кто зашёл. Картинки — public/pages/<id>.webp (scripts/pages.py)
+  pages: [
+    { id: 'dawn', n: 'Рассвет', how: 'rank', rank: 0 },
+    { id: 'city', n: 'Ночной город', how: 'rank', rank: 0 },
+    { id: 'newyear', n: 'Новый год', how: 'event', from: '2026-12-15', to: '2027-01-14' },
+    { id: 'forest', n: 'Туманный лес', how: 'buy', price: 15 },
+    { id: 'dunes', n: 'Дюны', how: 'buy', price: 25 },
+    { id: 'ocean', n: 'Океан', how: 'buy', price: 35 },
+    { id: 'tactic', n: 'Тактическая карта', how: 'rank', rank: 5 },
+    { id: 'storm', n: 'Гроза', how: 'buy', price: 60 },
+    { id: 'volcano', n: 'Вулкан', how: 'buy', price: 90 },
+    { id: 'damask', n: 'Дамасская сталь', how: 'knives', knives: 3 },
+    { id: 'gold', n: 'Золотой зал', how: 'rank', rank: 15 },
+    { id: 'aurora', n: 'Полярное сияние', how: 'drop' },
+    { id: 'space', n: 'Космос', how: 'drop' },
   ],
   achShow: 3,                              // сколько ачивок можно выставить в профиле
 };

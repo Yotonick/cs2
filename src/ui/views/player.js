@@ -10,7 +10,7 @@ import { shareLink } from '../../platform/telegram.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
 import { mountStand, standHtml } from '../components/stand.js';
-import { avatar, coverHtml, nameHtml, offlinePanel, rankBadge, seenText } from '../components/player.js';
+import { avatar, pageBg, coverHtml, nameHtml, offlinePanel, rankBadge, seenText } from '../components/player.js';
 import { $, confirmModal, esc, money, toast } from '../dom.js';
 import { eloBadge } from './battles.js';
 
@@ -53,6 +53,7 @@ export function renderPlayer(root, [id]) {
       ${p.best_item && getItem(p.best_item.id) ? `<div class="panel"><h3>Лучший дроп</h3><div class="items small">${itemCard(p.best_item, { price: p.best_price })}</div></div>` : ''}
       ${items.length ? `<div class="panel"><h3>Самое дорогое в инвентаре</h3><div class="items small">${items.map((x) => itemCard(x)).join('')}</div></div>` : ''}`;
     if (lo) mountStand(root, lo, p.rel === 'me');
+    pageBg(p.rel === 'me' || getState().settings.walls !== false ? p.look?.w : '');
   };
 
   const load = async () => {
@@ -73,5 +74,5 @@ export function renderPlayer(root, [id]) {
   };
   root.addEventListener('click', onClick);
   load();
-  return () => { alive = false; root.removeEventListener('click', onClick); };
+  return () => { alive = false; pageBg(''); root.removeEventListener('click', onClick); };
 }
