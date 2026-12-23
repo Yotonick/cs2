@@ -7,7 +7,7 @@
 
 import { cloudAvailable, inTelegram, tgUser } from '../platform/telegram.js';
 import { BONUS, COLLECTIONS, ECONOMY, GAMES, MARKET, NAME_TAG, STICKERS, TRADEUP, UPGRADE } from '../config.js';
-import { suggestTradeups, stickerCraftCheck, stickerCraftRoll, tradeupCheck, tradeupRoll, upgradeChance, upgradeRoll } from '../core/craft.js';
+import { suggestTradeups, stickerCraftCheck, stickerCraftRoll, tradeupCheck, tradeupRoll, upgradeChance, upgradeRoll, upgradeLuck, luckNext } from '../core/craft.js';
 import { CLICKER } from '../config.js';
 import { coinflip as flip, crashMult, crashPoint, mineHit, mineLayout, minesMult, plinkoDrop, plinkoLevel, rouletteSpin, scratchTicket, towerLevel, towerMult, towerStep } from '../core/games.js';
 import { CAPSULES, CASES, ITEMS, collectionItems, getCase, getItem, itemCase, slotOf, slotSides, wearRange } from '../core/catalog.js';
@@ -671,7 +671,7 @@ export async function upgrade(uids, targetId, w, money = 0) {
   if (!(tp > stake)) throw new Error('Цель должна быть дороже ставки');
   const chance = upgradeChance(stake, tp, targetId);
   if (chance < UPGRADE.minChance) throw new Error(`Цель слишком дорогая: шанс меньше ${UPGRADE.minChance * 100}%`);
-  const roll = upgradeRoll(chance);
+  const roll = upgradeRoll(chance, upgradeLuck(chance, getState().luck, tp));
   const inst = roll.win ? (getItem(targetId).fmin < 0 ? makeInstanceSafe(targetId) : instanceInWear(targetId, w, { type: 'upgrade' })) : null;
   act((s) => {
     const set = new Set(uids);
@@ -679,6 +679,7 @@ export async function upgrade(uids, targetId, w, money = 0) {
     unequipMissing(s);
     s.balance = round2(s.balance - money);
     s.stats.upgrades++;
+    s.luck = luckNext(s.luck, stake, tp, roll.win);
     addXp(s, 'upgrade', stake);
     lose(s, 'upgrade', stake - (inst ? priceOf(inst) : 0));
     if (inst) { s.inv.push(inst); s.dex[inst.id] ??= inst.t; s.stats.upgradesWon++; }

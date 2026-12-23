@@ -117,13 +117,21 @@ export function upgradeChance(stake, target, id) {
 }
 
 // Крутим колесо: зелёный сектор от 0 до chance·360°. Возвращает угол стрелки и результат.
-// Результат решает только u; угол лишь чуть отодвигаем от границ сектора, чтобы было видно, куда попала стрелка.
-export function upgradeRoll(chance) {
-  const u = rand(), win = u < chance, edge = chance * 360;
+// real — шанс с удачей после проигрышей (upgradeLuck), chance — показанный: сектор рисуем по нему.
+// Угол чуть отодвигаем от границ сектора, чтобы было видно, куда попала стрелка.
+export function upgradeRoll(chance, real = chance) {
+  const win = rand() < real, edge = chance * 360;
   const [from, to] = win ? [0, edge] : [edge, 360];
   const gap = Math.min(UPGRADE.edgeGapDeg, (to - from) / 3);
-  return { win, angle: Math.min(to - gap, Math.max(from + gap, u * 360)) };
+  return { win, angle: Math.min(to - gap, Math.max(from + gap, from + rand() * (to - from))) };
 }
+
+// lost — слито в апгрейде с учётом побед, $. Считаем деньги, а не попытки: копейками удачу не накрутить и не сжечь
+export function upgradeLuck(chance, lost, target) {
+  const { grow, max, cap } = UPGRADE.luck;
+  return Math.max(chance, Math.min(cap, chance * (1 + Math.min(max, (grow * (lost || 0)) / target))));
+}
+export const luckNext = (lost, stake, target, win) => Math.round(Math.max(0, (lost || 0) + (win ? -target : stake)) * 100) / 100;
 
 // --- наклейки ---
 
