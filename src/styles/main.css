@@ -464,8 +464,8 @@ main{max-width:1280px;margin:0 auto;padding:22px 15px 60px}
 
 /* апгрейд: ставка ↔ кольцо шанса ↔ цель */
 .up-arena{background:var(--panel);border-radius:var(--rad3);padding:14px;text-align:center}
-.duel{display:grid;grid-template-columns:minmax(0,1fr) 128px minmax(0,1fr);gap:8px;align-items:stretch}
-.duel .ring{align-self:center}
+.duel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:stretch}
+.duel .ring,.duel .upgo,.duel .upres{grid-column:1/-1}
 .upslot{position:relative;background:var(--panel2);border-radius:var(--rad2);padding:26px 8px 10px;min-height:178px;display:flex;flex-direction:column;justify-content:flex-end;text-align:center}
 .upslot .t{position:absolute;top:8px;left:6px;right:6px;font-size:11px;color:var(--mute);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .upslot .cnt{position:absolute;top:8px;right:10px;font-size:11px;font-weight:800;color:var(--gold)}
@@ -481,15 +481,22 @@ main{max-width:1280px;margin:0 auto;padding:22px 15px 60px}
 .up-arena .wears .mute{margin-right:4px}
 .up-arena .wears button{padding:5px 9px;background:var(--panel3);font:600 12px var(--body);color:var(--mute)}
 .up-arena .wears button.on{background:var(--ink);color:var(--bg)}
-.ring{position:relative;width:128px;height:128px;margin:0 auto}
-.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.ring #arc{transition:stroke-dasharray .35s}
-.ring .ptr{position:absolute;inset:0}
-.ring .ptr::before{content:"";position:absolute;left:50%;top:-4px;margin-left:-7px;border:7px solid transparent;border-top:11px solid var(--ink);filter:drop-shadow(0 1px 2px #000)}
-.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.ring .c b{font:600 26px/1 var(--body)} .ring .c small{font-size:11px;color:var(--mute);font-weight:700;margin-top:3px}
-.ring.win .c b{color:var(--good)} .ring.lose .c b{color:var(--bad)}
-.upgo{width:100%;margin-top:12px}
+.ring{position:relative;width:min(290px,78vw);aspect-ratio:1;margin:6px auto 16px}
+.ring>svg{display:block;width:100%;height:100%;overflow:visible}
+.ring circle{fill:none}
+.ring .ticks line{stroke:rgba(255,255,255,.32);stroke-width:.45}
+.ring .track{stroke:rgba(12,13,16,.86);stroke-width:10.4}
+.ring .rim{stroke:rgba(255,255,255,.2);stroke-width:.7}
+.ring .arc{stroke-width:10.4;transition:opacity .2s}
+.ring .zero{stroke:#ffc93d}
+.ring.zrun #arc{stroke:#e8a51f}
+.ring .ptr{position:absolute;inset:0;pointer-events:none}
+.ring .ptr svg{position:absolute;left:50%;bottom:-4%;width:9%;margin-left:-4.5%;overflow:visible;filter:drop-shadow(0 1px 3px #000)}
+.ring .ptr path{fill:#fff;stroke:rgba(0,0,0,.5);stroke-width:1}
+.ring .c{position:absolute;inset:18%;border-radius:50%;background:rgba(16,17,21,.62);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .c b{font:600 46px/1 var(--body)} .ring .c small{font-size:12px;color:var(--mute);font-weight:700;margin-top:5px}
+.ring.win .c b{color:var(--good)} .ring.lose .c b{color:var(--bad)} .ring.zrun:not(.win):not(.lose) .c b,.ring.zhit .c b,.upres .zt{color:var(--gold)}
+.upgo{width:100%;margin:0}
 .upres{min-height:22px;margin-top:8px;font-weight:800}
 .uptabs{margin-top:14px}
 .uplists{margin-top:4px}
@@ -497,10 +504,10 @@ main{max-width:1280px;margin:0 auto;padding:22px 15px 60px}
 .uplist.on{display:block}
 .uplist h3{display:none}
 @media(min-width:901px){
-  .duel{grid-template-columns:minmax(0,1fr) 210px minmax(0,1fr);gap:20px}
-  .ring{width:210px;height:210px} .ring .c b{font-size:44px}
+  .duel{grid-template-columns:minmax(0,1fr) 320px minmax(0,1fr);grid-template-areas:"mine ring tgt" "mine go tgt" "mine res tgt";gap:4px 20px}
+  .duel .ring{grid-area:ring;width:300px} .duel .upgo{grid-area:go} .duel .upres{grid-area:res}
+  .duel #mine{grid-area:mine} .duel #tgt{grid-area:tgt} .ring .c b{font-size:50px}
   .upslot{min-height:240px} .upslot .im{height:130px} .upslot img{max-height:120px}
-  .upgo{width:auto;min-width:300px}
   .uptabs{display:none}
   .uplists{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
   .uplist,.uplist.on{display:block;background:var(--panel);border-radius:var(--rad3);padding:14px}
@@ -1427,16 +1434,21 @@ a.trow,.plinks a{color:var(--ink)}
 .stage.on #rolls{padding:14px 0;animation:rollin .3s .12s ease-out both}
 @keyframes rollin{from{opacity:0;transform:scaleY(.7)}}
 .stage .roll{margin-top:0;margin-bottom:0}
-.stage:is(.n2,.n3,.n4,.n5) .roll{height:var(--rh)}
-.stage:is(.n2,.n3,.n4,.n5) .strip{padding:5px 0;height:100%;box-sizing:border-box}
-.stage:is(.n2,.n3,.n4,.n5) .it{display:flex;align-items:center;justify-content:center;min-height:0;height:100%;padding:4px 6px 8px;box-sizing:border-box}
-.stage:is(.n2,.n3,.n4,.n5) .it>:not(img:first-of-type,.goldcard){display:none}
-.stage:is(.n2,.n3,.n4,.n5) .it>img{height:100%;width:auto;max-width:100%;margin:0;object-fit:contain}
-.stage:is(.n2,.n3,.n4,.n5) .goldcard{height:auto;margin:0;font-size:38px;line-height:1}
-.stage.n2{--rh:138px}.stage.n3{--rh:104px}.stage.n4{--rh:min(84px,12.5vh)}.stage.n5{--rh:min(72px,10.2vh)}
-/* 3–5 лент выше картинки кейса: на время прячем подписи под ними, чтобы кнопка осталась на экране */
-.stage:is(.n3,.n4,.n5)~:is(.limbar,.cname,.cmeta,.mult){display:none}
-.stage:is(.n3,.n4,.n5)~.openrow{margin-top:6px}
+/* x2–x5: открытие на весь экран. Высоту экрана делим на число лент, но крупнее обычной лента не бывает */
+.spin{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;justify-content:center;gap:14px;overflow:hidden;overscroll-behavior:contain;touch-action:none;
+  padding:calc(var(--sat) + 12px) 0 calc(14px + env(safe-area-inset-bottom));background:rgba(16,18,23,.95);animation:rollin2 .2s ease-out;
+  --rh:min(172px,calc((100dvh - var(--sat) - env(safe-area-inset-bottom) - 100px - (var(--n) - 1)*8px)/var(--n)))}
+@keyframes rollin2{from{opacity:0}}
+.spinrolls{display:grid;gap:8px}
+.spin .roll{height:var(--rh);margin:0}
+.spin .strip{height:100%;box-sizing:border-box;padding:4px 0}
+.spin .it{display:flex;flex-direction:column;box-sizing:border-box;height:100%;padding:3px 10px 8px}
+.spin .it>img:first-of-type{flex:1 1 0;min-height:0;height:0;margin-bottom:-6px}
+.spin .it>:not(img){flex:0 0 auto;position:relative}
+.spin .it :is(.n,.s){line-height:1.15}
+.spin .it>.goldcard{flex:1 1 0;min-height:0;height:0;font-size:44px;line-height:1}
+.spin .btn{width:min(calc(100% - 30px),460px);margin:0 auto;flex:0 0 auto}
+@media(max-height:620px){.spin .it>:not(img:first-of-type,.goldcard){display:none}.spin .it>img:first-of-type{margin-bottom:0}}
 .pity{margin:16px auto 0}
 @media(max-width:720px){
   .cimg{padding:8px 0 4px}
@@ -1545,8 +1557,7 @@ body.scene-page .pcover.bare::after{background:linear-gradient(180deg,transparen
 .tptr svg{position:absolute;left:0;top:-2px;transform-origin:50% 0;transform:translateX(-50%) scale(var(--ps,1));overflow:visible}
 .tptr svg+svg{top:auto;bottom:-2px;transform-origin:50% 100%;transform:translateX(-50%) scale(var(--ps,1)) translateY(-100%) rotate(180deg)}
 .tptr.pt-scope svg{top:50%;transform-origin:50% 50%;transform:translate(-50%,-50%) scale(var(--ps,1))}
-.stage.n2 .tptr{--ps:.8}
-.stage:is(.n3,.n4,.n5) .tptr{--ps:.58}
+.spin .tptr{--ps:.72}
 /* в батле лента едет вниз: указатели по бокам */
 .reel .tptr{left:0;right:0;top:50%;bottom:auto;width:auto;height:0}
 .reel .tptr svg{left:0;top:0;transform-origin:50% 50%;transform:translate(-50%,-50%) rotate(-90deg) translateY(50%) scale(.72)}
@@ -1622,3 +1633,11 @@ body.scene-page .pcover.bare::after{background:linear-gradient(180deg,transparen
   .vsi img{height:130px;max-width:220px}
 }
 @media (prefers-reduced-motion:reduce){.avch,.vsc,.vsm{animation:none}}
+
+/* Инвентарь: «Продать до суммы» */
+.sellto-t{font-size:14px;margin:8px 0 14px}
+.sellto{display:flex;flex-wrap:wrap;gap:6px}
+.sellto input{flex:1 1 100%;font-size:20px;text-align:center}
+.sellto .chip{flex:1 1 0;justify-content:center}
+.sellto-n{text-align:center;margin:16px 0}
+@media(max-width:900px){#sellTo,#sellAll{flex:1 1 40%;padding-left:8px;padding-right:8px;white-space:nowrap}}

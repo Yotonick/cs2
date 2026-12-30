@@ -7,7 +7,7 @@
 
 import { cloudAvailable, inTelegram, tgUser } from '../platform/telegram.js';
 import { ACCESS, BONUS, COLLECTIONS, ECONOMY, GAMES, MARKET, NAME_TAG, STICKERS, TRADEUP, UPGRADE } from '../config.js';
-import { suggestTradeups, stickerCraftCheck, stickerCraftRoll, tradeupCheck, tradeupRoll, upgradeChance, upgradeRoll, upgradeLuck, luckNext } from '../core/craft.js';
+import { suggestTradeups, stickerCraftCheck, stickerCraftRoll, tradeupCheck, tradeupRoll, upgradeChance, upgradeRoll, upgradeLuck, luckNext, zeroSeries } from '../core/craft.js';
 import { CLICKER } from '../config.js';
 import { coinflip as flip, crashMult, crashPoint, mineHit, mineLayout, minesMult, plinkoDrop, plinkoLevel, rouletteSpin, scratchTicket, towerLevel, towerMult, towerStep } from '../core/games.js';
 import { CAPSULES, CASES, ITEMS, collectionItems, getCase, getItem, itemCase, slotOf, slotSides, wearRange } from '../core/catalog.js';
@@ -672,19 +672,30 @@ export async function upgrade(uids, targetId, w, money = 0) {
   const chance = upgradeChance(stake, tp, targetId);
   if (chance < UPGRADE.minChance) throw new Error(`Цель слишком дорогая: шанс меньше ${UPGRADE.minChance * 100}%`);
   const roll = upgradeRoll(chance, upgradeLuck(chance, getState().luck, tp));
-  const inst = roll.win ? (getItem(targetId).fmin < 0 ? makeInstanceSafe(targetId) : instanceInWear(targetId, w, { type: 'upgrade' })) : null;
+  // «0»: приз твой, дальше крутим на другой скин вдвое дороже. Победа — приз меняется на него, промах — остаётся последний выигранный
+  let prize = { id: targetId, w, price: tp };
+  const series = [], seen = [targetId];
+  for (const r of roll.zero ? zeroSeries() : []) {
+    const next = upgradeTarget(prize.price, 2, seen);
+    if (!next || next.price < prize.price * UPGRADE.zero.minStep) break; // вдвое дороже в игре уже ничего нет
+    series.push({ ...r, id: next.id, w: next.w, price: round2(next.price) });
+    seen.push(next.id);
+    if (r.win) prize = next;
+  }
+  const inst = !roll.win ? null : getItem(prize.id).fmin < 0 ? makeInstanceSafe(prize.id) : instanceInWear(prize.id, prize.w, { type: 'upgrade' });
+  const price = inst ? priceOf(inst) : 0;
   act((s) => {
     const set = new Set(uids);
     s.inv = s.inv.filter((x) => !set.has(x.uid));
     unequipMissing(s);
     s.balance = round2(s.balance - money);
     s.stats.upgrades++;
-    s.luck = luckNext(s.luck, stake, tp, roll.win);
+    s.luck = luckNext(s.luck, stake, prize.price, roll.win);
     addXp(s, 'upgrade', stake);
-    lose(s, 'upgrade', stake - (inst ? priceOf(inst) : 0));
+    lose(s, 'upgrade', stake - price);
     if (inst) { s.inv.push(inst); s.dex[inst.id] ??= inst.t; s.stats.upgradesWon++; }
   });
-  return { ...roll, chance, inst, price: inst ? priceOf(inst) : 0 };
+  return { ...roll, chance, series, inst, price };
 }
 const makeInstanceSafe = (id) => instanceInWear(id, 0, { type: 'upgrade' });
 

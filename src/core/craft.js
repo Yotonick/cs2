@@ -116,14 +116,28 @@ export function upgradeChance(stake, target, id) {
   return Math.min(UPGRADE.maxChance, (stake / value) * (1 - UPGRADE.houseEdge)); // ниже minChance апгрейд запрещён (см. api.upgrade)
 }
 
-// Крутим колесо: зелёный сектор от 0 до chance·360°. Возвращает угол стрелки и результат.
-// real — шанс с удачей после проигрышей (upgradeLuck), chance — показанный: сектор рисуем по нему.
-// Угол чуть отодвигаем от границ сектора, чтобы было видно, куда попала стрелка.
-export function upgradeRoll(chance, real = chance) {
-  const win = rand() < real, edge = chance * 360;
-  const [from, to] = win ? [0, edge] : [edge, 360];
+// Крутим колесо. Угол — от нижней точки кольца по часовой, −180..180. Зелёный сектор шириной chance·360° стоит внизу,
+// золотой «0» — его середина (доля UPGRADE.zero.share).
+// real — шанс с удачей после проигрышей (upgradeLuck), chance — показанный: секторы рисуем по нему.
+// Угол чуть отодвигаем от границ, чтобы было видно, куда попала стрелка.
+export function upgradeRoll(chance, real = chance, zeroShare = UPGRADE.zero.share) {
+  const win = rand() < real, zero = win && rand() < zeroShare;
+  const edge = chance * 180, z = edge * zeroShare;
+  const [from, to] = zero ? [0, z] : win ? [z, edge] : [edge, 180];
   const gap = Math.min(UPGRADE.edgeGapDeg, (to - from) / 3);
-  return { win, angle: Math.min(to - gap, Math.max(from + gap, from + rand() * (to - from))) };
+  const lo = from ? from + gap : 0, hi = to < 180 ? to - gap : 180; // в центре «0» и наверху границ нет
+  return { win, zero, angle: (rand() < 0.5 ? -1 : 1) * (lo + rand() * (hi - lo)) };
+}
+
+// Серия после «0»: крутим, пока выпадает победа. → [{ win, angle }]. На что крутим — решает actions.upgrade
+export function zeroSeries() {
+  const { chance, max } = UPGRADE.zero, out = [];
+  for (let i = 0; i < max; i++) {
+    const { win, angle } = upgradeRoll(chance, chance, 0);
+    out.push({ win, angle });
+    if (!win) break;
+  }
+  return out;
 }
 
 // lost — слито в апгрейде с учётом побед, $. Считаем деньги, а не попытки: копейками удачу не накрутить и не сжечь

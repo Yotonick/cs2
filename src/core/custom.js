@@ -84,7 +84,7 @@ export function solveOdds(values, target) {
 function build(spec) {
   const rtp = spec.rtp ?? CUSTOM.rtp;
   const target = spec.price * rtp;
-  const hi = spec.price * Math.min(spec.maxX ?? 40, CUSTOM.maxX ?? Infinity);
+  const hi = spec.price * (spec.capX ?? Math.min(spec.maxX ?? 40, CUSTOM.maxX ?? Infinity)); // capX — свой потолок (лимитка)
   const size = spec.size ?? 14;
   const lo = spec.price * (spec.floor ?? CUSTOM.floor ?? 0);
   const all = (f) => Object.keys(ITEMS)
@@ -180,14 +180,16 @@ export function limitedCase(day) {
     // Идём по кругу в перемешанном порядке, чтобы типы не повторялись подряд
     const order = knifeTypes.map((w) => [hash01('lim:' + w), w]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
     const w = order[Math.floor(Date.parse(day) / 86400000) % order.length];
-    const c = build({ id: 'limited-' + day, n: `${L.name}: ${w.replace('★ ', '')}`, price: L.price, rtp: L.rtp, win: L.win, size: L.size, maxX: L.maxX, r: [1, 2, 3], plus: { k: [1], w: [w], n: L.knives }, pic: '' });
-    // Шанс ножа фиксированный (LIMITED.knife на все ножи), остальные шансы подбираем под прежнюю окупаемость
+    const c = build({ id: 'limited-' + day, n: `${L.name}: ${w.replace('★ ', '')}`, price: L.price, rtp: L.rtp, win: L.win, size: L.size, capX: L.maxX, r: [1, 2, 3], plus: { k: [1], w: [w], n: L.knives }, pic: '' });
+    // Шанс ножа — LIMITED.knife на все ножи, но у дорогих типов (бабочка) меньше: на ножи уходит не больше knifeShare выигрыша.
+    // Остальные шансы подбираем под прежнюю окупаемость
     const isKnife = (x) => ITEMS[x.id].k === 1, knives = c.items.filter(isKnife), rest = c.items.filter((x) => !isKnife(x));
     const kEV = knives.reduce((a, x) => a + itemEV(x.id), 0) / knives.length;
-    const target = (L.price * L.rtp - L.knife * kEV) / (1 - L.knife);
+    const chance = Math.min(L.knife, (L.price * L.rtp * L.knifeShare) / kEV);
+    const target = (L.price * L.rtp - chance * kEV) / (1 - chance);
     const vals = rest.map((x) => itemEV(x.id));
     const p = solveOddsWin(vals, L.price, target, L.win) || solveOdds(vals, target);
-    const items = rest.map((x, i) => ({ id: x.id, p: p[i] * (1 - L.knife) })).concat(knives.map((x) => ({ id: x.id, p: L.knife / knives.length })));
+    const items = rest.map((x, i) => ({ id: x.id, p: p[i] * (1 - chance) })).concat(knives.map((x) => ({ id: x.id, p: chance / knives.length })));
     limited = { ...c, items, id: 'x-limited', limited: true, day };
   }
   return limited;

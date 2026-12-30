@@ -184,16 +184,34 @@ export function renderCase(root, [caseId]) {
   $('#asell', root).addEventListener('change', (e) => setSetting('autosell', +e.target.value));
   skipBtn.addEventListener('click', () => skips.forEach((f) => f()));
 
-  // Ленты крутятся на месте кейса: высоту сцены держим, чтобы кнопка под ней не прыгала
-  const stage = $('#stage', root), rolls = $('#rolls', root);
+  // Один кейс крутится на месте картинки: высоту сцены держим, чтобы кнопка под ней не прыгала.
+  // Два и больше — поверх всего экрана (.spin): ленты крупные, с названиями, и листать не нужно
+  const stage = $('#stage', root);
+  let full = null;
   function stageOn(n) {
+    if (n > 1) {
+      if (!full) {
+        full = document.createElement('div');
+        full.innerHTML = '<div class="spinrolls"></div><button class="btn big ghost">Пропустить</button>';
+        full.querySelector('button').onclick = () => skipBtn.click();
+        document.body.appendChild(full);
+      }
+      full.className = 'spin';
+      full.style.setProperty('--n', n);
+      return full.firstElementChild;
+    }
+    dropFull();
     if (!stage.classList.contains('on')) stage.style.minHeight = stage.offsetHeight + 'px';
-    stage.className = `stage on n${n}`;
+    stage.className = 'stage on';
+    stage.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); // если сцена и так на экране, ничего не двигается
+    return $('#rolls', root);
   }
+  function dropFull() { full?.remove(); full = null; }
   function stageOff() {
+    dropFull();
     stage.className = 'stage';
     stage.style.minHeight = '';
-    rolls.innerHTML = '';
+    $('#rolls', root).innerHTML = '';
   }
 
   // how: '' — за деньги, 'gift' — подарок ивента (один в день), 'ticket' — бесплатные открытия; n — сколько штук
@@ -216,9 +234,8 @@ export function renderCase(root, [caseId]) {
     spinning = true;
     refresh();
     sfx.open();
-    stageOn(res.drops.length);
+    const rolls = stageOn(res.drops.length);
     rolls.innerHTML = res.drops.map(() => `<div class="roll"></div>`).join('');
-    stage.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); // если сцена и так на экране, ничего не двигается
     const fast = getState().settings.fast;
     const look = lookOf(getState());
     const spins = res.drops.map((d, i) => spinRoulette(rolls.children[i], c, d.inst, { fast, sound: i === 0, look }));
@@ -255,6 +272,7 @@ export function renderCase(root, [caseId]) {
       } catch (err) { toast(err.message, 'bad'); }
     }
     if (drops.length) showResult(drops, maxR, how, n);
+    else if (full) setTimeout(() => { if (!spinning) stageOff(); }, 1500); // всё продалось само: дать рассмотреть и вернуть кейс
   }
 
   // «Ещё раз» повторяет то, что открывали: есть ещё бесплатные — бесплатно, кончились — предлагаем купить один
@@ -317,5 +335,5 @@ export function renderCase(root, [caseId]) {
     else if (maxR === 4) toast('★ Редкий особый предмет!', 'gold');
   }
 
-  return () => { skips.forEach((f) => f()); document.body.classList.remove('scene-case'); };
+  return () => { skips.forEach((f) => f()); dropFull(); document.body.classList.remove('scene-case'); };
 }
