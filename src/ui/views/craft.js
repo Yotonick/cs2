@@ -84,7 +84,7 @@ function outcomesHtml(outcomes, priceFn, wearFn = () => '') {
   return `<div class="outcomes">${outcomes.map((o) => {
     const it = getItem(o.id);
     return `<div style="--rc:${rarityColor(it)}"><span title="${esc(nameOf(o.id))}">${esc(nameOf(o.id))}${wearFn(o.id)}</span>
-      <span class="gold">${money(priceFn(o.id))}</span><b>${pct(o.p)}</b></div>`;
+      <span class="zt">${money(priceFn(o.id))}</span><b>${pct(o.p)}</b></div>`;
   }).join('')}</div>`;
 }
 
@@ -217,9 +217,16 @@ function tradeupView(el, covert) {
 }
 
 // ---------- Апгрейд ----------
-// Как на кейс-сайтах: слева ставка, справа цель, между ними кольцо шанса со стрелкой; ниже — «Мои предметы» и «Выбрать цель».
+// Как на кейс-сайтах: слева ставка, справа цель, большое кольцо шанса: сектор победы снизу, в его середине золотой «0»; ниже — «Мои предметы» и «Выбрать цель».
 
-const ringArc = (chance) => { const c = 2 * Math.PI * 44; return `${(c * chance).toFixed(2)} ${c.toFixed(2)}`; };
+const RING_C = 2 * Math.PI * 40; // длина окружности дорожки кольца
+// Сектор шириной share круга, серединой ровно внизу (0° у SVG-круга — справа, низ — 90°)
+const arcTo = (el, share) => {
+  el.setAttribute('stroke-dasharray', `${(RING_C * share).toFixed(3)} ${RING_C.toFixed(3)}`);
+  el.setAttribute('transform', `rotate(${(90 - share * 180).toFixed(3)} 50 50)`);
+  el.style.opacity = share ? 1 : 0;
+};
+const TICKS = Array.from({ length: 72 }, (_, i) => `<line x1="50" y1="${i % 6 ? 1.6 : 0.6}" x2="50" y2="3.6" transform="rotate(${i * 5} 50 50)"/>`).join('');
 
 function upSlot(x, label, hint, extra = '') {
   if (!x) return `<div class="t">${label}</div><div class="hint">${hint}</div>`;
@@ -237,21 +244,28 @@ function upgradeView(el) {
 
   el.innerHTML = `<div class="up-arena">
     <div class="duel">
-      <div class="upslot" id="mine"></div>
       <div class="ring" id="ring">
-        <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--panel4)" stroke-width="8"/>
-          <circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="var(--act)" stroke-width="8" stroke-dasharray="0 400"/></svg>
-        <div class="ptr" id="ptr"></div>
-        <div class="c"><b id="pct">0%</b><small>шанс</small></div>
+        <svg viewBox="0 0 100 100">
+          <defs><linearGradient id="rg" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="92"><stop offset="0" stop-color="#45e383"/><stop offset="1" stop-color="#14703a"/></linearGradient></defs>
+          <g class="ticks">${TICKS}</g>
+          <circle cx="50" cy="50" r="45.2" class="rim"/>
+          <circle cx="50" cy="50" r="40" class="track"/>
+          <circle id="arc" cx="50" cy="50" r="40" class="arc" stroke="url(#rg)"/>
+          <circle id="zero" cx="50" cy="50" r="40" class="arc zero"/>
+          <circle cx="50" cy="50" r="34.6" class="rim"/>
+        </svg>
+        <div class="ptr" id="ptr"><svg viewBox="0 0 20 22"><path d="M10 0 L20 22 L10 17 L0 22 Z"/></svg></div>
+        <div class="c"><b id="pct">0%</b><small id="cap">шанс</small></div>
       </div>
+      <button class="btn big upgo" id="go">Апгрейд</button>
+      <div class="upres" id="res"></div>
+      <div class="upslot" id="mine"></div>
       <div class="upslot" id="tgt"></div>
     </div>
     <div class="wears" id="wears"></div>
     <div class="mults" id="mults">${UPGRADE.multipliers.map((m) => `<button data-m="${m}">×${m}</button>`).join('')}</div>
     <div class="upcash" id="cash" hidden><span class="mute">Доплатить</span><input id="cashIn" type="number" inputmode="decimal" min="0" step="0.01" placeholder="$0" aria-label="Доплата">
       <button class="chip" data-to="0.5">до 50%</button><button class="chip" data-to="${UPGRADE.maxChance}">до ${UPGRADE.maxChance * 100}%</button><button class="chip" data-to="0">без</button></div>
-    <button class="btn big upgo" id="go">Апгрейд</button>
-    <div class="upres" id="res"></div>
   </div>
   <div class="tabs uptabs" id="utabs"><button data-t="inv">Мои предметы</button><button data-t="tg">Выбрать цель</button></div>
   <div class="uplists">
@@ -263,7 +277,7 @@ function upgradeView(el) {
       <div class="items small" id="tg"></div>
       <div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" id="tmore" hidden>Показать ещё</button></div></div>
   </div>
-  <div class="mute" style="font-size:12px;margin-top:12px;text-align:center">Шанс = ставка ÷ цена цели × ${Math.round((1 - UPGRADE.houseEdge) * 100)}%, не больше ${UPGRADE.maxChance * 100}%. У скинов с редкими паттернами (Case Hardened и т.п.) шанс чуть ниже. При проигрыше предметы и доплата сгорают.</div>`;
+  <div class="mute" style="font-size:12px;margin-top:12px;text-align:center">Шанс = ставка ÷ цена цели × ${Math.round((1 - UPGRADE.houseEdge) * 100)}%, не больше ${UPGRADE.maxChance * 100}%. У скинов с редкими паттернами (Case Hardened и т.п.) шанс чуть ниже. При проигрыше предметы и доплата сгорают.<br>Золотая полоска внизу — «0»: приз твой, и кольцо крутится ещё раз на ×2, пока не промажешь (до ×${2 ** UPGRADE.zero.max}). Промах ничего не отнимает.</div>`;
 
   const ptr = $('#ptr', el);
   const setPtr = (a) => { ptr.style.transform = `rotate(${a}deg)`; };
@@ -283,9 +297,11 @@ function upgradeView(el) {
     return Math.max(0, Math.floor(Math.min(c / perDollar - items, tp - items - 0.01, getState().balance) * 100) / 100);
   };
 
+  // «0» рисуем ровно по его шансу: 5% от зелёного сектора
   const drawRing = (chance) => {
-    $('#arc', el).setAttribute('stroke-dasharray', ringArc(chance));
-    $('#arc', el).style.opacity = chance ? 1 : 0;
+    arcTo($('#arc', el), chance);
+    arcTo($('#zero', el), chance * UPGRADE.zero.share);
+    $('#cap', el).textContent = 'шанс';
     $('#pct', el).textContent = chance ? pct(chance) : '0%';
   };
 
@@ -398,7 +414,21 @@ function upgradeView(el) {
     upTarget = { ...upTarget, w: +w, auto: false }; sfx.click(); draw();
   });
 
-  let raf = 0;
+  let raf = 0, timer = 0;
+  // Стрелка: turns оборотов и остановка на угле to (от низа кольца по часовой); тик на каждые 15°
+  const spinTo = (to, turns, ms, done) => {
+    const from = ((angle % 360) + 360) % 360, end = 360 * turns + to, t0 = performance.now();
+    let last = Math.floor(from / 15);
+    const step = (now) => {
+      const k = Math.min(1, Math.max(0, now - t0) / ms);
+      angle = from + (end - from) * (1 - Math.pow(1 - k, 3));
+      setPtr(angle);
+      const st = Math.floor(angle / 15);
+      if (st !== last) { last = st; sfx.tick(); }
+      if (k < 1) raf = requestAnimationFrame(step); else done();
+    };
+    raf = requestAnimationFrame(step);
+  };
   $('#go', el).addEventListener('click', async () => {
     if (spinning || !upTarget) return;
     let res;
@@ -409,27 +439,20 @@ function upgradeView(el) {
     picked.upgrade = [];
     cash = 0; $('#cashIn', el).value = '';
     $('#go', el).disabled = true;
-    $('#ring', el).className = 'ring spin';
+    $('#ring', el).className = 'ring';
     clearResult();
     $('#res', el).textContent = '';
     lastChance = res.chance;
     drawRing(res.chance); // сектор — ровно по шансу, с которым считали: рыночная цена могла сдвинуться после выбора
-    // Стрелка: несколько оборотов по кольцу и остановка на выпавшем угле; тик на каждые 15°
-    const from = angle % 360, to = 360 * 4 + res.angle, t0 = performance.now();
-    let lastStep = Math.floor(from / 15);
-    const step = (now) => {
-      const k = Math.min(1, (now - t0) / UPGRADE.spinMs);
-      angle = from + (to - from) * (1 - Math.pow(1 - k, 3));
-      setPtr(angle);
-      const st = Math.floor(angle / 15);
-      if (st !== lastStep) { lastStep = st; sfx.tick(); }
-      if (k < 1) { raf = requestAnimationFrame(step); return; }
+    const ring = $('#ring', el);
+    const n = res.insts?.length || 0;
+    const finish = () => {
       spinning = false;
-      $('#ring', el).className = 'ring ' + (res.win ? 'win' : 'lose');
+      ring.className = 'ring ' + (res.win ? 'win' : 'lose');
       if (res.win) {
-        lastResult = `<span class="up">Апгрейд удался!</span>`;
+        lastResult = `<span class="up">Апгрейд удался!${n > 1 ? ` ×${n}` : ''}</span>`;
         upTarget = null;
-        resultModal(res.inst, res.price, `Апгрейд удался · шанс был ${pct(res.chance)}`, 'Дальше');
+        resultModal(res.inst, res.price, n > 1 ? `«0» и серия · забираешь ${n} шт` : res.zero ? '«0»! Докрутка мимо, приз твой' : `Апгрейд удался · шанс был ${pct(res.chance)}`, 'Дальше');
       } else {
         sfx.error();
         lastResult = `<span class="down">Не повезло · шанс был ${pct(res.chance)}</span>`;
@@ -438,10 +461,32 @@ function upgradeView(el) {
       draw();
       setTimeout(releaseProgress, 1200);
     };
-    raf = requestAnimationFrame(step);
+    // Серия после «0»: сектор меняется на шанс докрутки, каждая победа — приз ×2
+    const respin = (i, mult) => {
+      const r = res.series?.[i];
+      if (!r) return finish();
+      ring.className = 'ring zrun';
+      arcTo($('#arc', el), UPGRADE.zero.chance); arcTo($('#zero', el), 0);
+      $('#pct', el).textContent = `×${mult * 2}`;
+      $('#cap', el).textContent = `шанс ${pct(UPGRADE.zero.chance)}`;
+      $('#res', el).innerHTML = `<span class="zt">${mult > 1 ? `Уже ×${mult}! ` : 'Выпал «0»! '}Крутим на ×${mult * 2}</span>`;
+      spinTo(r.angle, 3, UPGRADE.zero.spinMs, () => {
+        ring.className = 'ring zrun ' + (r.win ? 'win' : 'lose');
+        if (r.win) { sfx.reveal(3); $('#res', el).innerHTML = `<span class="up">×${mult * 2}!</span>`; } else { sfx.error(); $('#res', el).innerHTML = `<span class="zt">Мимо. Забираешь ${mult > 1 ? `×${mult}` : 'приз'}</span>`; }
+        timer = setTimeout(() => respin(i + 1, r.win ? mult * 2 : mult), 900);
+      });
+    };
+    spinTo(res.angle, 4, UPGRADE.spinMs, () => {
+      if (!res.zero) return finish();
+      sfx.reveal(4);
+      ring.className = 'ring zhit';
+      $('#pct', el).textContent = '0'; $('#cap', el).textContent = 'крутим дальше';
+      $('#res', el).innerHTML = '<span class="zt">Выпал «0»!</span>';
+      timer = setTimeout(() => respin(0, 1), 1100);
+    });
   });
 
-  return () => { unsub(); cancelAnimationFrame(raf); spinning = false; releaseProgress(); };
+  return () => { unsub(); clearTimeout(timer); cancelAnimationFrame(raf); spinning = false; releaseProgress(); };
 }
 
 // ---------- Наклейки ----------

@@ -23,6 +23,36 @@ export const ECONOMY = {
   maxOpenAtOnce: 5,
 };
 
+// Цена ножей и перчаток (USD, Factory New) = тип × раскраска × небольшой разброс. Движок — core/pricing.js.
+// Числа относительные, как на настоящем рынке: бабочка дороже тычковых, Fade дороже Safari Mesh.
+export const STAR_PRICE = {
+  spread: 0.12,   // разброс ±12% по id, чтобы соседние скины не стоили одинаково
+  knife: {
+    'Butterfly Knife': 1300, Karambit: 1150, 'M9 Bayonet': 1000, 'Skeleton Knife': 780, 'Talon Knife': 720, Bayonet: 520,
+    'Nomad Knife': 470, 'Stiletto Knife': 470, 'Flip Knife': 430, 'Classic Knife': 400, 'Kukri Knife': 430, 'Ursus Knife': 380,
+    'Paracord Knife': 310, 'Huntsman Knife': 310, 'Survival Knife': 280, 'Bowie Knife': 280, 'Falchion Knife': 260,
+    'Gut Knife': 210, 'Navaja Knife': 190, 'Shadow Daggers': 190,
+  },
+  glove: {
+    'Sport Gloves': 850, 'Specialist Gloves': 520, 'Driver Gloves': 380, 'Moto Gloves': 290, 'Hand Wraps': 280,
+    'Broken Fang Gloves': 400, 'Bloodhound Gloves': 240, 'Hydra Gloves': 230,
+  },
+  // '' — ванильный нож без раскраски. Нет в списке — other
+  knifeSkin: {
+    '': 0.95, 'Gamma Doppler': 1.45, Fade: 1.45, 'Marble Fade': 1.3, Doppler: 1.25, 'Crimson Web': 1.35, 'Tiger Tooth': 1.15, Slaughter: 1.15,
+    Lore: 1.2, Autotronic: 1.1, 'Case Hardened': 1.05, Ultraviolet: 0.9, 'Black Laminate': 0.9, Freehand: 0.9, 'Blue Steel': 0.9,
+    'Bright Water': 0.75, 'Damascus Steel': 0.8, Night: 0.75, Stained: 0.7, 'Night Stripe': 0.6, 'Urban Masked': 0.55,
+    Scorched: 0.5, 'Rust Coat': 0.5, 'Boreal Forest': 0.48, 'Forest DDPAT': 0.48, 'Safari Mesh': 0.45,
+  },
+  gloveSkin: {
+    "Pandora's Box": 2.6, 'Hedge Maze': 2.3, Vice: 2.3, 'Crimson Kimono': 2.1, Spearmint: 2, Superconductor: 1.9, 'King Snake': 1.8,
+    'Emerald Web': 1.7, 'Crimson Weave': 1.6, Fade: 1.5, Amphibious: 1.5, Omega: 1.4, 'Marble Fade': 1.4, 'Cool Mint': 1.3, 'Cobalt Skulls': 1.3,
+    'Snow Leopard': 1.3, 'Imperial Plaid': 1.3, 'Black Tie': 1.2, Slaughter: 1.2, 'Lunar Weave': 1.1, 'Case Hardened': 1.1, Nocts: 1.1, Slingshot: 1.1,
+  },
+  other: 0.7,
+  phase: { Ruby: 4.5, Sapphire: 5, 'Black Pearl': 3.2, Emerald: 6, 'Phase 2': 1.35, 'Phase 4': 1.2 },
+};
+
 // Свои кейсы (как на кейс-сайтах): тематические наборы из любых скинов игры, у каждого предмета свой шанс.
 // Шансы подбираются так, чтобы окупаемость была rtp (дорогое выпадает реже). Ключ не нужен. Движок — core/custom.js.
 // Поля: price — цена; color — цвет кейса; sec — раздел на главной; size — сколько предметов;
@@ -48,6 +78,7 @@ export const CUSTOM = {
     { id: 'rare', name: 'Редкие', tag: 'Rare', color: '#3f6fd8' },
     { id: 'epic', name: 'Эпические', tag: 'Epic', color: '#9a4fd6', cheap: [0.5, 0.8] },
     { id: 'legendary', name: 'Легендарные', tag: 'Legendary', color: '#d39a2c', cheap: [0.5, 0.8] },
+    { id: 'elite', name: 'Элитные', tag: 'Elite', color: '#d8433b', cheap: [0.5, 0.8] },
   ],
   cases: [
     // обычные: дешёвые, окупаемость 90%
@@ -96,15 +127,20 @@ export const CUSTOM = {
     { id: 'heavenly', n: 'Heavenly', sec: 'epic', price: 24.99, r: [3], kw: 'Angel|Heaven|Wing|Halo|Holy|Divine|Light|White|Sky|Cloud', plus: { k: [1, 2], n: 5 }, maxX: 60 },
     // легендарные: 92%, в основном ножи и перчатки
     { id: 'nebula', n: 'Nebula', sec: 'legendary', price: 29.99, r: [3, 4], k: [0, 1], kw: 'Galaxy|Space|Cosmic|Nebula|Star|Doppler|Gamma|Ultraviolet', maxX: 50 },
-    { id: 'sunsetclub', n: 'Sunset Club', sec: 'legendary', price: 32.99, r: [3, 4], k: [0, 1, 2], kw: 'Sunset|Fade|Beach|Palm|Trop|Summer|Vice', maxX: 50 },
+    { id: 'sunsetclub', n: 'Sunset Club', sec: 'legendary', price: 32.99, r: [3, 4], k: [0, 1, 2], kw: 'Sunset|Fade|Beach|Palm|Trop|Summer|Vice', plus: { k: [1, 2], n: 4 }, maxX: 50 },
     { id: 'premiumcache', n: 'Premium Cache', sec: 'legendary', price: 39.99, r: [3, 4], k: [1, 2], maxX: 40 },
-    { id: 'goldenhour', n: 'Golden Hour', sec: 'legendary', price: 44.99, r: [3, 4], k: [0, 1, 2], kw: 'Gold|Fade|Amber|Sun|Lore|Bronze|Tiger', maxX: 40 },
+    { id: 'goldenhour', n: 'Golden Hour', sec: 'legendary', price: 44.99, r: [3, 4], k: [0, 1, 2], kw: 'Gold|Fade|Amber|Sun|Lore|Bronze|Tiger', plus: { k: [1, 2], n: 4 }, maxX: 40 },
     { id: 'caviar', n: 'Caviar', sec: 'legendary', price: 59.99, r: [4], k: [1, 2], kw: 'Black|Night|Pearl|Dark|Ultraviolet|Slaughter|Marble|Stained', maxX: 30 },
-    { id: 'diamond', n: 'Diamond', sec: 'legendary', price: 69.99, r: [4], k: [1, 2], kw: 'Doppler|Crystal|Diamond|Marble|Sapphire|Fade|Damascus|Freehand', maxX: 30 },
+    { id: 'diamond', n: 'Diamond', sec: 'legendary', price: 69.99, r: [4], k: [1, 2], kw: 'Doppler|Crystal|Diamond|Marble|Sapphire|Fade|Damascus|Freehand', plus: { k: [1, 2], n: 4 }, maxX: 30 },
     { id: 'royalsapphire', n: 'Royal Sapphire', sec: 'legendary', price: 79.99, r: [4], k: [1, 2], kw: 'Sapphire|Blue|Doppler|Royal|Gamma|Steel|Night', maxX: 30 },
     { id: 'oasis', n: 'Oasis', sec: 'legendary', price: 84.99, r: [4], k: [1, 2], kw: 'Desert|Oasis|Sand|Palm|Lore|Emerald|Tiger|Safari', maxX: 25 },
-    { id: 'champagne', n: 'Champagne', sec: 'legendary', price: 99.99, r: [4], k: [1, 2], kw: 'Gold|Fade|Pearl|Marble|Lore|Doppler|Amber', maxX: 25 },
+    { id: 'champagne', n: 'Champagne', sec: 'legendary', price: 99.99, r: [4], k: [1, 2], kw: 'Gold|Fade|Pearl|Marble|Lore|Doppler|Amber', plus: { k: [1, 2], n: 4 }, maxX: 25 },
     { id: 'emperor', n: 'Emperor Eternity', sec: 'legendary', price: 174.99, r: [4], k: [1, 2], maxX: 20 },
+    // элитные: самые дорогие, только ножи и перчатки (и пара дешёвых скинов, чтобы сошлась окупаемость)
+    { id: 'highroller', n: 'High Roller', sec: 'elite', price: 249.99, r: [4], k: [1, 2], kw: 'Crimson|Fade|Slaughter|Tiger|Ruby|Kimono|Autotronic|Vice', maxX: 20, pic: '' },
+    { id: 'blackmarket', n: 'Black Market', sec: 'elite', price: 499.99, r: [4], k: [1, 2], maxX: 15, pic: '' },
+    { id: 'treasury', n: 'Royal Treasury', sec: 'elite', price: 749.99, r: [4], k: [1, 2], maxX: 12, pic: '' },
+    { id: 'godlike', n: 'Godlike', sec: 'elite', price: 999.99, r: [4], k: [1, 2], maxX: 12, pic: '' },
   ],
 };
 
@@ -166,7 +202,7 @@ export const PITY = { red: { opens: 100, knife: 0.03 }, own: { opens: 10 } };
 // Лимитка дня: одна партия на всех игроков, каждый день свой тип ножа. knife — общий шанс ножа: 1% — в среднем один на 100 открытий. Работает только онлайн (счётчик на сервере).
 // perDay — вся партия, perHand — сколько можно одному игроку за день; владелец меняет их в Админке → Ивенты, здесь — значения по умолчанию.
 // Окупаемость больше 100%: партия маленькая, это подарок тем, кто успел (после моментальной продажи выходит около 99%).
-export const LIMITED = { perDay: 500, perHand: 100, name: 'Лимитка', price: 6.99, rtp: 1.1, win: 0.4, size: 10, knives: 5, knife: 0.01, maxX: 150 };
+export const LIMITED = { perDay: 500, perHand: 100, name: 'Лимитка', price: 6.99, rtp: 1.1, win: 0.4, size: 10, knives: 5, knife: 0.01, knifeShare: 0.45, maxX: 150 };
 
 // Автопродажа после открытия: всё дешевле порога сразу уходит в деньги (0 — выключено)
 export const AUTOSELL = [0, 0.1, 0.25, 0.5, 1, 2, 5, 10];
@@ -421,9 +457,13 @@ export const UPGRADE = {
   minChance: 0.01,
   maxItems: 6,
   // Удача после проигрышей: шанс растёт на grow за каждую слитую цену цели, но не больше чем на max (доля от показанного).
-  // На экране не показываем (решение владельца 23.12.2026). Возврат: ×2 — 100%, ×10 — 107%
-  luck: { grow: 0.08, max: 0.2, cap: 0.95 },
+  // На экране не показываем (решение владельца 23.12.2026). Возврат вместе с «0»: ×2 — 101%, ×10 — 107%
+  luck: { grow: 0.055, max: 0.2, cap: 0.95 },
   multipliers: [1.5, 2, 3, 5, 10],
+  // Золотой «0» в середине зелёного сектора: приз твой, и кольцо крутится дальше. Каждая удачная докрутка удваивает приз
+  // (несколько одинаковых предметов), промах останавливает серию, но выигранное остаётся.
+  // share — доля от зелёного сектора; chance — шанс докрутки; max — сколько раз подряд. Возврат апгрейда от этого +2.3%, поэтому luck.grow чуть ниже прежнего
+  zero: { share: 0.05, chance: 0.25, max: 4, spinMs: 2600 },
   spinMs: 4200,
   edgeGapDeg: 3, // стрелка не останавливается ближе к границе сектора: иначе на глаз не понять, зашло или нет
 };
@@ -602,6 +642,20 @@ export const ACHIEVEMENT_STARS = 1;
 // Анонсы «Что нового»: окно при входе, один раз на игрока (сохранение → news). bonus — деньги за прочтение.
 // Новый анонс — добавить сверху. Показывается самый свежий непрочитанный.
 export const NEWS = [
+  {
+    id: 'up-zero', bonus: 15,
+    tag: 'Обновление',
+    title: 'Поймай «0»',
+    sub: 'Новый апгрейд и кейсы для богатых',
+    pics: ['emperor', 'royalsapphire', 'diamond'],
+    items: [
+      { icon: '🎯', t: 'Новое кольцо апгрейда', d: 'Большое, а сектор победы теперь снизу', c: '#2fd66e' },
+      { icon: '🟡', t: 'Золотой «0»', d: 'Приз твой, и крутим дальше на ×2, пока не промажешь', c: '#f3b13a' },
+      { icon: '💰', t: 'Элитные кейсы', d: 'Четыре новых, от $249.99 до $999.99', c: '#d8433b' },
+      { icon: '🔪', t: 'Честные ножи', d: 'Бабочка снова дороже тычковых: цена по типу и раскраске', c: '#3fd3e6' },
+    ],
+    cta: { text: 'К апгрейду', hash: 'craft/upgrade' },
+  },
   {
     id: 'style-2', bonus: 5,
     tag: 'Обновление',

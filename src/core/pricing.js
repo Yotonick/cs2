@@ -4,7 +4,7 @@
 // Множитель рынка пока 1 — живой рынок появится на этапе 3 (src/core/market.js).
 
 import { caseSale } from './live.js';
-import { CHARMS, ECONOMY, SOUVENIR, STICKERS, TRADEUP } from '../config.js';
+import { CHARMS, ECONOMY, SOUVENIR, STAR_PRICE, STICKERS, TRADEUP } from '../config.js';
 import { CASES, ITEMS, getCase, getItem, itemCapsule, itemCase, wearIndex } from './catalog.js';
 import { hash01 } from './rng.js';
 import { avgPatternMult, patternMult } from './patterns.js';
@@ -16,21 +16,24 @@ const RANGE = [
   [2.5, 50],     // Classified
   [10, 240],     // Covert
 ];
-const KNIFE_RANGE = [110, 1500];
-const GLOVE_RANGE = [90, 1100];
 
-// Популярное оружие стоит дороже
+// Популярное оружие стоит дороже (ножи и перчатки — в config.js → STAR_PRICE)
 const HYPE = {
   'AK-47': 2, AWP: 2.2, 'M4A4': 1.6, 'M4A1-S': 1.7, 'Desert Eagle': 1.5, 'USP-S': 1.5, 'Glock-18': 1.4,
-  '★ Karambit': 1.9, '★ Butterfly Knife': 2, '★ M9 Bayonet': 1.7, '★ Talon Knife': 1.5, '★ Skeleton Knife': 1.5,
-  '★ Sport Gloves': 1.8, '★ Specialist Gloves': 1.4, '★ Driver Gloves': 1.3,
 };
-const PHASE = { Ruby: 4.5, Sapphire: 5, 'Black Pearl': 3.2, Emerald: 6, 'Phase 2': 1.35, 'Phase 4': 1.2 };
 
 // Множители износа относительно FN
 export const WEAR_MULT = [1, 0.72, 0.5, 0.41, 0.36];
 
 const logRange = ([a, b], u) => a * Math.pow(b / a, u);
+
+// Нож или перчатки: тип × раскраска × фаза × разброс
+function starPrice(it, u) {
+  const S = STAR_PRICE, glove = it.k === 2;
+  const [type, skin = ''] = it.n.replace('★ ', '').split(' | ');
+  const base = (glove ? S.glove : S.knife)[type] ?? (glove ? 400 : 450); // новый тип из обновления данных — средняя цена
+  return base * ((glove ? S.gloveSkin : S.knifeSkin)[skin] ?? S.other) * (S.phase[it.ph] || 1) * (1 - S.spread + 2 * S.spread * u);
+}
 
 const baseCache = {};
 export function basePrice(id) {
@@ -45,10 +48,7 @@ export function basePrice(id) {
   else if (it.k === 3) p = logRange(STICKERS.priceRange[it.r], u); // наклейка
   else if (it.r < 4) p = logRange(RANGE[it.r], u) * (HYPE[weapon] || 1);
   else {
-    p = logRange(it.k === 2 ? GLOVE_RANGE : KNIFE_RANGE, u);
-    if (it.fmin < 0) p *= 0.75; // ванильный нож без раскраски
-    p *= PHASE[it.ph] || 1;
-    p *= HYPE[weapon] || 1;
+    p = starPrice(it, u);
   }
   return (baseCache[id] = Math.max(p, craftFloor(id, it)));
 }
