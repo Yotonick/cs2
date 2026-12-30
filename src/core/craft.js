@@ -129,7 +129,7 @@ export function upgradeRoll(chance, real = chance, zeroShare = UPGRADE.zero.shar
   return { win, zero, angle: (rand() < 0.5 ? -1 : 1) * (lo + rand() * (hi - lo)) };
 }
 
-// Серия после «0»: крутим, пока выпадает победа. → [{ win, angle }], приз ×2 за каждую победу
+// Серия после «0»: крутим, пока выпадает победа. → [{ win, angle }]. На что крутим — решает actions.upgrade
 export function zeroSeries() {
   const { chance, max } = UPGRADE.zero, out = [];
   for (let i = 0; i < max; i++) {

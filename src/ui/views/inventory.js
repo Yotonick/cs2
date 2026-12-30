@@ -7,9 +7,11 @@ import { getState, subscribe } from '../../state/store.js';
 import { sfx } from '../../audio/sfx.js';
 import { itemCard } from '../components/itemCard.js';
 import { showItem } from '../components/inspect.js';
-import { $, confirmModal, esc, money, toast } from '../dom.js';
+import { $, confirmModal, esc, money, openModal, toast } from '../dom.js';
 
 const PAGE = 120;
+const LIMITS = [1, 5, 10, 50, 100]; // быстрые суммы в «Продать до суммы»
+let sellLimit = 5; // последняя введённая сумма
 let sortMode = 'new', query = '', rarity = -1, favOnly = false;
 
 const profitNote = (x) => { const p = profitOf(x); return p ? `<div class="pnote ${p.diff >= 0 ? 'up' : 'down'}">${p.diff >= 0 ? '+' : '−'}${money(Math.abs(p.diff))}</div>` : '<div class="pnote mute">—</div>'; };
@@ -35,6 +37,7 @@ export function renderInventory(root) {
     <span style="flex:1"></span>
     <button class="btn ghost" id="selBtn">Выбрать</button>
     <button class="btn" id="sellSel" hidden>Продать выбранное</button>
+    <button class="btn ghost" id="sellTo">Продать до суммы</button>
     <button class="btn ghost" id="sellAll">Продать всё</button>
   </div>
   <div class="items" id="grid"></div>
@@ -80,7 +83,7 @@ export function renderInventory(root) {
     $('#sellSel', root).hidden = !selectMode;
     $('#sellSel', root).textContent = `Продать выбранное (${selected.size}) · ${money(selSum)}`;
     $('#sellSel', root).disabled = !selected.size;
-    $('#sellAll', root).disabled = !l.some((x) => !x.lock);
+    $('#sellAll', root).disabled = $('#sellTo', root).disabled = !l.some((x) => !x.lock);
   };
   draw();
   const unsub = subscribe(draw);
@@ -111,6 +114,42 @@ export function renderInventory(root) {
     const got = await sell(l.map((x) => x.uid));
     sfx.coin(got);
     toast(`Продано за ${money(got)}`);
+  });
+
+  // Продать всё, что стоит не дороже суммы. Замок и избранное не трогаем, фильтры экрана учитываем
+  $('#sellTo', root).addEventListener('click', () => {
+    const find = () => list().l.filter((x) => !x.lock && !x.fav && sellLimit > 0 && priceOf(x) <= sellLimit);
+    const filtered = query || rarity >= 0 || favOnly;
+    openModal(`<h3>Продать до суммы</h3>
+      <div class="mute sellto-t">Продадим каждый предмет, который стоит не дороже этой суммы${filtered ? ', только среди показанных' : ''}. Избранное и предметы с замком останутся.</div>
+      <div class="sellto"><input id="lim" type="number" inputmode="decimal" min="0" step="0.01" value="${sellLimit || ''}" placeholder="$0" aria-label="Сумма">
+        ${LIMITS.map((v) => `<button class="chip" data-v="${v}">$${v}</button>`).join('')}</div>
+      <div class="sellto-n" id="limN"></div>
+      <div class="row" style="justify-content:center"><button class="btn ghost" data-a="no">Отмена</button><button class="btn" data-a="yes">Продать</button></div>`,
+    (box, close) => {
+      const upd = () => {
+        const l = find();
+        $('#limN', box).innerHTML = l.length ? `<b>${l.length}</b> предм. за <b>${money(l.reduce((a, x) => a + sellPrice(x), 0))}</b>` : '<span class="mute">Таких предметов нет</span>';
+        $('[data-a=yes]', box).disabled = !l.length;
+        box.querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('on', +b.dataset.v === sellLimit));
+      };
+      upd();
+      $('#lim', box).addEventListener('input', (e) => { sellLimit = Math.max(0, +e.target.value || 0); upd(); });
+      box.addEventListener('click', async (e) => {
+        const v = e.target.closest('[data-v]')?.dataset.v, a = e.target.closest('[data-a]')?.dataset.a;
+        if (v) { sellLimit = +v; $('#lim', box).value = v; return upd(); }
+        if (a === 'no') return close();
+        if (a !== 'yes') return;
+        const uids = find().map((x) => x.uid);
+        close();
+        if (!uids.length) return;
+        try {
+          const got = await sell(uids);
+          sfx.coin(got);
+          toast(`Продано за ${money(got)}`);
+        } catch (err) { sfx.error(); toast(err.message, 'bad'); }
+      });
+    });
   });
 
   $('#grid', root).addEventListener('click', (e) => {

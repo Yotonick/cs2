@@ -277,7 +277,7 @@ function upgradeView(el) {
       <div class="items small" id="tg"></div>
       <div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" id="tmore" hidden>Показать ещё</button></div></div>
   </div>
-  <div class="mute" style="font-size:12px;margin-top:12px;text-align:center">Шанс = ставка ÷ цена цели × ${Math.round((1 - UPGRADE.houseEdge) * 100)}%, не больше ${UPGRADE.maxChance * 100}%. У скинов с редкими паттернами (Case Hardened и т.п.) шанс чуть ниже. При проигрыше предметы и доплата сгорают.<br>Золотая полоска внизу — «0»: приз твой, и кольцо крутится ещё раз на ×2, пока не промажешь (до ×${2 ** UPGRADE.zero.max}). Промах ничего не отнимает.</div>`;
+  <div class="mute" style="font-size:12px;margin-top:12px;text-align:center">Шанс = ставка ÷ цена цели × ${Math.round((1 - UPGRADE.houseEdge) * 100)}%, не больше ${UPGRADE.maxChance * 100}%. У скинов с редкими паттернами (Case Hardened и т.п.) шанс чуть ниже. При проигрыше предметы и доплата сгорают.<br>Золотая полоска внизу — «0»: приз твой, и кольцо крутится ещё раз, уже на скин вдвое дороже. Попал — приз меняется на него, и снова крутим. Промах ничего не отнимает.</div>`;
 
   const ptr = $('#ptr', el);
   const setPtr = (a) => { ptr.style.transform = `rotate(${a}deg)`; };
@@ -445,14 +445,14 @@ function upgradeView(el) {
     lastChance = res.chance;
     drawRing(res.chance); // сектор — ровно по шансу, с которым считали: рыночная цена могла сдвинуться после выбора
     const ring = $('#ring', el);
-    const n = res.insts?.length || 0;
+    const ups = (res.series || []).filter((x) => x.win).length;
     const finish = () => {
       spinning = false;
       ring.className = 'ring ' + (res.win ? 'win' : 'lose');
       if (res.win) {
-        lastResult = `<span class="up">Апгрейд удался!${n > 1 ? ` ×${n}` : ''}</span>`;
+        lastResult = `<span class="up">Апгрейд удался!</span>`;
         upTarget = null;
-        resultModal(res.inst, res.price, n > 1 ? `«0» и серия · забираешь ${n} шт` : res.zero ? '«0»! Докрутка мимо, приз твой' : `Апгрейд удался · шанс был ${pct(res.chance)}`, 'Дальше');
+        resultModal(res.inst, res.price, ups ? `«0» и ${ups} ${ups === 1 ? 'докрутка' : 'докрутки'} подряд` : res.zero ? 'Выпал «0» · приз твой' : `Апгрейд удался · шанс был ${pct(res.chance)}`, 'Дальше');
       } else {
         sfx.error();
         lastResult = `<span class="down">Не повезло · шанс был ${pct(res.chance)}</span>`;
@@ -461,28 +461,33 @@ function upgradeView(el) {
       draw();
       setTimeout(releaseProgress, 1200);
     };
-    // Серия после «0»: сектор меняется на шанс докрутки, каждая победа — приз ×2
-    const respin = (i, mult) => {
+    // Серия после «0»: в слоте цели — новый скин вдвое дороже, в слоте ставки — то, что уже выиграно. cur — выигранное
+    const slot = (id, x, label) => { $(id, el).className = 'upslot'; $(id, el).innerHTML = upSlot(x, label, ''); };
+    const respin = (i, cur) => {
       const r = res.series?.[i];
       if (!r) return finish();
       ring.className = 'ring zrun';
       arcTo($('#arc', el), UPGRADE.zero.chance); arcTo($('#zero', el), 0);
-      $('#pct', el).textContent = `×${mult * 2}`;
-      $('#cap', el).textContent = `шанс ${pct(UPGRADE.zero.chance)}`;
-      $('#res', el).innerHTML = `<span class="zt">${mult > 1 ? `Уже ×${mult}! ` : 'Выпал «0»! '}Крутим на ×${mult * 2}</span>`;
+      $('#pct', el).textContent = pct(UPGRADE.zero.chance);
+      $('#cap', el).textContent = 'шанс';
+      slot('#mine', cur, 'Уже твоё');
+      slot('#tgt', r, 'Крутим на');
+      $('#wears', el).innerHTML = '';
+      $('#res', el).innerHTML = `<span class="zt">Крутим на скин за ${money(r.price)}</span>`;
       spinTo(r.angle, 3, UPGRADE.zero.spinMs, () => {
         ring.className = 'ring zrun ' + (r.win ? 'win' : 'lose');
-        if (r.win) { sfx.reveal(3); $('#res', el).innerHTML = `<span class="up">×${mult * 2}!</span>`; } else { sfx.error(); $('#res', el).innerHTML = `<span class="zt">Мимо. Забираешь ${mult > 1 ? `×${mult}` : 'приз'}</span>`; }
-        timer = setTimeout(() => respin(i + 1, r.win ? mult * 2 : mult), 900);
+        if (r.win) { sfx.reveal(3); slot('#mine', r, 'Уже твоё'); $('#res', el).innerHTML = '<span class="up">Есть! Приз стал дороже</span>'; } else { sfx.error(); $('#res', el).innerHTML = '<span class="zt">Мимо. Выигранное остаётся</span>'; }
+        timer = setTimeout(() => respin(i + 1, r.win ? r : cur), 1100);
       });
     };
+    const first = { id: target.id, price: targetPrice(target.id, target.w) };
     spinTo(res.angle, 4, UPGRADE.spinMs, () => {
       if (!res.zero) return finish();
       sfx.reveal(4);
       ring.className = 'ring zhit';
       $('#pct', el).textContent = '0'; $('#cap', el).textContent = 'крутим дальше';
       $('#res', el).innerHTML = '<span class="zt">Выпал «0»!</span>';
-      timer = setTimeout(() => respin(0, 1), 1100);
+      timer = setTimeout(() => respin(0, first), 1100);
     });
   });
 
