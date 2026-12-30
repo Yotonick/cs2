@@ -137,10 +137,10 @@ export const CUSTOM = {
     { id: 'champagne', n: 'Champagne', sec: 'legendary', price: 99.99, r: [4], k: [1, 2], kw: 'Gold|Fade|Pearl|Marble|Lore|Doppler|Amber', plus: { k: [1, 2], n: 4 }, maxX: 25 },
     { id: 'emperor', n: 'Emperor Eternity', sec: 'legendary', price: 174.99, r: [4], k: [1, 2], maxX: 20 },
     // элитные: самые дорогие, только ножи и перчатки (и пара дешёвых скинов, чтобы сошлась окупаемость)
-    { id: 'highroller', n: 'High Roller', sec: 'elite', price: 249.99, r: [4], k: [1, 2], kw: 'Crimson|Fade|Slaughter|Tiger|Ruby|Kimono|Autotronic|Vice', maxX: 20, pic: '' },
-    { id: 'blackmarket', n: 'Black Market', sec: 'elite', price: 499.99, r: [4], k: [1, 2], maxX: 15, pic: '' },
-    { id: 'treasury', n: 'Royal Treasury', sec: 'elite', price: 749.99, r: [4], k: [1, 2], maxX: 12, pic: '' },
-    { id: 'godlike', n: 'Godlike', sec: 'elite', price: 999.99, r: [4], k: [1, 2], maxX: 12, pic: '' },
+    { id: 'highroller', n: 'High Roller', sec: 'elite', price: 249.99, r: [4], k: [1, 2], kw: 'Crimson|Fade|Slaughter|Tiger|Ruby|Kimono|Autotronic|Vice', maxX: 20 },
+    { id: 'blackmarket', n: 'Black Market', sec: 'elite', price: 499.99, r: [4], k: [1, 2], maxX: 15 },
+    { id: 'treasury', n: 'Royal Treasury', sec: 'elite', price: 749.99, r: [4], k: [1, 2], maxX: 12 },
+    { id: 'godlike', n: 'Godlike', sec: 'elite', price: 999.99, r: [4], k: [1, 2], maxX: 12 },
   ],
 };
 
@@ -648,7 +648,7 @@ export const NEWS = [
     tag: 'Обновление',
     title: 'Поймай «0»',
     sub: 'Новый апгрейд и кейсы для богатых',
-    pics: ['emperor', 'royalsapphire', 'diamond'],
+    pics: ['highroller', 'godlike', 'treasury'],
     items: [
       { icon: '🎯', t: 'Новое кольцо апгрейда', d: 'Большое, а сектор победы теперь снизу', c: '#2fd66e' },
       { icon: '🟡', t: 'Золотой «0»', d: 'Приз твой, и крутим дальше на скин вдвое дороже', c: '#f3b13a' },
