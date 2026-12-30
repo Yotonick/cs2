@@ -1640,4 +1640,4 @@ body.scene-page .pcover.bare::after{background:linear-gradient(180deg,transparen
 .sellto input{flex:1 1 100%;font-size:20px;text-align:center}
 .sellto .chip{flex:1 1 0;justify-content:center}
 .sellto-n{text-align:center;margin:16px 0}
-@media(max-width:900px){#sellTo,#sellAll{flex:1 1 0;padding-left:8px;padding-right:8px;white-space:nowrap}}
+@media(max-width:900px){#sellTo,#sellAll{flex:1 1 40%;padding-left:8px;padding-right:8px;white-space:nowrap}}
