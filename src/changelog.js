@@ -9,6 +9,7 @@ export const CHANGELOG = [
     at: '2026-12-31', title: 'Легенды',
     items: [
       { icon: '🐉', t: '40 легендарных скинов', d: 'Dragon Lore, Howl, Gungnir, Wild Lotus и другие. Выбить можно только в апгрейде' },
+      { icon: '🔥', t: 'Дорогие находки в кейсах', d: 'Fire Serpent, Gold Arabesque, Desert Hydra и Welcome to the Jungle теперь стоят тысячи' },
       { icon: '🟡', t: '«0» на самом верху', d: 'Приз почти самый дорогой в игре? Крутим на вторую такую же' },
     ],
   },
