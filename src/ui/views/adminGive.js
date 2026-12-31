@@ -32,8 +32,9 @@ function catalog() {
   all = [];
   for (const [id, it] of Object.entries(ITEMS)) {
     const n = nameOf(it);
-    if (it.tour || seen.has(n + it.k)) continue;
-    seen.add(n + it.k);
+    const key = n + it.k + (it.leg && it.sv ? 'sv' : ''); // сувенирная легенда — отдельной строкой
+    if (it.tour || seen.has(key)) continue;
+    seen.add(key);
     all.push({ id, it, low: n.toLowerCase(), price: priceOf({ id, fl: it.fmin, pat: -1, st: false }) });
   }
   return all.sort((a, b) => b.price - a.price);

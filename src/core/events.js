@@ -29,7 +29,7 @@ export function eventCase(ev) {
   const pool = [[], [], [], [], []];
   for (const [id, it] of Object.entries(ITEMS)) {
     const skin = it.n.split(' | ')[1] || '';
-    if (ev.keywords.test(skin)) pool[it.r].push(id);
+    if (!it.leg && ev.keywords.test(skin)) pool[it.r].push(id);
   }
   // Подстраховка: если в какой-то редкости пусто — добираем из самого свежего кейса
   for (let r = 0; r < 5; r++) if (!pool[r].length) pool[r] = CASES[0].pool[r].slice();

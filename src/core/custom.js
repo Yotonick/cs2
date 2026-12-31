@@ -17,7 +17,7 @@ const kwCache = new Map(); // шаблон собираем один раз, а 
 const kwOf = (kw) => kwCache.get(kw) || kwCache.set(kw, new RegExp(kw, 'i')).get(kw);
 
 function matches(it, f) {
-  if (it.sv || !(f.k || [0]).includes(it.k)) return false; // сувениры — только в своих наборах
+  if (it.leg || it.sv || !(f.k || [0]).includes(it.k)) return false; // сувениры — только в своих наборах, легенды — только в апгрейде
   if (f.r && !f.r.includes(it.r)) return false;
   if (f.w && !f.w.includes(weaponOf(it))) return false;
   if (f.kw && !kwOf(f.kw).test(skinOf(it))) return false;

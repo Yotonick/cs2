@@ -6,7 +6,7 @@ import { dueReminders } from './bot.js';
 
 // Данные берём из конкретного коммита, а не из main: сервер и его данные всегда одной версии.
 // Поменялся src/data — запушь его и впиши сюда новый хэш (docs/SERVER.md).
-const DATA = 'https://raw.githubusercontent.com/Yotonick/cs2/7297c09892db55116a12936f70106d77d837713d/src/data/';
+const DATA = 'https://raw.githubusercontent.com/Yotonick/cs2/f6d1d6ccb2e5691b22a275e43209c28ba8033b81/src/data/';
 let app = null;
 
 

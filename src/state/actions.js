@@ -402,7 +402,7 @@ export function searchSkins(query, limit = 60) {
   for (const [id, it] of Object.entries(ITEMS)) {
     const name = it.n + (it.ph ? ` (${it.ph})` : '');
     if (q && !name.toLowerCase().includes(q)) continue;
-    if (seen.has(name) || it.tour) continue; // один и тот же скин встречается в нескольких кейсах
+    if (seen.has(name) || it.tour || it.leg) continue; // один и тот же скин встречается в нескольких кейсах
     seen.add(name);
     out.push({ id, price: itemPrice({ id, fl: it.fmin < 0 ? -1 : (it.fmin + it.fmax) / 2 }, mk) });
     if (!q && out.length >= limit * 4) break;
@@ -412,6 +412,7 @@ export function searchSkins(query, limit = 60) {
 
 // Предложения по скину прямо сейчас (уже купленные игроком скрыты)
 export function listings(id) {
+  if (getItem(id).leg) return []; // легенды не продаются, только апгрейд
   const mk = market();
   const bought = new Set(getState().trades.filter((x) => x.type === 'buy' && x.key).map((x) => x.key));
   return listingSeeds(id, mk.T)
@@ -474,6 +475,7 @@ export async function cancelLot(lotUid) {
 
 // Ордер: деньги резервируются сразу и возвращаются при отмене
 export async function placeOrder(id, w, price) {
+  if (getItem(id)?.leg) throw new Error('Легенды выигрываются только в апгрейде');
   price = round2(+price);
   const mp = wearPrice(id, w);
   if (mp === null) throw new Error('У этого скина нет такого износа');
@@ -613,8 +615,8 @@ export function tradeupEligible(inst, covert = false) {
 // Апгрейд
 export const upgradeOdds = (stake, target, id) => upgradeChance(stake, target, id);
 
-// Цель по множителю: скин, цена которого ближе всего к ставке × mult
-export function upgradeTarget(stake, mult, exclude = []) {
+// Цель по множителю: скин, цена которого ближе всего к ставке × mult; min и max — границы, во сколько раз дороже ставки
+export function upgradeTarget(stake, mult, exclude = [], min = 0, max = Infinity) {
   const want = stake * mult;
   const mk = market();
   let best = null;
@@ -625,14 +627,14 @@ export function upgradeTarget(stake, mult, exclude = []) {
       if (!r && !(it.fmin < 0 && w === 0)) continue;
       const price = itemPrice({ id, fl: r ? (r[0] + r[1]) / 2 : -1, st: false }, mk);
       const d = Math.abs(Math.log(price / want));
-      if (!best || d < best.d) best = { id, w: r ? w : -1, price, d };
+      if (price >= stake * min && price <= stake * max && (!best || d < best.d)) best = { id, w: r ? w : -1, price, d };
       if (it.fmin < 0) break;
     }
   }
   return best;
 }
 
-// Список целей для апгрейда: дороже ставки, шанс не ниже минимального. Один скин — одна строка (износ по умолчанию FT).
+// Список целей для апгрейда: дороже ставки, шанс не ниже минимального. Один скин — одна строка: износ FT, а если он дешевле ставки — лучше.
 export function upgradeTargets(stake, query = "", limit = Infinity) {
   const q = query.trim().toLowerCase();
   const mk = market();
@@ -640,12 +642,13 @@ export function upgradeTargets(stake, query = "", limit = Infinity) {
   const maxPrice = stake * (1 - UPGRADE.houseEdge) / UPGRADE.minChance;
   for (const [id, it] of Object.entries(ITEMS)) {
     if (it.k >= 3) continue;
-    const name = it.n + (it.ph ? ` (${it.ph})` : '');
+    const name = (it.leg && it.sv ? 'Souvenir ' : '') + it.n + (it.ph ? ` (${it.ph})` : '');
     if (seen.has(name) || (q && !name.toLowerCase().includes(q))) continue;
     seen.add(name);
-    const w = it.fmin < 0 ? -1 : [2, 1, 0, 3, 4].find((x) => wearRange(it, x));
-    const r = w >= 0 ? wearRange(it, w) : null;
-    const price = itemPrice({ id, fl: r ? (r[0] + r[1]) / 2 : -1, st: false }, mk);
+    const cost = (x) => { const r = x >= 0 ? wearRange(it, x) : null; return itemPrice({ id, fl: r ? (r[0] + r[1]) / 2 : -1, st: false }, mk); };
+    const wears = it.fmin < 0 ? [-1] : [2, 1, 0, 3, 4].filter((x) => wearRange(it, x));
+    const w = wears.find((x) => cost(x) > stake) ?? wears[0]; // FT дешевле ставки — берём износ получше
+    const price = cost(w);
     if (stake > 0 && (price <= stake || price > maxPrice)) continue;
     out.push({ id, w, price, chance: stake > 0 ? upgradeChance(stake, price, id) : 0 });
   }
@@ -660,29 +663,36 @@ export function targetPrice(id, w) {
 
 // money — доплата с баланса: складывается с ценой предметов и поднимает шанс
 export async function upgrade(uids, targetId, w, money = 0) {
-  const insts = pickInsts(uids);
-  if (!insts.length) throw new Error('Выбери предметы для апгрейда');
-  if (insts.length > UPGRADE.maxItems) throw new Error(`Не больше ${UPGRADE.maxItems} предметов`);
+  const bet = pickInsts(uids);
+  if (!bet.length) throw new Error('Выбери предметы для апгрейда');
+  if (bet.length > UPGRADE.maxItems) throw new Error(`Не больше ${UPGRADE.maxItems} предметов`);
   money = round2(+money || 0);
   if (money < 0) throw new Error('Неверная сумма');
   if (getState().balance + 1e-9 < money) throw new Error('Недостаточно средств');
-  const stake = insts.reduce((a, x) => a + priceOf(x), 0) + money;
+  const stake = bet.reduce((a, x) => a + priceOf(x), 0) + money;
   const tp = targetPrice(targetId, w);
   if (!(tp > stake)) throw new Error('Цель должна быть дороже ставки');
   const chance = upgradeChance(stake, tp, targetId);
   if (chance < UPGRADE.minChance) throw new Error(`Цель слишком дорогая: шанс меньше ${UPGRADE.minChance * 100}%`);
   const roll = upgradeRoll(chance, upgradeLuck(chance, getState().luck, tp));
   // «0»: приз твой, дальше крутим на другой скин вдвое дороже. Победа — приз меняется на него, промах — остаётся последний выигранный
-  let prize = { id: targetId, w, price: tp };
+  // Вдвое дороже ничего нет — крутим на вторую копию приза
+  let prize = { id: targetId, w, price: tp }, copies = 1;
   const series = [], seen = [targetId];
   for (const r of roll.zero ? zeroSeries() : []) {
-    const next = upgradeTarget(prize.price, 2, seen);
-    if (!next || next.price < prize.price * UPGRADE.zero.minStep) break; // вдвое дороже в игре уже ничего нет
+    const next = upgradeTarget(prize.price, 2, seen, UPGRADE.zero.minStep, UPGRADE.zero.maxStep);
+    if (!next) {
+      series.push({ ...r, id: prize.id, w: prize.w, price: round2(prize.price), copy: true });
+      if (r.win) copies = 2;
+      break;
+    }
     series.push({ ...r, id: next.id, w: next.w, price: round2(next.price) });
     seen.push(next.id);
     if (r.win) prize = next;
   }
-  const inst = !roll.win ? null : getItem(prize.id).fmin < 0 ? makeInstanceSafe(prize.id) : instanceInWear(prize.id, prize.w, { type: 'upgrade' });
+  const make = () => (getItem(prize.id).fmin < 0 ? makeInstanceSafe(prize.id) : instanceInWear(prize.id, prize.w, { type: 'upgrade' }));
+  const insts = !roll.win ? [] : Array.from({ length: copies }, make);
+  const inst = insts[0] || null;
   const price = inst ? priceOf(inst) : 0;
   act((s) => {
     const set = new Set(uids);
@@ -692,10 +702,10 @@ export async function upgrade(uids, targetId, w, money = 0) {
     s.stats.upgrades++;
     s.luck = luckNext(s.luck, stake, prize.price, roll.win);
     addXp(s, 'upgrade', stake);
-    lose(s, 'upgrade', stake - price);
-    if (inst) { s.inv.push(inst); s.dex[inst.id] ??= inst.t; s.stats.upgradesWon++; }
+    lose(s, 'upgrade', stake - insts.reduce((a, x) => a + priceOf(x), 0));
+    if (inst) { s.inv.push(...insts); s.dex[inst.id] ??= inst.t; s.stats.upgradesWon++; }
   });
-  return { ...roll, chance, series, inst, price };
+  return { ...roll, chance, series, inst, copies, price };
 }
 const makeInstanceSafe = (id) => instanceInWear(id, 0, { type: 'upgrade' });
 

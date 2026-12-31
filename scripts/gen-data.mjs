@@ -12,6 +12,7 @@
 // Редкость: 0 Mil-Spec, 1 Restricted, 2 Classified, 3 Covert, 4 Rare Special (нож/перчатки)
 
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { addLegends } from './legends.mjs';
 
 const API = 'https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/';
 const IMG_PREFIX = 'https://community.akamai.steamstatic.com/economy/image/';
@@ -121,6 +122,8 @@ for (const x of keychains) {
   charmSets.get(col.id).pool[r].push(x.id);
 }
 const charms = [...charmSets.values()];
+
+addLegends(items, skins); // дорогие скины не из кейсов
 
 mkdirSync('src/data', { recursive: true });
 writeFileSync('src/data/cases.json', JSON.stringify({ imgPrefix: IMG_PREFIX, cases, capsules, souvenirs, majors, charms }));

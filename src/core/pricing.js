@@ -4,7 +4,7 @@
 // Множитель рынка пока 1 — живой рынок появится на этапе 3 (src/core/market.js).
 
 import { caseSale } from './live.js';
-import { CHARMS, ECONOMY, SOUVENIR, STAR_PRICE, STICKERS, TRADEUP } from '../config.js';
+import { CHARMS, ECONOMY, LEGENDS, SOUVENIR, STAR_PRICE, STICKERS, TRADEUP } from '../config.js';
 import { CASES, ITEMS, getCase, getItem, itemCapsule, itemCase, wearIndex } from './catalog.js';
 import { hash01 } from './rng.js';
 import { avgPatternMult, patternMult } from './patterns.js';
@@ -42,7 +42,8 @@ export function basePrice(id) {
   const u = hash01('price:' + id);
   const weapon = it.n.split(' | ')[0];
   let p;
-  if (it.tour) p = 0.03; // золотая наклейка живёт только на сувенире
+  if (it.leg) p = LEGENDS[(it.sv ? 'SV ' : '') + it.n + (it.ph ? ` (${it.ph})` : '')] ?? 500; // цена задана вручную
+  else if (it.tour) p = 0.03; // золотая наклейка живёт только на сувенире
   else if (it.k === 4) p = logRange(CHARMS.priceRange[it.r], u);
   else if (it.sv) p = logRange(it.lo ? SOUVENIR.lowRange[it.lo - 1] : RANGE[it.r], u) * (it.lo ? 1 : HYPE[weapon] || 1) * SOUVENIR.mult;
   else if (it.k === 3) p = logRange(STICKERS.priceRange[it.r], u); // наклейка
