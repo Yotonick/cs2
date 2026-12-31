@@ -234,7 +234,7 @@ function upSlot(x, label, hint, extra = '') {
   const { weapon, skin } = splitName(it);
   return `<div class="t">${label}</div>${extra}
     <div class="im" style="--rc:${rarityColor(it)}"><img src="${esc(imgUrl(it.img, 256))}" alt="" onerror="this.style.visibility='hidden'"></div>
-    <div class="w">${esc(weapon)}</div><div class="k">${esc(skin || '★ Ванильный')}</div><div><span class="p">${money(x.price)}</span></div>`;
+    <div class="w">${it.sv ? 'Сувенир · ' : ''}${esc(weapon)}</div><div class="k">${esc(skin || '★ Ванильный')}</div><div><span class="p">${money(x.price)}</span></div>`;
 }
 
 function upgradeView(el) {
@@ -452,7 +452,7 @@ function upgradeView(el) {
       if (res.win) {
         lastResult = `<span class="up">Апгрейд удался!</span>`;
         upTarget = null;
-        resultModal(res.inst, res.price, ups ? `«0» и ${ups} ${ups === 1 ? 'докрутка' : 'докрутки'} подряд` : res.zero ? 'Выпал «0» · приз твой' : `Апгрейд удался · шанс был ${pct(res.chance)}`, 'Дальше');
+        resultModal(res.inst, res.price, res.copies > 1 ? 'Выпал «0» · забираешь две такие' : ups ? `«0» и ${ups} ${ups === 1 ? 'докрутка' : 'докрутки'} подряд` : res.zero ? 'Выпал «0» · приз твой' : `Апгрейд удался · шанс был ${pct(res.chance)}`, 'Дальше');
       } else {
         sfx.error();
         lastResult = `<span class="down">Не повезло · шанс был ${pct(res.chance)}</span>`;
@@ -471,12 +471,12 @@ function upgradeView(el) {
       $('#pct', el).textContent = pct(UPGRADE.zero.chance);
       $('#cap', el).textContent = 'шанс';
       slot('#mine', cur, 'Уже твоё');
-      slot('#tgt', r, 'Крутим на');
+      slot('#tgt', r, r.copy ? 'Вторая такая же' : 'Крутим на');
       $('#wears', el).innerHTML = '';
-      $('#res', el).innerHTML = `<span class="zt">Крутим на скин за ${money(r.price)}</span>`;
+      $('#res', el).innerHTML = `<span class="zt">${r.copy ? 'Вдвое дороже ничего нет. Крутим на вторую такую же' : `Крутим на скин за ${money(r.price)}`}</span>`;
       spinTo(r.angle, 3, UPGRADE.zero.spinMs, () => {
         ring.className = 'ring zrun ' + (r.win ? 'win' : 'lose');
-        if (r.win) { sfx.reveal(3); slot('#mine', r, 'Уже твоё'); $('#res', el).innerHTML = '<span class="up">Есть! Приз стал дороже</span>'; } else { sfx.error(); $('#res', el).innerHTML = '<span class="zt">Мимо. Выигранное остаётся</span>'; }
+        if (r.win) { sfx.reveal(3); slot('#mine', r, 'Уже твоё'); $('#res', el).innerHTML = `<span class="up">${r.copy ? 'Есть! Забираешь две' : 'Есть! Приз стал дороже'}</span>`; } else { sfx.error(); $('#res', el).innerHTML = '<span class="zt">Мимо. Выигранное остаётся</span>'; }
         timer = setTimeout(() => respin(i + 1, r.win ? r : cur), 1100);
       });
     };

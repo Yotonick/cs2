@@ -27,8 +27,9 @@ for (const c of CAPSULES) for (const tier of c.pool) for (const id of tier) item
 export const STICKER_RARITIES = ['Высшего класса', 'Примечательная', 'Экзотичная', 'Необычайная'];
 // Две младшие редкости бывают только у сувениров; в расчётах они идут как r = 0
 const LOW = [null, { name: 'Ширпотреб', color: '#b0c3d9' }, { name: 'Промышленное', color: '#5e98d9' }];
-export const rarityName = (it) => (it.lo ? LOW[it.lo].name : it.k >= 3 ? STICKER_RARITIES[it.r] : RARITIES[it.r].name);
-export const rarityColor = (it) => (it.tour ? '#ffd700' : it.lo ? LOW[it.lo].color : RARITIES[it.r].color);
+const CONTRABAND = { name: 'Контрабанда', color: '#e4ae39' }; // Howl
+export const rarityName = (it) => (it.cb ? CONTRABAND.name : it.lo ? LOW[it.lo].name : it.k >= 3 ? STICKER_RARITIES[it.r] : RARITIES[it.r].name);
+export const rarityColor = (it) => (it.cb ? CONTRABAND.color : it.tour ? '#ffd700' : it.lo ? LOW[it.lo].color : RARITIES[it.r].color);
 
 export const RARITIES = [
   { name: 'Армейское', en: 'Mil-Spec', color: '#4b69ff' },

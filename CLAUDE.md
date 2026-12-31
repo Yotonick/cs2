@@ -22,6 +22,7 @@ npm install
 npm run dev     # локально: http://localhost:5173/cs2/
 npm run build   # сборка в dist/
 npm run data    # перегенерировать src/data/*.json из ByMykel/CSGO-API
+npm run legends # дописать в items.json легенды из config.js → LEGENDS (только из апгрейда)
 npm run server:build  # сборка сервера → server/dist/worker.js (выкатка — docs/SERVER.md)
 ```
 

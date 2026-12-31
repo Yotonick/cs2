@@ -53,6 +53,20 @@ export const STAR_PRICE = {
   phase: { Ruby: 4.5, Sapphire: 5, 'Black Pearl': 3.2, Emerald: 6, 'Phase 2': 1.35, 'Phase 4': 1.2 },
 };
 
+// Легенды: дорогие скины из старых коллекций, которых нет в кейсах. Выигрываются только в апгрейде.
+// Название из базы ("SV " — сувенирная версия, в скобках фаза) → цена FN, USD. Цены — под экономику игры, не реальный рынок.
+// Добавил строку — запусти npm run legends (scripts/legends.mjs) и обнови хэш данных в server/entry.js.
+export const LEGENDS = {
+  'SV AWP | Dragon Lore': 60000, 'AWP | Dragon Lore': 25000, 'AWP | Gungnir': 18000, 'M4A4 | Howl': 15000, 'SV M4A1-S | Knight': 14000,
+  'AK-47 | Wild Lotus': 12000, 'AWP | The Prince': 9000, 'AWP | Medusa': 6000, 'M4A1-S | Knight': 5500, 'AUG | Akihabara Accept': 4500,
+  'AK-47 | X-Ray': 4200, 'Glock-18 | Gamma Doppler (Emerald)': 3400, 'AWP | Fade': 3200, 'M4A4 | Poseidon': 2900, 'AK-47 | Hydroponic': 2600,
+  'Glock-18 | Fade': 2400, 'M4A1-S | Hot Rod': 2000, 'Desert Eagle | Blaze': 1600, 'M4A1-S | Blue Phosphor': 1500, 'AK-47 | Jet Set': 1400,
+  'M4A1-S | Fade': 1300, 'AK-47 | Consequence of the Jinn': 1100, 'AWP | Sovereign Flame': 1000, 'AK-47 | AUTOEXEC': 900,
+  'Glock-18 | Twilight Galaxy': 750, 'AK-47 | Nouveau Rouge': 700, 'M4A4 | The Coalition': 650, 'P250 | Franklin': 640, 'AWP | CMYK': 620,
+  'MP9 | Wild Lily': 600, 'USP-S | Target Acquired': 600, 'AWP | Silk Tiger': 580, 'AUG | Hot Rod': 550, 'Tec-9 | Nuclear Threat': 520,
+  'USP-S | Orion': 500, 'UMP-45 | Blaze': 500, 'MP9 | Hot Rod': 480, 'P250 | Nuclear Threat': 460, 'Negev | Mjölnir': 450, 'MAC-10 | Fade': 420,
+};
+
 // Свои кейсы (как на кейс-сайтах): тематические наборы из любых скинов игры, у каждого предмета свой шанс.
 // Шансы подбираются так, чтобы окупаемость была rtp (дорогое выпадает реже). Ключ не нужен. Движок — core/custom.js.
 // Поля: price — цена; color — цвет кейса; sec — раздел на главной; size — сколько предметов;
@@ -462,9 +476,9 @@ export const UPGRADE = {
   multipliers: [1.5, 2, 3, 5, 10],
   // Золотой «0» в середине зелёного сектора: приз твой, и кольцо крутится дальше — уже на другой скин, вдвое дороже.
   // Победа — приз меняется на него и крутим на следующий (ещё ×2), промах останавливает серию, но выигранное остаётся.
-  // share — доля от зелёного сектора; chance — шанс докрутки; max — сколько раз подряд; minStep — следующий скин должен быть
-  // хотя бы во столько раз дороже, иначе серия кончается. Возврат апгрейда от этого +2.3%, поэтому luck.grow чуть ниже прежнего
-  zero: { share: 0.05, chance: 0.25, max: 4, minStep: 1.5, spinMs: 2600 },
+  // share — доля от зелёного сектора; chance — шанс докрутки; max — сколько раз подряд; minStep, maxStep — во сколько раз
+  // следующий скин может быть дороже. Подходящего нет (приз — почти самое дорогое в игре) — крутим на вторую копию приза, и на ней серия кончается. Возврат апгрейда от этого +2.3%, поэтому luck.grow чуть ниже прежнего
+  zero: { share: 0.05, chance: 0.25, max: 4, minStep: 1.5, maxStep: 2.6, spinMs: 2600 },
   spinMs: 4200,
   edgeGapDeg: 3, // стрелка не останавливается ближе к границе сектора: иначе на глаз не понять, зашло или нет
 };
